@@ -1,0 +1,5 @@
+# PROMAX: upstream fija Rust 1.95.0 solo en su CI (.github/workflows/ci.yml,
+# RUST_TOOLCHAIN). Aquí se fija para el checkout local. Actualizar al
+# sincronizar si upstream cambia esa versión.
+[toolchain]
+channel = "1.95.0"
