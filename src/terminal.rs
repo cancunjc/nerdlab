@@ -1004,6 +1004,10 @@ impl TerminalView {
         if self.send_image(cx) {
             return;
         }
+        // PROMAX: on Windows a local image alone (a screenshot) is pasted as its file's path, as in Warp: agents attach it.
+        if cfg!(windows) && let Some(path) = cx.read_from_clipboard().filter(|c| c.text().is_none()).and_then(|c| image_file(&c)) {
+            return self.dropped(vec![path], cx);
+        }
         let text = if cfg!(windows) { cx.read_from_clipboard().and_then(|c| c.text()) } else { None };
         let bytes = paste_image_fallback(&mut self.grid.borrow_mut().vt, text.as_deref());
         if let Some(bytes) = bytes {

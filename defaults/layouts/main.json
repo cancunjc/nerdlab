@@ -708,7 +708,7 @@
           "id": "promax-usage-side",
           "type": "block",
           "size": {
-            "px": 62
+            "px": 80
           },
           "content": {
             "mod": "promax-usage",

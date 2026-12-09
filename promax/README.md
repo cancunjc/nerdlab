@@ -60,6 +60,7 @@ claude mcp add --scope user herdrpromax -- "$env:LOCALAPPDATA\Programs\herdrprom
 | Changes por archivo (MahzzTerm): aceptar (`git add`) o revertir cada archivo (revertir pregunta antes; un archivo nuevo va a la Papelera), «Accept all», ✓ en los aceptados | defaults | `defaults/mods/promax-changes/` |
 | Ctrl+clic en una ruta de la terminal la abre en el panel de archivos, en su línea (solo muestra, nunca ejecuta) | defaults | `defaults/mods/promax-files/link.js`, `link_handlers` de `defaults/layouts/main.json` |
 | Visor: Word y PowerPoint como páginas (vía PDF, con Office o LibreOffice), Excel/ODS como tabla, CSV/TSV como tabla (Code/Preview) | defaults | `defaults/mods/promax-files/` (`office.ps1`, `sheets.ps1`, `pages.ps1 -Office`) |
+| Pegar imágenes (idea de Warp): Ctrl+V con una imagen sola en el portapapeles (una captura) la guarda en `%TEMP%\herdr-paste-*.png` y pega su ruta, que Claude Code y Codex adjuntan como imagen. Con texto en el portapapeles, Ctrl+V pega el texto como siempre | cambio a upstream | `src/terminal.rs` |
 | Aviso de Windows (parpadeo en la barra de tareas y notificación) cuando un agente termina o te necesita con la ventana en segundo plano | módulo nuevo | `src/promax/notify.rs` |
 | Merge worktree (MahzzTerm): commitea lo pendiente, une la rama a la del checkout principal (si choca, aborta y avisa), cierra sus spaces, borra el worktree y la rama. Menú del space y paleta | defaults | `defaults/mods/promax-merge/` |
 | Comandos guardados con huecos `{{nombre}}` (MahzzTerm): desde la paleta, se escriben en la terminal sin Enter. Se guardan en el almacenamiento compartido de los mods (`promax.commands`) | defaults | `defaults/mods/promax-commands/` |
@@ -107,6 +108,7 @@ Mientras más corta sea esta lista, más fáciles son los merges.
 | `src/keys.rs` | `load()` y `listing()` pasan el texto de keys.json por `promax::keys::add`, que agrega las teclas de ProMax (Ctrl+Shift+R, Ctrl+Shift+G, Ctrl+Alt+1…9, Alt+Shift+←/→) solo si esa tecla está libre en su sección. keys.json sigue siendo de Herdr (se actualiza igual si no lo editaste). | Deshacer cierre, compositor |
 | `src/window.rs` (más) | Declara `src/promax/app_window.rs` como submódulo con `#[path]` (para usar el estado privado de la ventana sin tocar más código), y tres llamadas: `promax_stash` en `close_terminals`, `promax_tick` al inicio de `tend_terminals` y `promax_run` al inicio de `run_as`. | Deshacer cierre, no suspender |
 | `src/mods.rs` | `app_dir()`: sin `HERDR_APP_HOME`, usa `promax::home()` antes de `~/.config/herdr-app`. | Carpeta de datos propia |
+| `src/terminal.rs` | `paste_image()` (Ctrl+V): en Windows, una imagen sola en el portapapeles se guarda como archivo (`image_file`, el de upstream) y se pega su ruta (`dropped`). Tres líneas. | Pegar imágenes |
 
 Archivos propios del fork (no existen en upstream): `rust-toolchain.toml`, `promax/`, `src/promax/`, `defaults/icons/promax-glow-*.svg`, `defaults/mods/promax-*/`, `defaults/mods/sheet-tabs/promax.js`, `defaults/mods/sheet-side/promax.js`.
 

@@ -243,7 +243,7 @@ def main():
     tabs_node["size"] = {"weight": 1}
     top, sidebar = find(layout, "sidebar-top")
     sidebar["children"].insert(sidebar["children"].index(top) + 1, {
-        "id": "promax-usage-side", "type": "block", "size": {"px": 62},
+        "id": "promax-usage-side", "type": "block", "size": {"px": 80},
         "content": {"mod": "promax-usage", "props": {"role": "side"}},
     })
     body, _ = find(layout, "panel-body")
