@@ -117,7 +117,7 @@ pub const COMMANDS: &[Command] = &[
 ];
 
 pub fn find(name: &str) -> Option<&'static Command> {
-    COMMANDS.iter().find(|c| c.name == name)
+    COMMANDS.iter().find(|c| c.name == name).or_else(|| crate::promax::commands::find(name)) // PROMAX: HerdrProMax's own commands
 }
 
 /// A key's `name:value` shorthand: the value fills the first argument (a

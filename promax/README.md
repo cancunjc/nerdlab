@@ -65,6 +65,13 @@ claude mcp add --scope user herdrpromax -- "$env:LOCALAPPDATA\Programs\herdrprom
 | Comandos guardados con huecos `{{nombre}}` (MahzzTerm): desde la paleta, se escriben en la terminal sin Enter. Se guardan en el almacenamiento compartido de los mods (`promax.commands`) | defaults | `defaults/mods/promax-commands/` |
 | Consumo de Claude Code (MahzzTerm): tokens y costo a precios de la API de las últimas sesiones de las carpetas con agentes Claude, desde la paleta | defaults | `defaults/mods/promax-usage/` |
 | Pestañas con la carpeta bajo el nombre y color por pestaña (clic derecho > Color…) | defaults | `defaults/mods/sheet-tabs/promax.js`, `defaults/mods/promax-tab-color/` |
+| No suspender Windows mientras un agente trabaja (idea de Warp; la pantalla sí puede apagarse) | módulo nuevo | `src/promax/awake.rs`, llamado en cada tick desde `src/promax/app_window.rs` |
+| Deshacer cierre (idea de Warp): cerrar paneles, pestañas o spaces deja sus terminales «estacionadas» un minuto (etiqueta `promax.closed`); Ctrl+Shift+R (`promax.reopen`) las devuelve a su pestaña, o juntas en una nueva. Pasado el minuto se terminan, también tras reiniciar la app | módulo nuevo | `src/promax/app_window.rs`, `src/promax/commands.rs`, `src/promax/keys.rs` |
+| Compositor de prompts (idea de Warp): Ctrl+Shift+G o la paleta (Compose prompt), varias líneas, `@` para elegir archivos, pegar imagen inserta su ruta; Ctrl+Enter envía (`hc send`) | defaults | `defaults/mods/promax-compose/` |
+| Cola de prompts (idea de Warp): si el agente trabaja, el prompt se encola en una ventana flotante que los envía en orden cuando el agente queda libre; sobrevive a un reinicio | defaults | `defaults/mods/promax-compose/` (props `{queue: true}`) |
+| Changes: diff lado a lado, Push (pone el upstream la primera vez), PR (empuja y abre la página de nuevo PR de GitHub/GitLab/Bitbucket/Azure) y ✨ mensaje de commit con Claude Code (`claude -p --model haiku`) | defaults | `defaults/mods/promax-changes/main.js` |
+| Tecla global Ctrl+Alt+Espacio (idea del modo Quake de Warp): trae HerdrProMax al frente desde cualquier app, o lo minimiza si ya está al frente | módulo nuevo | `src/promax/hotkey.rs` (arranca en `promax::run`) |
+| Diagramas Mermaid en la vista previa de Markdown (idea de Warp): mermaid.js en Edge headless → PDF → PNG; mermaid.js se descarga una vez a `%LOCALAPPDATA%\herdrpromax\mermaid` | defaults | `defaults/mods/promax-files/mermaid.ps1`, `markdownText` en `main.js` |
 | Mover el panel de archivos a la derecha, a la izquierda o maximizado (botones en su cabecera y Settings > Look > Files panel) | defaults | opción `files_dock` y bloque `main-right` de `defaults/layouts/main.json` (`promax/layout/generate.py`); botones en `defaults/mods/promax-files/` |
 
 ## Archivos de upstream modificados
@@ -83,6 +90,9 @@ Mientras más corta sea esta lista, más fáciles son los merges.
 | `defaults/mods/sheet-tabs/main.js` | Importa `promax.js`; el nombre de la pestaña pasa por `promaxName` (carpeta debajo) y el slot suma `promaxColorBar`. | Carpeta y color en pestañas |
 | `defaults/mods/menu/main.js` | Ítems «Color…» (pestaña) y «Merge worktree» (space en un worktree) y la rama `promax.overlay` de `choose()`, que abre el diálogo o popup del ítem. | Color de pestaña, Merge worktree |
 | `defaults/mods/sheet-side/menus.js` | Ítem «Merge worktree» en el menú del space (layout main) cuando es un worktree. | Merge worktree |
+| `src/commands.rs` | `find()`: si no es de Herdr, busca en `promax::commands` (así keys.json, `herdr-app do` y la paleta aceptan `promax.*`). | Deshacer cierre |
+| `src/keys.rs` | `load()` y `listing()` pasan el texto de keys.json por `promax::keys::add`, que agrega las teclas de ProMax (Ctrl+Shift+R, Ctrl+Shift+G) solo si esa tecla está libre en su sección. keys.json sigue siendo de Herdr (se actualiza igual si no lo editaste). | Deshacer cierre, compositor |
+| `src/window.rs` (más) | Declara `src/promax/app_window.rs` como submódulo con `#[path]` (para usar el estado privado de la ventana sin tocar más código), y tres llamadas: `promax_stash` en `close_terminals`, `promax_tick` al inicio de `tend_terminals` y `promax_run` al inicio de `run_as`. | Deshacer cierre, no suspender |
 | `src/mods.rs` | `app_dir()`: sin `HERDR_APP_HOME`, usa `promax::home()` antes de `~/.config/herdr-app`. | Carpeta de datos propia |
 
 Archivos propios del fork (no existen en upstream): `rust-toolchain.toml`, `promax/`, `src/promax/`, `defaults/icons/promax-glow-*.svg`, `defaults/mods/promax-*/`, `defaults/mods/sheet-tabs/promax.js`.

@@ -5,6 +5,9 @@
 //! anything: keys, mods, menus and agents all run them.
 
 use crate::hc::Core;
+// PROMAX: HerdrProMax's additions to the window (undo close, keep awake, its commands).
+#[path = "promax/app_window.rs"]
+mod promax_app_window;
 mod corners;
 mod floats;
 mod movable;
@@ -2549,6 +2552,7 @@ impl AppWindow {
     /// finished agent you're looking at is no longer news), their folders, their
     /// streams. `listed`: the list itself changed.
     fn tend_terminals(&mut self, listed: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.promax_tick(cx); // PROMAX: keep awake while agents work; end parked terminals
         // Place newly labeled terminals first: one that is blocked on its first
         // listing is ours, and must ring.
         let mut changed = self.reconcile(window, cx);
@@ -3182,6 +3186,7 @@ impl AppWindow {
     }
 
     fn close_terminals(&mut self, addresses: Vec<String>, cx: &mut Context<Self>) {
+        let addresses = self.promax_stash(addresses, cx); // PROMAX: undo close parks them for a minute
         let legacy = |address: &str| legacy_terminal_core(address, &self.core.hello, &self.documents);
         let doomed = kill_targets(addresses, &self.model, &self.live, legacy);
         self.kill(doomed, cx);
@@ -3287,6 +3292,7 @@ impl AppWindow {
         // A mod someone edited under 0.1.0 still says project.* / context.*.
         let current = crate::keys::current(name);
         let name = current.as_str();
+        if let Some(reply) = self.promax_run(name, window, cx) { return reply; } // PROMAX: HerdrProMax's own commands
         // `name:value`, as in keys.json.
         if let Some((n, v)) = name.split_once(':')
             && let Some(c) = crate::commands::find(n)

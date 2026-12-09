@@ -15,6 +15,8 @@
 //   LibreOffice) turns them into a PDF first, read-only and with macros off.
 //   Excel files (sheets.ps1, no Office needed for .xlsx) and CSV/TSV show as
 //   a table with column letters and row numbers.
+// - Markdown Preview draws ```mermaid blocks as diagrams (idea from Warp):
+//   mermaid.ps1, with mermaid.js in Edge; tables are the Markdown view's own.
 // - Ctrl+click a file path in a terminal (link.js): the file opens here, at
 //   its line, even when it's outside the panel's folder.
 // - The header's dock buttons put the panel on the right, on the left, or
@@ -728,6 +730,35 @@ export default class ProFiles extends Files {
         .child(`Showing the first ${rows.length} rows`)));
   }
 
+  // The Markdown with each ```mermaid block as its picture, once drawn (local only).
+  markdownText(text, cx) {
+    if (!/```mermaid/.test(text) || !local(null)) return text;
+    const dark = Boolean(settings()?.dark), missing = [];
+    this.diagrams ??= new Map();
+    const out = text.replace(/^```mermaid[^\n]*\r?\n([\s\S]*?)^```[ \t]*$/gm, (block, code) => {
+      const key = `${dark ? "dark" : "light"}\n${code.trim()}`, got = this.diagrams.get(key);
+      if (got?.png) return `![diagram](data:image/png;base64,${got.png})`;
+      if (!got) missing.push(key);
+      return `${block}\n\n*${got?.error ? `Mermaid: ${got.error}` : "Drawing the diagram…"}*`;
+    });
+    if (missing.length && !checking()) {
+      for (const key of missing) this.diagrams.set(key, { pending: true });
+      cx.spawn(async (cx) => {
+        try {
+          const stamp = String(Date.now()), dir = native(previewDir()), input = `${previewDir()}/${stamp}-mermaid.json`;
+          await ps(`New-Item -ItemType Directory -Force -Path ${q(dir)} | Out-Null`);
+          await writeTextFile(input, JSON.stringify(missing.map((k) => k.slice(k.indexOf("\n") + 1))), null);
+          const drawn = await script("mermaid.ps1", ["-In", native(input), "-Out", dir, "-Stamp", stamp, "-Background", theme().background, ...(dark ? ["-Dark"] : [])]);
+          missing.forEach((key, i) => this.diagrams.set(key, drawn[i]?.png ? { png: drawn[i].png } : { error: drawn[i]?.error ?? "no picture" }));
+        } catch (e) {
+          for (const key of missing) this.diagrams.set(key, { error: String(e.message ?? e) });
+        }
+        cx.notify();
+      });
+    }
+    return out;
+  }
+
   render(cx) {
     if (this.ui === "menu") return this.renderMenu();
     if (this.ui === "ask") return this.renderAsk();
@@ -828,7 +859,7 @@ export default class ProFiles extends Files {
               ? pages()
             : csv
               ? this.renderTable(this.csvTable(sep), t)
-              : TextView.markdown("pf-markdown", this.code.value()).selectable().scrollable().flex_1().min_h(0).px(16).py(10)
+              : TextView.markdown("pf-markdown", this.markdownText(this.code.value(), cx)).selectable().scrollable().flex_1().min_h(0).px(16).py(10)
             : v_flex().flex_1().min_h(0)
               .on_key_down((e, cx) => {
                 if (e.keystroke !== "ctrl-s" && e.keystroke !== "cmd-s") return;

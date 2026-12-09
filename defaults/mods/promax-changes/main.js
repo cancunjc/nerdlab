@@ -8,7 +8,11 @@
 //   everything. Accepted files (staged, nothing changed since) show ✓.
 // - Revert asks first. A tracked file goes back to HEAD; a new file goes to
 //   the Recycle Bin (deleted, on another machine or with WSL).
-// - Commit works as in Herdr's panel.
+// - Commit works as in Herdr's panel. ✨ writes the message with Claude Code
+//   (`claude -p`, from the diff and the last commits' style) for you to check.
+// - Header (ideas from Warp): side by side diff, Push (sets the upstream the
+//   first time) and PR (pushes if needed, then opens the new pull request page
+//   of GitHub, GitLab, Bitbucket or Azure DevOps in the browser).
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, Scrollbar, v_virtual_list } from "gpui-base";
@@ -33,6 +37,56 @@ const literal = (path) => `:(literal)${path}`;
 const message = (e) => String(e?.message ?? e).trim();
 const local = (on) => !on && window()?.platform === "windows" && !settings()?.wsl;
 const q = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
+
+// Pairs removed and added lines for the side by side diff: { kind: "@" | "", text } or { l, r }.
+function splitRows(lines) {
+  const out = []; let old = 0, next = 0, dels = [], adds = [];
+  const flush = () => {
+    for (let i = 0; i < Math.max(dels.length, adds.length); i++) out.push({ l: dels[i] ?? null, r: adds[i] ?? null });
+    dels = []; adds = [];
+  };
+  for (const line of lines) {
+    const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(line);
+    const text = line.slice(1).replace(/\t/g, "    ") || " ";
+    if (match) { flush(); old = +match[1]; next = +match[2]; out.push({ kind: "@", text: line }); }
+    else if (line[0] === "-") dels.push({ kind: "-", n: old++, text });
+    else if (line[0] === "+") adds.push({ kind: "+", n: next++, text });
+    else if (line[0] === " ") { flush(); out.push({ l: { kind: " ", n: old++, text }, r: { kind: " ", n: next++, text } }); }
+    else { flush(); out.push({ kind: "", text: line }); }
+  }
+  flush();
+  return out;
+}
+
+// The web page of a remote (git@host:o/r.git, https://host/o/r.git, ssh://git@host/o/r).
+function webUrl(remote) {
+  let url = remote.trim().replace(/\.git$/, "");
+  const scp = /^[\w.-]+@([^:/]+):(.+)$/.exec(url);
+  if (scp) url = `https://${scp[1]}/${scp[2]}`;
+  url = url.replace(/^ssh:\/\/(?:[^@/]+@)?([^/:]+)(?::\d+)?\//, "https://$1/").replace(/^http:\/\//, "https://").replace(/^https:\/\/[^@/]+@/, "https://");
+  // Azure DevOps over ssh: ssh.dev.azure.com/v3/org/project/repo → dev.azure.com/org/project/_git/repo
+  const azure = /^https:\/\/ssh\.dev\.azure\.com\/v3\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(url);
+  return azure ? `https://dev.azure.com/${azure[1]}/${azure[2]}/_git/${azure[3]}` : url;
+}
+function newPrUrl(web, branch) {
+  const b = encodeURIComponent(branch);
+  if (/gitlab/i.test(web)) return `${web}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${b}`;
+  if (/bitbucket\.org/i.test(web)) return `${web}/pull-requests/new?source=${b}`;
+  if (/dev\.azure\.com|visualstudio\.com/i.test(web)) return `${web}/pullrequestcreate?sourceRef=${b}`;
+  return `${web}/compare/${branch.split("/").map(encodeURIComponent).join("/")}?expand=1`;
+}
+
+// What Claude Code is asked for a commit message; the diff and recent commits come on stdin.
+const ASK = "Write the git commit message for the changes on stdin: one line, at most 72 characters, "
+  + "in the same style as the recent commits shown (if they use conventional commits, do too), no period at the end, "
+  + "no quotes, no co-author or AI mention. Reply with the message only.";
+const AI_PS = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
+  + "$h = git rev-parse --verify -q HEAD; & { 'Recent commits:'; git log --oneline -8; ''; 'Changes:'; "
+  + "if ($h) { git diff HEAD --stat; git diff HEAD | Select-Object -First 600 } else { git diff --cached | Select-Object -First 600 }; "
+  + "'New files:'; git ls-files --others --exclude-standard | Select-Object -First 50 } | claude -p --model haiku " + `'${ASK}'`;
+const AI_SH = "h=$(git rev-parse --verify -q HEAD); { echo 'Recent commits:'; git log --oneline -8; echo; echo 'Changes:'; "
+  + "if [ -n \"$h\" ]; then git diff HEAD --stat; git diff HEAD | head -600; else git diff --cached | head -600; fi; "
+  + "echo 'New files:'; git ls-files --others --exclude-standard | head -50; } | claude -p --model haiku " + `'${ASK}'`;
 
 async function git(root, on, args) {
   const r = await exec("git", args, { cwd: root, on });
@@ -63,7 +117,82 @@ export default class ProChanges extends Changes {
     if (this.ask) { this.handle = cx.focus_handle(); this.handle.focus(); return; }
     this.accepted = new Set();
     this.seenChange = shared(CHANGED) ?? 0;
+    this.split = localStorage.getItem("split") === "1"; this.pairs = [];
     super.init(p, cx);
+  }
+
+  setLines(lines) {
+    super.setLines(lines);
+    this.pairs = splitRows(lines);
+  }
+
+  // ---- Side by side, AI message, push, PR ----
+
+  toggleSplit(cx) { this.split = !this.split; localStorage.setItem("split", this.split ? "1" : "0"); cx.notify(); }
+
+  // Runs a git job for the header buttons; `done` is shown when it works.
+  job(label, work, cx) {
+    if (!this.root || this.busy) return;
+    const root = this.root, on = this.on, context = this.context;
+    this.busy = true; this.note = null; this.info = `${label}…`;
+    cx.spawn(async (cx) => {
+      try { const done = await work(root, on); if (this.current(context)) this.info = done; }
+      catch (e) { if (this.current(context)) { this.info = null; this.note = `${label} failed: ${message(e)}`; } }
+      finally { this.busy = false; this.refresh(cx, true); cx.notify(); }
+    });
+    cx.notify();
+  }
+
+  // Pushes, setting the upstream the first time; says where it went.
+  async pushTo(root, on) {
+    const upstream = await exec("git", ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], { cwd: root, on });
+    if (upstream.code === 0) { await git(root, on, ["push"]); return `Pushed to ${upstream.stdout.trim()}`; }
+    await git(root, on, ["push", "-u", "origin", "HEAD"]);
+    return "Pushed to origin (upstream set)";
+  }
+  push(cx) { this.job("Push", (root, on) => this.pushTo(root, on), cx); }
+
+  pr(cx) {
+    this.job("Pull request", async (root, on) => {
+      const branch = (await git(root, on, ["rev-parse", "--abbrev-ref", "HEAD"])).trim();
+      const main = await exec("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { cwd: root, on });
+      if (branch === "HEAD") throw new Error("Not on a branch");
+      if (main.code === 0 && main.stdout.trim() === `origin/${branch}`) throw new Error(`You're on ${branch}: make a branch first`);
+      await this.pushTo(root, on);
+      const url = newPrUrl(webUrl(await git(root, on, ["remote", "get-url", "origin"])), branch);
+      const r = await exec("rundll32", ["url.dll,FileProtocolHandler", url]);
+      if (r.code !== 0) throw new Error(`Couldn't open ${url}`);
+      return `Opened the pull request page for ${branch}`;
+    }, cx);
+  }
+
+  // Claude Code writes the message from the changes; it lands in the box to check.
+  aiMessage(cx) {
+    if (!this.root || this.busy || this.writing) return;
+    const root = this.root, on = this.on, context = this.context;
+    this.writing = true; this.note = null; this.info = "Claude is writing the message…";
+    cx.spawn(async (cx) => {
+      try {
+        const r = local(on)
+          ? await exec("powershell", ["-NoProfile", "-NonInteractive", "-Command", AI_PS], { cwd: root, timeout: 180000 })
+          : await exec("sh", ["-c", AI_SH], { cwd: root, on, timeout: 180000 });
+        const text = r.stdout.split(/\r?\n/).map((l) => l.trim().replace(/^["'`]+|["'`]+$/g, "")).filter(Boolean).pop();
+        if (r.code !== 0 || !text) throw new Error((r.stderr || r.stdout || "claude -p gave no message").trim().split(/\r?\n/).pop());
+        if (this.current(context)) { this.input.set_value(text); this.message = text; this.info = null; }
+      } catch (e) { if (this.current(context)) { this.info = null; this.note = `Commit message failed: ${message(e)}`; } }
+      finally { this.writing = false; cx.notify(); }
+    });
+    cx.notify();
+  }
+
+  splitRow(row, t, size) {
+    const height = Math.ceil(size * 1.8);
+    if (!row.l && !row.r) return div().w_full().px(12).h(height).flex_none().truncate().bg(row.kind === "@" ? t.raised : t.background).text_color(t.dim).child(row.text);
+    const half = (side) => h_flex().w_1_2().min_w(0).h_full().gap(8).overflow_hidden()
+      .when(side?.kind === "+", (e) => e.bg(t.ansi2 + "18")).when(side?.kind === "-", (e) => e.bg(t.ansi1 + "18")).when(!side, (e) => e.bg(t.raised + "60"))
+      .child(div().w(this.gutter(size)).flex_none().text_right().text_color(t.dim).child(side ? String(side.n) : ""))
+      .child(div().flex_1().min_w(0).truncate().child(side?.text ?? ""));
+    return h_flex().w_full().h(height).flex_none().child(half(row.l)).child(div().w(1).h_full().flex_none().bg(t.border)).child(half(row.r));
   }
 
   // Staged files with nothing changed since: the ones already accepted.
@@ -173,7 +302,11 @@ export default class ProChanges extends Changes {
         .child(div().flex_1()).child(div().text_size(11).text_color(t.ansi2).child(`+${add}`)).child(div().text_size(11).text_color(t.ansi1).child(`−${del}`))
         .when(pending && Boolean(this.root), el => el.child(h_flex().id("pc-accept-all").tooltip("Accept every file (git add -A)").h(22).px(7).gap(4)
           .flex_none().items_center().rounded(6).text_size(11.5).text_color(t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.ansi2))
-          .on_click((_e, cx) => this.acceptAll(cx)).child(svg("mods/workspace-chrome/check.svg").size(12)).child("Accept all"))))
+          .on_click((_e, cx) => this.acceptAll(cx)).child(svg("mods/workspace-chrome/check.svg").size(12)).child("Accept all")))
+        .child(icon("pc-split", `mods/${SELF}/columns.svg`, this.split ? "Unified diff" : "Side by side diff", t.foreground, (cx) => this.toggleSplit(cx)))
+        .when(Boolean(this.root), el => el
+          .child(icon("pc-push", `mods/${SELF}/push.svg`, "Push", t.foreground, (cx) => this.push(cx)))
+          .child(icon("pc-pr", `mods/${SELF}/pr.svg`, "Create a pull request (pushes first)", t.foreground, (cx) => this.pr(cx)))))
       // overflow_y_scrollbar() wraps the list, so its flex sizing never reached the panel's layout.
       .child(div().flex_1().min_h(44).max_h(this.files.length * 28 + 12).relative().border_b(1).border_color(t.border)
         .child(v_flex().id("changes-list").absolute().inset_0().overflow_y_scroll().p(6).children(this.files.map((f) => {
@@ -192,14 +325,20 @@ export default class ProChanges extends Changes {
         .child(Scrollbar.vertical("changes-list").absolute().inset_0()))
       .when(this.limited, el => el.child(div().px(12).py(4).text_size(11).text_color(t.dim).child("Showing the first 1,000 changed files")))
       .child(div().flex_1().min_h(0).relative().font_family(settings().font_family ?? "JetBrains Mono").text_size(size)
-        .child(div().id("changes-diff-x").size_full().overflow_x_scrollbar()
+        .when(this.split, el => el.child(v_virtual_list("changes-diff", this.pairs.length, rowHeight(size), (i) => String(i),
+          (range) => this.pairs.slice(range.start, range.end).map((row) => this.splitRow(row, t, size))).size_full()))
+        .when(!this.split, el => el.child(div().id("changes-diff-x").size_full().overflow_x_scrollbar()
           .child(div().w_full().min_w(Math.max(300, this.longest * charWidth(size) + this.gutter(size) + 20)).h_full().child(v_virtual_list("changes-diff", this.rows.length, rowHeight(size), (i) => String(i),
-            (range) => this.rows.slice(range.start, range.end).map((row) => this.diffRow(row, t, size))).size_full())))
+            (range) => this.rows.slice(range.start, range.end).map((row) => this.diffRow(row, t, size))).size_full()))))
         .child(Scrollbar.vertical("changes-diff").viewport_from_layout().absolute().inset_0())
         .when(!this.open && this.files.length > 0, (e) => e.child(div().absolute().top(6).px(12).text_size(11).text_color(t.dim).child("Select a file to view its changes"))))
       .when(Boolean(this.note), (e) => e.child(div().px(10).pb(8).text_size(11).text_color(t.ansi1).child(this.note)))
+      .when(Boolean(this.info) && !this.note, (e) => e.child(div().px(10).pb(8).text_size(11).text_color(t.dim).child(this.info)))
       .child(h_flex().flex_none().p(10).gap(8).border_t(1).border_color(t.border)
         .child(div().id("commit-message").flex_1().min_w(0).h(32).px(10).flex().items_center().rounded(8).border_1().border_color(this.typing ? t.accent : t.border).cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation()).child(Input.new(this.input).h_full().text_size(12).text_color(t.foreground)))
+        .when(Boolean(this.root) && this.files.length > 0, (e) => e.child(h_flex().id("pc-ai").tooltip("Write the message with Claude Code").size(32).flex_none().items_center().justify_center()
+          .rounded(8).border_1().border_color(t.border).text_color(this.writing ? t.accent : t.muted).cursor_pointer().hover(s => s.bg(t.hover).text_color(t.accent))
+          .on_click((_e, cx) => this.aiMessage(cx)).child(svg(`mods/${SELF}/sparkles.svg`).size(14))))
         .child(div().id("commit").h(32).px(14).flex().items_center().rounded(8).bg(enabled ? t.solid : t.raised).text_color(enabled ? t.solid_foreground : t.dim).text_size(12).when(enabled, (e) => e.cursor_pointer()).on_click((_e, cx) => this.commit(cx)).child(this.busy ? "Committing…" : "Commit")));
   }
 }
