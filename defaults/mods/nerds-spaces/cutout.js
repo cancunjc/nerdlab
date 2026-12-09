@@ -117,11 +117,12 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
 
   const typing = m === "stab";
   const waving = m === "angry" || m === "scowl";
-  const urgent = m === "scowl" || m === "urge";
+  const urgent = m === "scowl";
   const cheer = m === "happy";
-  const asleep = m === "snooze";
+  // Idle 5 min or more ("urge") just keeps sleeping, like "snooze": no alarm.
+  const asleep = m === "snooze" || m === "urge";
 
-  const face = typing ? "work" : waving || m === "urge" ? "ask" : cheer ? "joy" : asleep ? "sleep" : "rest";
+  const face = typing ? "work" : waving ? "ask" : cheer ? "joy" : asleep ? "sleep" : "rest";
   const back = [], front = [], over = [];
   if (typing) {
     front.push(bob(mine("arm-work-l"), 2.6, fast(300)), bob(mine("arm-work-r"), 2.6, fast(300), true));
@@ -138,7 +139,6 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   } else {
     front.push(mine("arm-rest-l"), mine("arm-mug"));
     over.push(still ? pic("steam.svg") : pic("steam.svg").loop("top", { from: 0, to: -5 * k, period: 2000 }).loop("opacity", { from: 0.9, to: 0.15, period: 2000 }));
-    if (m === "urge") over.push(pic("bubble.svg"), blink(pic("bang.svg"), 240));
   }
 
   // The head nods while typing, tilts while asking, breathes when resting.

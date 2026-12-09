@@ -1231,17 +1231,6 @@ export default class Agents extends View {
     cx.notify();
   }
 
-  pileClick(a, cx) {
-    const now = Date.now();
-    if (a.status === "working" || a.status === "blocked") { this.hint = { addr: a.address, text: a.status === "working" ? "busy: wait for it" : "answer it first", until: now + 3000 }; cx.notify(); return; }
-    if (this.hint?.armed && this.hint.addr === a.address && now < this.hint.until) {
-      this.hint = { addr: a.address, text: "compacting...", until: now + 8000 };
-      const targetAddr = typeof a.address === "string" && a.address.includes("/") ? a.address.split("/").pop() : a.address;
-      hc(["send", targetAddr, "/compact"]).catch(() => null);
-    } else this.hint = { addr: a.address, text: "click the papers again to /compact", armed: true, until: now + 6000 };
-    cx.notify();
-  }
-
   nudge(a, cx, otherSpace = false) {
     const now = Date.now();
     this.hint = { addr: a.address, text: "nudged! ⚡", until: now + 3500 };
@@ -1805,12 +1794,12 @@ export default class Agents extends View {
     const withVitals = list.some((a) => contextOf.get(a.address)?.pct != null); // NERDLAB: only the context bar is drawn
     const withModel = list.some((a) => contextOf.get(a.address) && modelOf(contextOf.get(a.address))); // NERDLAB: the model line needs its row too
     const plan = (sc, extraVitals) => {
-      const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = P + Math.round(28 * sc) + 26 + (withBranch || withModel ? 16 : 0) + extraVitals; // NERDLAB: model line counted, 16 = its 14px plate + margin
+      // NERDLAB: + headroom: the seated character is drawn 1.75x and its head reaches ~0.44 P above its box, over the row above's labels.
+      const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + 26 + (withBranch || withModel ? 16 : 0) + extraVitals + Math.round(P * 0.45); // NERDLAB: model line counted, 16 = its 14px plate + margin
       return { sc, P, pw, cw, ch, cols: Math.max(1, Math.floor((sz.width - 8) / cw)), rows: Math.max(1, Math.floor((sz.height - fieldTop - 4) / ch)) };
     };
     const scales = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
-    const base = scales.map((s) => plan(s, 0));
-    const vitalsOn = withVitals && (base.find((p) => p.cols * p.rows >= nAgents) ?? base[base.length - 1]).cw >= 90;
+    const vitalsOn = withVitals; // NERDLAB: the context bar shows at any desk size
     const P0 = scales.map((s) => plan(s, vitalsOn ? 6 : 0)); // NERDLAB: one bar now
     const pick = P0.find((p) => p.cols * p.rows >= nAgents) ?? P0[P0.length - 1];
     const S = pick.sc, PET = pick.P, petW = pick.pw, cellW = pick.cw, cellH = pick.ch;
@@ -1845,7 +1834,8 @@ export default class Agents extends View {
     // nearest free cell; desks never placed by hand fill the free cells left to right, top to bottom.
     const gCols = pick.cols, gRows = pick.rows;
     // Room for the cubicle panels (9 units each side) and the server rack (11 units right), so an edge desk shows them.
-    const cellXY = (k) => [Math.max(kk(10), Math.min(sz.width - petW - kk(12), ((k % gCols) + 0.5) * sz.width / gCols - petW / 2)), fieldTop + Math.floor(k / gCols) * cellH];
+    // NERDLAB: the head's room (counted in cellH) goes at the top of each cell, so no head reaches into the row or banner above.
+    const cellXY = (k) => [Math.max(kk(10), Math.min(sz.width - petW - kk(12), ((k % gCols) + 0.5) * sz.width / gCols - petW / 2)), fieldTop + Math.round(PET * 0.45) + Math.floor(k / gCols) * cellH];
     const taken = new Set(), cellOf = new Map();
     const nearest = (x, y) => {
       let best = -1, bd = Infinity;
@@ -1875,6 +1865,10 @@ export default class Agents extends View {
     };
     const hidden = list.length - seated.length;
     const posOf = new Map();
+    // Every seated desk's spot, so a pet on a break only steps out onto free floor inside the panel, never onto another desk.
+    const deskAt = seated.map((x) => { const o = this.petpos[x.address]; return x.address === dragging && o ? [o[0] * sz.width, o[1] * sz.height] : cellXY(cellOf.get(x.address)); });
+    const freeAt = (self, x, y) => x >= 0 && x + petW <= sz.width
+      && deskAt.every(([l, t], j) => seated[j] === self || x + petW <= l || x >= l + petW || y + cellH <= t || y >= t + cellH);
     const monoF = "JetBrains Mono";
     const pets = seated.map((a, i) => {
       // A pet keeps its desk: cells follow a stable order, not the status sort. The one being dragged follows the pointer.
@@ -1882,7 +1876,6 @@ export default class Agents extends View {
       const [left, top] = a.address === dragging && own ? [own[0] * sz.width, own[1] * sz.height] : cellXY(cellOf.get(a.address));
       posOf.set(a.address, { x: left + petW / 2, y: top + PET * 0.5 });
       const ctx = contextOf.get(a.address);
-      const ctxPct = ctx?.pct ?? null;
       const act = activityOf.get(a.address) ?? { interns: [], jobs: 0, long: 0 };
       // Typing speeds up with every intern and job at the desk, up to twice as fast.
       const pace = 1 + Math.min(1, 0.25 * (act.interns.length + act.jobs));
@@ -1905,12 +1898,14 @@ export default class Agents extends View {
       // The character sits on a paper chair behind a paper desk (the laptop is part of the character), centred in its box.
       const ctr = petW / 2;
       const furniture = castFurniture(PET, petW);
-      const away = this.out?.addr === a.address && breakers.includes(a.address);
-      // On a break the pet steps out beside its desk for a moment and comes right back, over and over.
-      const dir = left + petW / 2 < sz.width / 2 ? 1 : -1;
-      const dx = dir * (petW + kk(30));
-      const dy = Math.round(PET * 0.42);
-      const seat = div().relative().w(petW).h(PET + kk(28))
+      // On a break the pet steps out beside its desk for a moment and comes right back, over and over:
+      // toward the panel's middle when that side is free, else the other side, else it stays seated.
+      const step = petW + kk(30), dy = Math.round(PET * 0.42), pref = left + petW / 2 < sz.width / 2 ? 1 : -1;
+      const dir = [pref, -pref].find((d) => freeAt(a, left + d * step, top + dy)) ?? 0;
+      const away = dir !== 0 && this.out?.addr === a.address && breakers.includes(a.address);
+      const dx = dir * step;
+      // The box ends at the desk's feet (desk.svg's bottom lands at ~1.23 of the figure's height): no empty floor below it.
+      const seat = div().relative().w(petW).h(Math.round(PET * 1.23))
         // The paper chair behind the character (the desk goes in front, below), both on the character's own canvas.
         .child(furniture.chair)
         .when(Boolean(cl), (el) => el.child(div().absolute().left(petW - kk(8)).top(-kk(26)).w(kk(12)).h(kk(18))
@@ -1938,9 +1933,9 @@ export default class Agents extends View {
         // Runners: a little helper bot per running shell job (three at most, then "+N"), pacing the floor between the desk and
         // the rack with a parcel, hopping as it goes; amber once its job has run over a minute. All motion is native loops.
         .when(act.jobs > 0, (el) => {
-          // Sized like an intern (13 units tall), on the floor below the desk, clear of the interns at its front.
+          // Sized like an intern (13 units tall), walking in front of the desk with its feet on the desk's feet.
           const u = Math.max(1.4, (PET * 0.4) / 13), ru = (v) => Math.round(v * u);
-          const rh = ru(13), floor = PET * 0.84 + kk(22) - rh + kk(13), shown = Math.min(act.jobs, 3), extra = act.jobs - shown;
+          const rh = ru(13), floor = Math.round(PET * 1.23) - rh, shown = Math.min(act.jobs, 3), extra = act.jobs - shown;
           const x0 = ctr - ru(4), x1 = petW + kk(4);
           // The runner is the Claude crab in a Superman cape (amber cape once its job has run over a minute).
           // Drawn in crab units (240 tall); the box shows only the crab's body plus a margin, so its desk props stay hidden.
@@ -1977,21 +1972,6 @@ export default class Agents extends View {
               .child(duckMood(mood(it.status, 0), ih, { species: it.species }))))
             .when(extra > 0, (e2) => e2.child(div().absolute().left(kk(2) + shown.length * step + Math.round(iw * 0.45)).top(top + Math.round(ih * 0.3)).px(3).rounded(3)
               .bg("#0f111acc").text_size(Math.max(8, kk(9))).text_color("#cdd6f4").child(`+${extra}`)));
-        })
-        // Papers pile up on the desk as the agent's context fills: one sheet per 10%, the top ones turn pink past 80%.
-        .when(Boolean(ctxPct != null && ctxPct >= 5), (el) => {
-          const n = Math.max(1, Math.min(10, Math.ceil(ctxPct / 10)));
-          const sh = Math.max(2, kk(3)), hot = ctxPct >= 80, full = ctxPct >= 95;
-          const sheets = Array.from({ length: n }, (_, k) => div().absolute().left(kk(1) + ((k * 7) % 3 - 1) * kk(1)).top((n - 1 - k) * sh + kk(2)).w(kk(15)).h(sh)
-            .bg(k >= n - 2 && hot ? (k === n - 1 ? "#f5b8c0" : "#f0cbd0") : k % 2 ? "#e9e2d4" : "#f6f1e7").border_b(1).border_color("#b9b19f"));
-          const pile = div().id(`pile-${a.address}`).absolute().left(petW - kk(25)).top(PET * 0.84 - n * sh - kk(4)).w(kk(18)).h(n * sh + kk(6)).cursor_pointer()
-            .tooltip(`Context ${ctxPct}% used · click to /compact`)
-            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-            .on_click((_e, cx) => { cx.stop_propagation(); this.pileClick(a, cx); })
-            .children(sheets);
-          // A full pile bobs by a small offset inside a normally placed box (loop values aren't scaled by the zoom).
-          return el.child(full ? div().absolute().left(0).top(PET * 0.84 - n * sh - kk(6)).w(petW).h(n * sh + kk(8))
-            .child(pile.top(kk(2)).loop("top", { from: kk(2), to: 0, period: 600, easing: "ease-in-out" })) : pile);
         })
         .when(a.status === "done", (el) => el.child(div().id(`settle-${a.address}`).absolute().left(-kk(3)).top(-kk(13)).w(kk(13)).h(kk(13))
           .bg("#a6e3a1").flex().items_center().justify_center().cursor_pointer()
@@ -2030,7 +2010,7 @@ export default class Agents extends View {
             .child(div().relative().w(8).h(10).flex_none().children([[0, 0, 2, 2], [0, 8, 2, 2], [5, 2, 2, 2], [0, 2, 1, 6], [1, 4, 5, 1]].map(([x, y, w, h]) => div().absolute().left(x).top(y).w(w).h(h).bg("#89b4fa"))))
             .child(div().min_w(0).truncate().font_family(monoF).text_color("#89b4fa").child(branch)))
           .when(Boolean(modelTxt), (el) => el.child(div().min_w(0).truncate().text_color("#bac2de").child(branch ? `· ${modelTxt}` : modelTxt))))) // NERDLAB: was t.dim
-        .when(ctx?.pct != null && cellW >= 90, (el) => el.child(div().mt(2).max_w(Math.max(petW + 22, cellW - 4)).child(vitalsBars(t, ctx, `farm-vitals-${a.address}`, Math.max(petW + 22, cellW - 4)))));
+        .when(ctx?.pct != null, (el) => el.child(div().mt(2).max_w(Math.max(petW + 22, cellW - 4)).child(vitalsBars(t, ctx, `farm-vitals-${a.address}`, Math.max(petW + 22, cellW - 4)))));
     });
     // A dotted line of sparks between two desks that are about to clash.
     const links = [];
