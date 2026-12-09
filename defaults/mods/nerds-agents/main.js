@@ -5,8 +5,8 @@ import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, settings, openOverlay, closeOverlay, props, window, layout, appHome, exec, readTextFile, writeTextFile, nextCommand, hc, knownAgents, checking, layoutOptions } from "herdr";
 import { figureFor, load } from "./figures.js";
-import { agentOf, speciesOf, duckWidth, duckMood, mood, IDLE_SNOOZE, IDLE_URGE } from "./duck.js";
-import { castSpecies, internSpecies, loadCast, assignCast, castFurniture } from "./cutout.js"; // Nerds: cut-out cast
+import { agentOf, speciesOf, duckWidth, duckMood, mood, IDLE_SNOOZE, IDLE_URGE, DUCK_CENTER } from "./duck.js";
+import { castSpecies, loadCast, assignCast, castFurniture } from "./cutout.js"; // Nerds: cut-out cast
 import { scene, sceneLayout, yHorizon } from "./scene.js";
 import { Editor } from "./editor.js";
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
@@ -90,9 +90,10 @@ function activityAll(all) {
     const labels = k.labels ?? {};
     const n = (v) => { const x = Number.parseInt(v, 10); return Number.isFinite(x) && x > 0 ? x : 0; };
     const kids = all.filter((c) => c.parent === k.address && c.state === "live");
+    // Interns are the little orange Claude crab, not a shrunken cast member.
     const interns = [
-      ...Array.from({ length: Math.min(n(labels["agent.threads"]), 50) }, (_, i) => ({ status: "working", species: internSpecies(`${k.address}#${i}`, speciesOf(progOf(k))) })),
-      ...kids.map((c) => ({ status: String(c.status?.state ?? c.status ?? "idle"), species: internSpecies(c.address, speciesOf(progOf(c))) })),
+      ...Array.from({ length: Math.min(n(labels["agent.threads"]), 50) }, () => ({ status: "working", species: "crab" })),
+      ...kids.map((c) => ({ status: String(c.status?.state ?? c.status ?? "idle"), species: "crab" })),
     ];
     const jobs = Math.min(n(labels["agent.jobs"]), 99);
     const now = Date.now();
@@ -1941,30 +1942,39 @@ export default class Agents extends View {
           const u = Math.max(1.4, (PET * 0.4) / 13), ru = (v) => Math.round(v * u);
           const rh = ru(13), floor = PET * 0.84 + kk(22) - rh + kk(13), shown = Math.min(act.jobs, 3), extra = act.jobs - shown;
           const x0 = ctr - ru(4), x1 = petW + kk(4);
+          // The runner is the Claude crab in a Superman cape (amber cape once its job has run over a minute).
+          // Drawn in crab units (240 tall); the box shows only the crab's body plus a margin, so its desk props stay hidden.
+          const s = rh / 240, U = (v) => Math.round(v * s), M = 14, cw = U(250 + 2 * M), hopRoom = U(24);
           const bot = (i) => {
-            const c = i < act.long ? "#f9b84a" : "#a6e3a1", leg = 150 + i * 30;
+            const cape = i < act.long ? "#f9b84a" : "#E5484D";
             // Paced by an offset from x0, not absolute positions: Herdr doesn't scale loop values by the zoom.
-            return div().absolute().left(x0).top(floor + (i % 2) * ru(2)).w(x1 - x0 + ru(9)).h(rh)
-              .child(div().absolute().top(0).left(0).w(ru(9)).h(rh).loop("left", { from: i % 2 ? x1 - x0 : 0, to: i % 2 ? 0 : x1 - x0, period: 1700 + i * 600, easing: "ease-in-out" })
-              .child(div().absolute().left(0).top(0).w(ru(9)).h(rh).loop("top", { from: 0, to: -ru(2), period: 320 + i * 40, easing: "ease-out" })
-                .child(div().absolute().left(ru(1)).top(0).w(ru(7)).h(ru(6)).rounded(2).bg(c))
-                .child(div().absolute().left(ru(2)).top(ru(2)).w(ru(5)).h(ru(2)).bg("#1e2030")
-                  .child(div().absolute().left(ru(1)).top(0).w(ru(1)).h(ru(2)).bg(c).loop("left", { from: 0, to: ru(3), period: 900, easing: "linear" })))
-                .child(div().absolute().left(ru(2)).top(ru(6)).w(ru(5)).h(ru(4)).bg("#585e82"))
-                .child(div().absolute().left(ru(4)).top(ru(5)).w(ru(5)).h(ru(4)).rounded(1).bg("#e9d8b4").border_1().border_color("#a8946a"))
-                .child(div().absolute().left(ru(2)).top(ru(10)).w(ru(2)).bg("#2b2f45").loop("height", { from: ru(1), to: ru(3), period: leg, easing: "linear" }))
-                .child(div().absolute().left(ru(5)).top(ru(10)).w(ru(2)).bg("#2b2f45").loop("height", { from: ru(3), to: ru(1), period: leg, easing: "linear" }))));
+            return div().absolute().left(x0).top(floor - hopRoom + (i % 2) * ru(2)).w(x1 - x0 + cw).h(rh + hopRoom)
+              .child(div().absolute().top(0).left(0).w(cw).h(rh + hopRoom).loop("left", { from: i % 2 ? x1 - x0 : 0, to: i % 2 ? 0 : x1 - x0, period: 1700 + i * 600, easing: "ease-in-out" })
+              .child(div().absolute().left(0).top(0).w(cw).h(rh + hopRoom).overflow_hidden().loop("top", { from: 0, to: -ru(2), period: 320 + i * 40, easing: "ease-out" })
+                // The cape behind the body, its hem flapping.
+                .child(div().absolute().left(U(M + 12)).top(hopRoom + U(30)).w(U(226)).h(U(170)).bg(cape))
+                .child(div().absolute().left(0).top(hopRoom + U(150)).w(cw).bg(cape).loop("height", { from: U(60), to: U(84), period: 260 + i * 40, easing: "ease-in-out" }))
+                .child(div().absolute().left(U(M - 118)).top(hopRoom).child(duckMood("stab", rh, { species: "crab" })))
+                // The emblem on its chest: a yellow shield with a red bar.
+                .child(div().absolute().left(U(M + 100)).top(hopRoom + U(112)).w(U(50)).h(U(40)).rounded(1).bg("#F2C94C")
+                  .child(div().absolute().left(U(12)).top(U(14)).w(U(26)).h(U(12)).bg("#E5484D")))));
           };
           return el.children(Array.from({ length: shown }, (_, i) => bot(i)))
             .when(extra > 0, (e2) => e2.child(div().absolute().left(x1 + ru(4)).top(floor + ru(3)).px(2).rounded(3)
               .bg("#0f111acc").text_size(Math.max(8, kk(9))).text_color("#cdd6f4").child(`+${extra}`)));
         })
-        // Interns in front of the desk, one tiny pet per running sub-agent (three at most, then "+N").
+        // Interns on top of the desk, one tiny pet per running sub-agent (three at most, then "+N").
         .when(act.interns.length > 0, (el) => {
           const ih = Math.max(12, Math.round(PET * 0.38)), iw = duckWidth(ih), step = Math.round(iw * 0.62);
-          const top = PET * 0.84 + kk(22) - ih, shown = act.interns.slice(0, 3), extra = act.interns.length - shown.length;
+          // Feet on the desktop: desk.svg's top edge (y 83 of its canvas) lands at about 0.82 of the figure's height.
+          const top = Math.round(PET * 0.82) - ih, shown = act.interns.slice(0, 3), extra = act.interns.length - shown.length;
+          // A yellow glow behind each crab: three translucent discs on its body, gently pulsing.
+          const glow = (d, c) => div().absolute().left(Math.round(iw * DUCK_CENTER - d / 2)).top(Math.round(ih * 0.5 - d / 2)).size(d).rounded_full().bg(c);
           return el
-            .children(shown.map((it, j) => div().absolute().left(kk(2) + j * step).top(top).child(duckMood(mood(it.status, 0), ih, { species: it.species }))))
+            .children(shown.map((it, j) => div().absolute().left(kk(2) + j * step).top(top)
+              .child(div().absolute().left(0).top(0).loop("opacity", { from: 0.7, to: 1, period: 1400, easing: "ease-in-out" })
+                .child(glow(Math.round(ih * 2.2), "#FFD84D40")).child(glow(Math.round(ih * 1.6), "#FFD84D70")).child(glow(Math.round(ih * 1.15), "#FFD84DB0")))
+              .child(duckMood(mood(it.status, 0), ih, { species: it.species }))))
             .when(extra > 0, (e2) => e2.child(div().absolute().left(kk(2) + shown.length * step + Math.round(iw * 0.45)).top(top + Math.round(ih * 0.3)).px(3).rounded(3)
               .bg("#0f111acc").text_size(Math.max(8, kk(9))).text_color("#cdd6f4").child(`+${extra}`)));
         })

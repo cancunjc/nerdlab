@@ -128,7 +128,9 @@ def main() -> None:
         elif action == "sub-end":
             if agent_id and agent_id in subs:
                 subs.pop(agent_id)
-            elif subs:  # no id given: retire the oldest
+            # No id given: retire the oldest. An unknown id is one of Claude Code's own helpers
+            # (it stops when the main turn ends, never started): leave the real sub-agents alone.
+            elif not agent_id and subs:
                 subs.pop(min(subs, key=subs.get))
         elif action == "turn-end":
             jobs = {}  # foreground commands are all over when a turn ends; sub-agents may run on
