@@ -41,6 +41,8 @@ mod vt;
 mod win32_keys;
 mod window;
 mod wsl;
+// PROMAX: HerdrProMax's own app home, `--open <folder>` and `mcp` (src/promax/).
+mod promax;
 
 use gpui::*;
 
@@ -137,6 +139,10 @@ fn main() {
     }
     if matches!(args.get(1).map(String::as_str), Some("do" | "status" | "ls" | "commands" | "feedback" | "shot")) {
         std::process::exit(control::client(&args[1..]));
+    }
+    // PROMAX: `--open <folder>` (the Explorer's right-click menu) and `mcp` (an MCP server for AI agents).
+    if let Some(code) = promax::run(&args) {
+        std::process::exit(code);
     }
     // Anything else from a shell answers in the shell; only a bare launch opens the window.
     match args.get(1).map(String::as_str) {

@@ -8,6 +8,9 @@
 //   moves to the Recycle Bin, Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste files.
 // - Text files open editable; Ctrl+S saves. Unsaved edits stay per file while
 //   the app runs (● marks them). Markdown has a Preview; images show.
+// - PDFs show as page images (Windows' own PDF renderer, in pages.ps1). HTML
+//   has a Preview too: Microsoft Edge prints the editor's text, as shown in
+//   a browser, to pages; the header's arrow opens it in the default browser.
 // - The header's dock buttons put the panel on the right, on the left, or
 //   maximized over the work area: the layout's files_dock option, saved in
 //   settings.json like Settings > Look does (promax/layout/generate.py).
@@ -52,6 +55,24 @@ const parentOf = (rel) => (rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")
 const joinAbs = (folder, name) => `${trimmed(folder)}\\${name}`;
 const message = (e) => String(e?.message ?? e);
 const previewDir = () => `${appHome()}/mods/${SELF}/.preview`;
+const HTML = /\.html?$/i;
+
+// The folder's file:// URL, so a copy of the page elsewhere still finds its images and styles.
+const folderUrl = (abs) => {
+  const parts = parentAbs(abs).split("\\");
+  if (abs.startsWith("\\\\")) return `file://${parts.slice(2).map(encodeURIComponent).join("/")}/`;
+  return `file:///${parts.map((part, i) => (i === 0 ? part : encodeURIComponent(part))).join("/")}/`;
+};
+// The page as Edge should print it: sheets as wide as the panel, one after
+// another, no margins, backgrounds kept, links and images relative to the real
+// file. The byte order mark makes Edge read it as the UTF-8 the editor holds.
+function printable(text, abs, width) {
+  const add = `<base href="${folderUrl(abs)}"><style>@page{size:${width}px ${Math.round(width * 1.4)}px;margin:0}`
+    + `html{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>`;
+  const head = /<head(\s[^>]*)?>/i, doctype = /^\s*<!doctype[^>]*>/i;
+  const page = head.test(text) ? text.replace(head, (m) => m + add) : doctype.test(text) ? text.replace(doctype, (m) => m + add) : add + text;
+  return "﻿" + page;
+}
 
 // Single-quoted PowerShell text; PowerShell also reads curly single quotes as quotes.
 const q = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
@@ -109,6 +130,24 @@ const ops = {
       + `New-Item -ItemType Directory -Force -Path ${q(native(previewDir()))} | Out-Null; `
       + `Copy-Item -LiteralPath $src -Destination ${q(native(`${previewDir()}/${name}`))} -Force`);
     return `mods/${SELF}/.preview/${name}`;
+  },
+  // A PDF's pages, or an HTML page's (from its text), as images in the preview folder.
+  // `width`: the panel's, in logical pixels; pages are drawn at twice that, for sharp text.
+  async pages(kind, abs, text, width) {
+    const stamp = String(Date.now()), dir = native(previewDir());
+    let file = trimmed(abs);
+    if (kind === "html") {
+      await ps(`New-Item -ItemType Directory -Force -Path ${q(dir)} | Out-Null`);
+      file = `${dir}\\${stamp}.html`;
+      await writeTextFile(file, printable(text, abs, width), null);
+    }
+    const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+      "-File", native(`${appHome()}/mods/${SELF}/pages.ps1`), kind === "html" ? "-Html" : "-Pdf", file, "-Out", dir, "-Stamp", stamp,
+      "-Width", String(Math.min(3200, width * 2))],
+      { timeout: 120000 });
+    if (r.code !== 0) throw new Error((r.stderr || r.stdout || "PowerShell failed").trim().split(/\r?\n/)[0].replace(/^[\w-]+ : /, ""));
+    const out = JSON.parse(r.stdout.trim());
+    return { list: out.pages.map((name) => `mods/${SELF}/.preview/${name}`), ratios: out.ratios, total: out.total };
   },
 };
 
@@ -445,9 +484,15 @@ export default class ProFiles extends Files {
     this.code?.release(); this.code = null; this.file = path; this.fileError = null;
     this.fileAbs = path && this.root ? this.abs(path) : null;
     this.picture = null; this.conflict = null; this.mode = "code"; this.original = null; this.editable = false;
+    this.pages = null; this.pagesFor = null; this.pagesError = null;
     if (!path || !cx) return;
     const context = this.context, abs = this.fileAbs, on = this.on;
     const ext = path.includes(".") ? path.split(".").pop() : "txt";
+    if (ext.toLowerCase() === "pdf") {
+      if (!local(on)) { this.fileError = "PDF previews work on this computer only"; return; }
+      this.renderPages(cx, "pdf");
+      return;
+    }
     if (IMAGES.has(ext.toLowerCase())) {
       if (!local(on)) { this.fileError = "Image previews work on this computer only"; return; }
       cx.spawn(async cx => {
@@ -475,6 +520,21 @@ export default class ProFiles extends Files {
         if (this.editable) this.code.on("change", (_e, cx) => { this.track(); cx.notify(); });
       } catch { if (this.fileAbs === abs && this.current(context)) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
       finally { cx.notify(); }
+    });
+  }
+
+  // Turns the open PDF, or the HTML in the editor, into page images.
+  renderPages(cx, kind) {
+    const abs = this.fileAbs, context = this.context, text = kind === "html" ? this.code.value() : null;
+    if (this.rendering === abs || (kind === "html" && this.pagesFor === text)) return;
+    this.rendering = abs; this.pagesError = null;
+    cx.spawn(async cx => {
+      try {
+        const pages = await ops.pages(kind, abs, text, Math.max(480, Math.round(this.panelWidth ?? 1280)));
+        if (this.fileAbs === abs && this.current(context)) { this.pages = pages; this.pagesFor = text; }
+      } catch (e) {
+        if (this.fileAbs === abs) this.pagesError = `Cannot preview this ${kind === "pdf" ? "PDF" : "page"}: ${message(e)}`;
+      } finally { if (this.rendering === abs) this.rendering = null; cx.notify(); }
     });
   }
 
@@ -550,14 +610,25 @@ export default class ProFiles extends Files {
     const bare = props()?.bare === true, acts = this.acts(), dirty = this.dirty();
     const dock = layoutOptions()?.files_dock; // undefined when the shown layout has no such option
     const markdown = Boolean(this.code) && /\.(md|markdown)$/i.test(this.file ?? "");
-    const preview = markdown && this.mode === "preview";
-    const tool = (id, icon, action) => h_flex().id(id).size(22).flex_none().items_center().justify_center().rounded(6)
+    const html = Boolean(this.code) && HTML.test(this.file ?? "");
+    const pdf = /\.pdf$/i.test(this.file ?? "") && !this.fileError;
+    const preview = (markdown || html) && this.mode === "preview";
+    // An image only takes the size it's given, so each page gets the measured width and its own height.
+    const pad = html ? 0 : 12, width = Math.max(0, (this.pagesWidth ?? 0) - 2 * pad);
+    const pages = () => this.pages
+      ? v_flex().id("pf-pages").flex_1().min_h(0).overflow_y_scrollbar().when(!html, el => el.p(pad).gap(10))
+        .on_size_change((size, cx) => { if (size.width !== this.pagesWidth) { this.pagesWidth = size.width; cx.notify(); } })
+        .children(this.pages.list.map((page, i) => image(page).w(width).h(width * (this.pages.ratios[i] ?? 1.4)).flex_none()))
+        .when(this.pages.total > this.pages.list.length, el => el.child(div().p(8).text_size(11).text_color(t.dim)
+          .child(`Showing the first ${this.pages.list.length} of ${this.pages.total} pages`)))
+      : div().p(12).text_color(t.dim).child(this.pagesError || "Rendering…");
+    const tool = (id, icon, tip, action) => h_flex().id(id).tooltip(tip).size(22).flex_none().items_center().justify_center().rounded(6)
       .cursor_pointer().text_color(t.muted).hover(s => s.bg(t.hover))
       .on_click((_e, cx) => action(cx)).child(svg(`mods/${SELF}/${icon}.svg`).size(14));
     const chip = (id, label, on, action) => h_flex().id(id).h(22).px(7).flex_none().items_center().rounded(6)
       .text_size(11.5).cursor_pointer().text_color(on ? t.foreground : t.dim).when(on, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover)).on_click((_e, cx) => action(cx)).child(label);
-    const dockButton = (value, icon) => h_flex().id(`pf-dock-${value}`).size(22).flex_none().items_center().justify_center()
+    const dockButton = (value, icon, tip) => h_flex().id(`pf-dock-${value}`).tooltip(tip).size(22).flex_none().items_center().justify_center()
       .rounded(6).cursor_pointer().text_color(dock === value ? t.foreground : t.dim).when(dock === value, el => el.bg(t.selected))
       .hover(s => s.bg(t.hover))
       .on_click((_e, cx) => {
@@ -569,26 +640,38 @@ export default class ProFiles extends Files {
       })
       .child(svg(`mods/${SELF}/${icon}.svg`).size(14));
     return v_flex().id("files").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .on_size_change((size) => { this.panelWidth = size.width; })
       .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
       .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
         .when(bare, el => el.text_size(12.5))
         .when(!bare, el => el.border_b(1).border_color(t.border))
-        .when(Boolean(this.file), el => el.child(div().id("files-back").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
+        .when(Boolean(this.file), el => el.child(div().id("files-back").tooltip("Back to the file list").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
         .child((bare ? div().font_medium() : div().font_semibold()).child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(bare ? 12.5 : 12).text_color(t.dim)
           .child((dirty ? "● " : "") + (this.file ?? this.root?.split(/[\\/]/).pop() ?? "")))
         .when(!this.file && acts, el => el
-          .child(tool("pf-new-file", "file-plus", () => this.ask("newFile", { abs: this.here(), dir: true })))
-          .child(tool("pf-new-folder", "folder-plus", () => this.ask("newFolder", { abs: this.here(), dir: true }))))
-        .when(!this.file && Boolean(this.root), el => el.child(tool("pf-refresh", "refresh", (cx) => this.reload(cx))))
-        .when(markdown, el => el
+          .child(tool("pf-new-file", "file-plus", "New file", () => this.ask("newFile", { abs: this.here(), dir: true })))
+          .child(tool("pf-new-folder", "folder-plus", "New folder", () => this.ask("newFolder", { abs: this.here(), dir: true }))))
+        .when(!this.file && Boolean(this.root), el => el.child(tool("pf-refresh", "refresh", "Refresh", (cx) => this.reload(cx))))
+        .when(markdown || html, el => el
           .child(chip("pf-code", "Code", !preview, (cx) => { this.mode = "code"; cx.notify(); }))
-          .child(chip("pf-preview", "Preview", preview, (cx) => { this.mode = "preview"; cx.notify(); })))
+          .child(chip("pf-preview", "Preview", preview, (cx) => {
+            this.mode = "preview";
+            if (html) this.renderPages(cx, "html");
+            cx.notify();
+          })))
+        .when((html || pdf) && local(this.on), el => el.child(tool("pf-browser", "external", html ? "Open in browser" : "Open in the default app", (cx) => {
+          const abs = this.fileAbs;
+          cx.spawn(async () => {
+            try { await ops.open(abs); }
+            catch (e) { notify({ title: `Couldn't open ${baseName(abs)}`, body: message(e), level: "error" }); }
+          });
+        })))
         .when(dirty, el => el.child(chip("pf-save", "Save", true, (cx) => this.save(cx))))
         .when(dock !== undefined, el => el.child(h_flex().flex_none().gap(2).pl(4)
-          .child(dockButton("left", "dock-left"))
-          .child(dockButton("right", "dock-right"))
-          .child(dockButton("max", "dock-max")))))
+          .child(dockButton("left", "dock-left", "Files on the left"))
+          .child(dockButton("right", "dock-right", "Files on the right"))
+          .child(dockButton("max", "dock-max", "Maximize Files")))))
       .when(Boolean(this.conflict), el => el.child(h_flex().flex_none().px(14).py(6).gap(8).items_center().text_size(12)
         .bg(t.raised).border_b(1).border_color(t.border)
         .child(div().flex_1().min_w(0).text_color(t.ansi1).child(`Not saved: ${this.conflict}. The file may have changed on disk.`))
@@ -602,9 +685,13 @@ export default class ProFiles extends Files {
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
       .when(Boolean(this.file), el => el.child(this.picture
         ? h_flex().flex_1().min_h(0).p(12).items_center().justify_center().child(image(this.picture).size_full())
+        : pdf
+          ? pages()
         : this.code
           ? preview
-            ? TextView.markdown("pf-markdown", this.code.value()).selectable().scrollable().flex_1().min_h(0).px(16).py(10)
+            ? html
+              ? pages()
+              : TextView.markdown("pf-markdown", this.code.value()).selectable().scrollable().flex_1().min_h(0).px(16).py(10)
             : v_flex().flex_1().min_h(0)
               .on_key_down((e, cx) => {
                 if (e.keystroke !== "ctrl-s" && e.keystroke !== "cmd-s") return;

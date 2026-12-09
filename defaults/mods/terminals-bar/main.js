@@ -58,10 +58,14 @@ function own(el) {
   return el.on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_mouse_down("right", (_e, cx) => cx.stop_propagation());
 }
 
+// PROMAX: tooltips for the bar's icon buttons.
+const PROMAX_TIPS = { "window.minimize": "Minimize", "window.maximize": "Maximize or restore", "window.close": "Close", "tm-keys": "Command palette", "tm-new": "New tab" };
+
 function windowButton(id, icon, command) {
   return own(
     div()
       .id(id)
+      .tooltip(PROMAX_TIPS[command] ?? "") // PROMAX: tooltip
       .flex_none()
       .w(24)
       .h(24)
@@ -81,6 +85,7 @@ function windowButton(id, icon, command) {
 function iconButton(id, icon, onClick) {
   return own(div())
     .id(id)
+    .tooltip(PROMAX_TIPS[id] ?? "") // PROMAX: tooltip
     .flex_none()
     .p(7)
     .rounded(8)

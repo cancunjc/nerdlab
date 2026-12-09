@@ -272,6 +272,7 @@ export default class Agents extends View {
         .text_color(open ? t.dim : (t[top] ?? t.dim))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .tooltip(open ? "Hide sub-agents" : "Show sub-agents") // PROMAX: tooltip
         .on_click((_e, cx) => {
           cx.stop_propagation();
           open ? this.folded.add(a.address) : this.folded.delete(a.address);
@@ -465,6 +466,7 @@ export default class Agents extends View {
                 .text_size(13)
                 .text_color(t.dim)
                 .hover((s) => s.text_color(t.foreground))
+                .tooltip("Expand sidebar") // PROMAX: tooltip
                 .on_click(toggleSidebar)
                 .child("»"),
             ),

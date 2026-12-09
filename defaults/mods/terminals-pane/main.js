@@ -11,6 +11,9 @@ function folder(cwd) {
   return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd;
 }
 
+// PROMAX: tooltips for the pane header buttons.
+const PROMAX_TIPS = { "split-right": "Split right", "split-down": "Split down", zoom: "Zoom pane", unzoom: "Show all panes", close: "Close pane" };
+
 export default class TerminalsPane extends View {
   me() {
     return panes().find((p) => p.pane === props()?.pane);
@@ -19,6 +22,7 @@ export default class TerminalsPane extends View {
   button(id, icon, command, args) {
     return div()
       .id(id)
+      .tooltip(PROMAX_TIPS[icon] ?? "") // PROMAX: tooltip
       .p(4)
       .rounded(5)
       .text_color("#5d6168")
