@@ -30,7 +30,7 @@ de herdr-core propios, en `%TEMP%\herdrpromax-home`):
 
 | Mejora | Tipo (personalización / defaults / módulo nuevo / cambio a upstream) | Ubicación |
 | ------ | -------------------------------------------------------------------- | --------- |
-| _(ninguna todavía)_ | | |
+| Fondo glow (negro con brillos de dos tonos, colores de MahzzTerm), en Settings > Look > Glow | defaults | `defaults/icons/promax-glow-*.svg`, opción `glow` de `defaults/layouts/main.json`; ambos los genera `promax/glow/generate.py` |
 
 ## Archivos de upstream modificados
 
@@ -40,6 +40,6 @@ Mientras más corta sea esta lista, más fáciles son los merges.
 
 | Archivo | Motivo | Mejora |
 | ------- | ------ | ------ |
-| _(ninguno todavía)_ | | |
+| `defaults/layouts/main.json` | Opción `glow` añadida al final de `options` (solo líneas nuevas; JSON no admite comentarios `PROMAX:`). Si un merge choca aquí: quedarse con la versión de upstream y volver a correr `python -I promax/glow/generate.py` | Fondo glow |
 
-Archivos propios del fork (no existen en upstream): `rust-toolchain.toml`, `promax/`.
+Archivos propios del fork (no existen en upstream): `rust-toolchain.toml`, `promax/`, `defaults/icons/promax-glow-*.svg`.

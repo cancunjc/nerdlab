@@ -201,6 +201,175 @@
           "label": "Folded"
         }
       ]
+    },
+    "glow": {
+      "kind": "choice",
+      "label": "Glow",
+      "description": "HerdrProMax: black background with glows in two tones, like MahzzTerm. Best with a dark theme.",
+      "default": "off",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "morado",
+          "label": "Morado"
+        },
+        {
+          "value": "azul",
+          "label": "Azul"
+        },
+        {
+          "value": "oceano",
+          "label": "Océano"
+        },
+        {
+          "value": "esmeralda",
+          "label": "Esmeralda"
+        },
+        {
+          "value": "aurora",
+          "label": "Aurora"
+        }
+      ],
+      "set": {
+        "morado": {
+          "root": {
+            "background": {
+              "image": "icons/promax-glow-morado.svg",
+              "fit": "cover"
+            },
+            "terminal_opacity": 0.0
+          },
+          "sheet": {
+            "background": "#00000000"
+          },
+          "main": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
+          }
+        },
+        "azul": {
+          "root": {
+            "background": {
+              "image": "icons/promax-glow-azul.svg",
+              "fit": "cover"
+            },
+            "terminal_opacity": 0.0
+          },
+          "sheet": {
+            "background": "#00000000"
+          },
+          "main": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
+          }
+        },
+        "oceano": {
+          "root": {
+            "background": {
+              "image": "icons/promax-glow-oceano.svg",
+              "fit": "cover"
+            },
+            "terminal_opacity": 0.0
+          },
+          "sheet": {
+            "background": "#00000000"
+          },
+          "main": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
+          }
+        },
+        "esmeralda": {
+          "root": {
+            "background": {
+              "image": "icons/promax-glow-esmeralda.svg",
+              "fit": "cover"
+            },
+            "terminal_opacity": 0.0
+          },
+          "sheet": {
+            "background": "#00000000"
+          },
+          "main": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
+          }
+        },
+        "aurora": {
+          "root": {
+            "background": {
+              "image": "icons/promax-glow-aurora.svg",
+              "fit": "cover"
+            },
+            "terminal_opacity": 0.0
+          },
+          "sheet": {
+            "background": "#00000000"
+          },
+          "main": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "preview": "mods/sheet-tabs/preview.svg",
