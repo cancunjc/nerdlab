@@ -509,6 +509,80 @@
         }
       }
     },
+    "unfocused_veil": {
+      "kind": "choice",
+      "label": "Unfocused panes",
+      "description": "HerdrProMax: how much the panes you're not in fade.",
+      "default": "light",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "light",
+          "label": "Light"
+        },
+        {
+          "value": "medium",
+          "label": "Medium"
+        },
+        {
+          "value": "strong",
+          "label": "Strong"
+        }
+      ],
+      "set": {
+        "off": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.0
+              }
+            }
+          },
+          "main-right": {
+            "content": {
+              "pane": {
+                "veil": 0.0
+              }
+            }
+          }
+        },
+        "medium": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.3
+              }
+            }
+          },
+          "main-right": {
+            "content": {
+              "pane": {
+                "veil": 0.3
+              }
+            }
+          }
+        },
+        "strong": {
+          "main": {
+            "content": {
+              "pane": {
+                "veil": 0.5
+              }
+            }
+          },
+          "main-right": {
+            "content": {
+              "pane": {
+                "veil": 0.5
+              }
+            }
+          }
+        }
+      }
+    },
     "files_dock": {
       "kind": "choice",
       "label": "Files panel",
@@ -550,6 +624,48 @@
           }
         }
       }
+    },
+    "back_forward": {
+      "kind": "switch",
+      "label": "Back/Forward",
+      "description": "HerdrProMax: arrows left of the tabs to go back to the tab you left (Alt+Shift+Left/Right).",
+      "default": true,
+      "set": {
+        "off": {
+          "promax-nav": {
+            "hidden": true
+          }
+        }
+      }
+    },
+    "usage_widget": {
+      "kind": "switch",
+      "label": "Usage widget",
+      "description": "HerdrProMax: Claude Code's limits above the spaces, with a forecast for the week.",
+      "default": true,
+      "set": {
+        "off": {
+          "promax-usage-side": {
+            "hidden": true
+          }
+        }
+      }
+    },
+    "file_icons": {
+      "kind": "choice",
+      "label": "File icons",
+      "description": "HerdrProMax: icons by file type in the Files panel, or Herdr's plain ones.",
+      "default": "material",
+      "choices": [
+        {
+          "value": "material",
+          "label": "By type"
+        },
+        {
+          "value": "plain",
+          "label": "Plain"
+        }
+      ]
     }
   },
   "preview": "mods/sheet-tabs/preview.svg",
@@ -585,6 +701,19 @@
             "mod": "sheet-side",
             "props": {
               "part": "top"
+            }
+          }
+        },
+        {
+          "id": "promax-usage-side",
+          "type": "block",
+          "size": {
+            "px": 62
+          },
+          "content": {
+            "mod": "promax-usage",
+            "props": {
+              "role": "side"
             }
           }
         },
@@ -649,15 +778,35 @@
       "resizable": false,
       "children": [
         {
-          "id": "tabs",
-          "type": "block",
+          "id": "promax-tabs-row",
+          "type": "row",
           "size": {
             "px": 46
           },
-          "window_drag": true,
-          "content": {
-            "mod": "sheet-tabs"
-          }
+          "children": [
+            {
+              "id": "promax-nav",
+              "type": "block",
+              "size": {
+                "px": 76
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "promax-nav"
+              }
+            },
+            {
+              "id": "tabs",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "sheet-tabs"
+              }
+            }
+          ]
         },
         {
           "id": "work-body",
@@ -747,6 +896,16 @@
                           "type": "block",
                           "content": {
                             "mod": "promax-changes",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "git",
+                          "type": "block",
+                          "content": {
+                            "mod": "promax-git",
                             "props": {
                               "bare": true
                             }

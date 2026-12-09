@@ -19,6 +19,15 @@ Qué hace:
    escribe los SVG en defaults/icons/promax-glow-<color>.svg.
 5. Opción `files_dock`: Right / Left / Maximized. Maximized oculta las terminales
    y deja el panel siempre visible ocupando la zona de trabajo.
+6. Ideas de herdr-powertools:
+   - `promax-nav` (flechas Back/Forward) a la izquierda de las pestañas: `tabs`
+     queda dentro de una fila nueva `promax-tabs-row`. Opción `back_forward`.
+   - `promax-usage-side` (límites de Claude Code) bajo `sidebar-top`. Opción
+     `usage_widget`.
+   - `git` (mod `promax-git`, grafo de commits) en el stack `panel-body`, junto
+     a Files y Changes; sheet-tabs/promax.js le pone su botón.
+   - Opción `unfocused_veil`: cuánto se oscurecen los paneles sin foco.
+   - Opción `file_icons`: iconos por tipo en el panel de archivos (la lee el mod).
 Límite de la app: una opción "choice" admite de 2 a 6 valores.
 """
 import copy
@@ -29,7 +38,9 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "defaults" / "layouts" / "main.json"
 ICONS = REPO / "defaults" / "icons"
-OURS = ("glow", "files_dock")  # opciones propias, al final de "options"
+OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # opciones propias, al final de "options"
+ADDED = ("main-right", "promax-nav", "promax-usage-side", "git")  # nodos propios
+TABS_ROW = "promax-tabs-row"
 TRANSPARENT = "#00000000"
 
 # Paletas de MahzzTerm (src/temas.ts): tono principal y segundo tono.
@@ -132,6 +143,44 @@ def dock_option():
     }
 
 
+def veil_option():
+    """Upstream deja 0.15 en `main`; Light es ese mismo valor (sin parche)."""
+    values = {"off": 0.0, "medium": 0.3, "strong": 0.5}
+    return {
+        "kind": "choice",
+        "label": "Unfocused panes",
+        "description": "HerdrProMax: how much the panes you're not in fade.",
+        "default": "light",
+        "choices": [
+            {"value": "off", "label": "Off"},
+            {"value": "light", "label": "Light"},
+            {"value": "medium", "label": "Medium"},
+            {"value": "strong", "label": "Strong"},
+        ],
+        "set": {v: {"main": {"content": {"pane": {"veil": x}}}} for v, x in values.items()},
+    }
+
+
+def switch_option(label, description, node_id):
+    return {
+        "kind": "switch",
+        "label": label,
+        "description": description,
+        "default": True,
+        "set": {"off": {node_id: {"hidden": True}}},
+    }
+
+
+def icons_option():
+    return {
+        "kind": "choice",
+        "label": "File icons",
+        "description": "HerdrProMax: icons by file type in the Files panel, or Herdr's plain ones.",
+        "default": "material",
+        "choices": [{"value": "material", "label": "By type"}, {"value": "plain", "label": "Plain"}],
+    }
+
+
 def write_glow_svgs():
     for old in ICONS.glob("promax-glow-*.svg"):
         old.unlink()
@@ -149,8 +198,14 @@ def main():
     for key in OURS:
         options.pop(key, None)
     for node, parent in list(nodes(layout)):
-        if node.get("id") == "main-right":
+        if node.get("id") in ADDED:
             parent["children"].remove(node)
+    for node, parent in list(nodes(layout)):
+        if node.get("id") == TABS_ROW:
+            # Vuelve a dejar `tabs` donde estaba, con su tamaño.
+            tabs_node = next(c for c in node["children"] if c.get("id") == "tabs")
+            tabs_node["size"] = node["size"]
+            parent["children"][parent["children"].index(node)] = tabs_node
     for option in options.values():
         for patches in option.get("set", {}).values():
             patches.pop("main-right", None)
@@ -172,8 +227,25 @@ def main():
     right["hidden"] = True
     sheet["children"].insert(sheet["children"].index(panel) + 1, right)
 
+    # 6. Ideas de herdr-powertools.
+    tabs_node, work = find(layout, "tabs")
+    row = {"id": TABS_ROW, "type": "row", "size": tabs_node["size"], "children": [
+        {"id": "promax-nav", "type": "block", "size": {"px": 76}, "window_drag": True, "content": {"mod": "promax-nav"}},
+        tabs_node,
+    ]}
+    work["children"][work["children"].index(tabs_node)] = row
+    tabs_node["size"] = {"weight": 1}
+    top, sidebar = find(layout, "sidebar-top")
+    sidebar["children"].insert(sidebar["children"].index(top) + 1, {
+        "id": "promax-usage-side", "type": "block", "size": {"px": 62},
+        "content": {"mod": "promax-usage", "props": {"role": "side"}},
+    })
+    body, _ = find(layout, "panel-body")
+    body["children"].append({"id": "git", "type": "block", "content": {"mod": "promax-git", "props": {"bare": True}}})
+
     # 4. Glow (antes de reflejar, para que también cubra main-right).
     options["glow"] = glow_option()
+    options["unfocused_veil"] = veil_option()
 
     # 3. Lo que una opción le hace a main, también a main-right.
     for option in options.values():
@@ -183,6 +255,9 @@ def main():
 
     # 5. Lado del panel (no se refleja: decide cuál de los dos se ve).
     options["files_dock"] = dock_option()
+    options["back_forward"] = switch_option("Back/Forward", "HerdrProMax: arrows left of the tabs to go back to the tab you left (Alt+Shift+Left/Right).", "promax-nav")
+    options["usage_widget"] = switch_option("Usage widget", "HerdrProMax: Claude Code's limits above the spaces, with a forecast for the week.", "promax-usage-side")
+    options["file_icons"] = icons_option()
 
     LAYOUT.write_text(json.dumps(layout, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     write_glow_svgs()

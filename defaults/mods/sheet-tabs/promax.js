@@ -1,7 +1,7 @@
 // HerdrProMax (ideas from MahzzTerm): each tab shows its folder under its
 // name, and can have a color (the tab's right-click menu → Color…, the
-// promax-tab-color mod), drawn as a strip along its top. main.js calls these
-// from lines marked `PROMAX:`.
+// promax-tab-color mod), drawn as a strip along its top; and a Git button
+// beside Files and Changes. main.js calls these from lines marked `PROMAX:`.
 
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
@@ -25,6 +25,13 @@ export function promaxName(name, lead, t, squeeze) {
   return v_flex().min_w(0).max_w(170).gap(0)
     .child(name)
     .child(div().min_w(0).truncate().text_size(10).text_color(t.dim).child(folder));
+}
+
+// The side panels the tab row offers: Herdr's, plus Git (promax-git, from
+// herdr-powertools) when the layout's panel-body stack has a `git` child.
+export function promaxPanels(enabled, root) {
+  const has = (node, id) => node?.id === id || (node?.children ?? []).some((c) => has(c, id));
+  return has(root, "git") && !enabled.includes("git") ? [...enabled, "git"] : enabled;
 }
 
 export function promaxColorBar(id, t, inset) {

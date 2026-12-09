@@ -22,6 +22,10 @@
 // - The header's dock buttons put the panel on the right, on the left, or
 //   maximized over the work area: the layout's files_dock option, saved in
 //   settings.json like Settings > Look does (promax/layout/generate.py).
+// - Ideas from herdr-powertools: icons by file type (icons.js; Settings > Look >
+//   File icons), a dot on folders with changes inside, drag a row onto a
+//   terminal to paste its path, and in the editor a strip of the lines changed
+//   since the last commit (diff.js) with a ±N button that goes to the next one.
 // Actions, editing and image previews work on this computer on Windows. On
 // another machine, or with WSL, the panel stays read-only like Herdr's.
 
@@ -30,6 +34,8 @@ import { v_flex, h_flex, Editor, EditorState, InputState, Input, TextView, Scrol
 import { spaces, panes, focused, exec, readTextFile, writeTextFile, theme, settings, window, props,
   openOverlay, closeOverlay, notify, shared, setShared, appHome, checking, layoutOptions } from "herdr";
 import Files from "./upstream.js";
+import { fileIcon, folderIcon } from "./icons.js";
+import * as diff from "./diff.js";
 
 // Copies of upstream.js helpers, which it keeps to itself.
 function location() {
@@ -52,6 +58,9 @@ const SHEETS = new Set(["xlsx", "xlsm", "xls", "ods"]); // a table, through shee
 const DELIMITED = { csv: ",", tsv: "\t" }; // a table, read here
 const OPEN = "promax-files.open"; // { path, line, column, at }: link.js asks the panel to show a file
 const BAD_NAME = /[\\/:*?"<>|]/;
+// Change marks: no marks, how soon after a key they're worked out again, how often HEAD is looked at.
+const NO_MARKS = { marks: [], lines: 1 };
+const MARK_AFTER = 200, HEAD_EVERY = 3000;
 // One VM runs every copy of this mod: the panel and its popups share this.
 const bus = globalThis[Symbol.for("promax.files")] ??= { seq: 0, events: [], jobs: [], waiters: new Set() };
 
@@ -553,6 +562,7 @@ export default class ProFiles extends Files {
     const outside = Boolean(path) && absolute(path);
     this.fileAbs = outside ? native(path) : path && this.root ? this.abs(path) : null;
     this.picture = null; this.conflict = null; this.mode = "code"; this.original = null; this.editable = false;
+    this.diff = NO_MARKS; this.head = null;
     this.pages = null; this.pagesFor = null; this.pagesError = null; this.table = null; this.tableFor = null;
     if (!path || !cx) return;
     const context = this.context, abs = this.fileAbs, on = outside ? null : this.on;
@@ -597,7 +607,9 @@ export default class ProFiles extends Files {
         this.code = EditorState.new({ language: LANG[ext] ?? ext, readonly: !this.editable,
           value: draft ? draft.text : big ? text.slice(0, 400000) + "\n… (file truncated)" : text,
           syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 } });
-        if (this.editable) this.code.on("change", (_e, cx) => { this.track(); cx.notify(); });
+        if (this.editable) this.code.on("change", (_e, cx) => { this.track(); this.remark(cx); cx.notify(); });
+        // The next render reads HEAD's copy (readHead); a truncated file never matches it.
+        this.head = null; this.headOid = undefined; this.headAt = big ? Infinity : 0; this.diff = NO_MARKS;
         if (DELIMITED[ext]) this.mode = "preview";
         const goto = this.goto;
         if (goto && same(goto.abs, abs) && goto.line) {
@@ -610,6 +622,95 @@ export default class ProFiles extends Files {
       } catch { if (this.fileAbs === abs && this.current(context)) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
       finally { cx.notify(); }
     });
+  }
+
+  // ---- Changes since the last commit (idea and diff.js from herdr-powertools) ----
+  // A file git has is held against HEAD: a strip beside the text marks the lines
+  // added (green), changed (blue) and deleted (red), unsaved typing included.
+
+  // Reads the file as HEAD has it, when HEAD's copy is not the one read before. At most
+  // every HEAD_EVERY ms (render asks again, so a commit shows).
+  readHead(cx) {
+    const abs = this.fileAbs, code = this.code;
+    if (!abs || !code || this.heading || Date.now() - this.headAt < HEAD_EVERY) return;
+    this.heading = true; this.headAt = Date.now();
+    const on = absolute(this.file ?? "") ? null : this.on;
+    const cwd = abs.replace(/[\\/][^\\/]*$/, "") || "/", name = abs.split(/[\\/]/).pop();
+    const git = (...args) => exec("git", ["--no-optional-locks", ...args], { cwd, on, timeout: 10000 });
+    cx.spawn(async cx => {
+      try {
+        const at = await git("rev-parse", "--verify", "--quiet", `HEAD:./${name}`);
+        const oid = at.code === 0 ? at.stdout.trim() : null;
+        if (this.code !== code || oid === this.headOid) return;
+        let text = null;
+        if (oid) {
+          const blob = await git("cat-file", "blob", oid);
+          if (this.code !== code || blob.code !== 0) return;
+          if (!blob.stdout.includes("\0") && blob.stdout.length <= 400000) text = blob.stdout;
+        }
+        this.headOid = oid; this.head = text;
+        if (this.mark()) cx.notify();
+      } catch { /* no git, or the machine is away: the next look tries again */ }
+      finally { this.heading = false; }
+    });
+  }
+
+  // Works the marks out again. True when they changed.
+  mark() {
+    const before = this.diff;
+    this.diff = this.head === null || !this.code ? NO_MARKS : diff.compare(this.head, this.code.value());
+    return JSON.stringify(before) !== JSON.stringify(this.diff);
+  }
+
+  // Once for a burst of typing.
+  remark(cx) {
+    if (this.marking || this.head === null) return;
+    this.marking = true;
+    cx.timer.after(MARK_AFTER, cx => { this.marking = false; if (this.mark()) cx.notify(); });
+  }
+
+  // Selects a change's lines (the next one after the cursor when `m` is null). The editor
+  // only scrolls as far as the selection needs, so the cursor goes past the change first,
+  // then above it, then onto it: its first lines end up in sight with a few around them.
+  goChange(m, cx) {
+    const code = this.code;
+    if (!code || this.mode !== "code") return;
+    const text = code.value();
+    if (!m) {
+      const line = text.slice(0, code.selected_range().start).split("\n").length - 1;
+      m = diff.next(this.diff.marks, line, 1);
+    }
+    if (!m) return;
+    const at = line => { const o = diff.range(text, { line: Math.max(0, Math.min(this.diff.lines - 1, line)), count: 0 }).start; return { start: o, end: o }; };
+    const moves = [at(m.line + m.count + 3), at(m.line - 3), diff.range(text, m)];
+    const step = (i, cx) => {
+      if (this.code !== code || code.value() !== text) return;
+      code.set_selected_range(moves[i]);
+      if (i + 1 < moves.length) cx.timer.after(40, cx => step(i + 1, cx));
+      else { code.focus(); cx.notify(); }
+    };
+    step(0, cx);
+  }
+
+  // The strip: the whole file from top to bottom (Herdr's editor doesn't say how far it is
+  // scrolled), as tall as its lines would be and no taller than the pane. A click goes there.
+  ruler(t, font) {
+    const lines = Math.max(1, this.diff.lines), color = { added: t.ansi2, changed: t.ansi4, deleted: t.ansi1 };
+    // GPUI's line height: the golden ratio of the text size (as herdr-powertools measures it).
+    const row = Math.round((Number(font?.font_size) || 13) * 1.618034);
+    return div().w(8).flex_none().border_l(1).border_color(t.border)
+      .child(div().id("pf-ruler").relative().w_full().h(lines * row).max_h("100%").overflow_hidden()
+        .children(this.diff.marks.map((m, i) => {
+          // What reaches the last line hangs from the bottom, so its least height stays inside.
+          const last = m.line + Math.max(1, m.count) >= lines;
+          return div().id(`pf-mark-${i}`).absolute().left(0).w_full().min_h(4).cursor_pointer()
+            .when(last, el => el.bottom(0))
+            .when(!last, el => el.top(`${(m.line / lines) * 100}%`))
+            .h(`${(m.count / lines) * 100}%`)
+            .tooltip(diff.say(m))
+            .on_click((_e, cx) => this.goChange(m, cx))
+            .child(div().ml(2).w(4).h_full().min_h(4).rounded(1).bg(color[m.kind]));
+        })));
   }
 
   // Turns the open PDF, or the HTML in the editor, into page images.
@@ -664,24 +765,50 @@ export default class ProFiles extends Files {
     cx.notify();
   }
 
+  // The folders with a changed file somewhere inside (git's marks), as lowercase "/" paths.
+  changedFolders() {
+    if (this.changedFor !== this.marks) {
+      this.changedFor = this.marks;
+      this.changed = new Set();
+      for (const p of Object.keys(this.marks ?? {})) {
+        let at = p.replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+        for (let cut = at.lastIndexOf("/"); cut > 0; cut = at.lastIndexOf("/")) {
+          at = at.slice(0, cut);
+          if (this.changed.has(at)) break;
+          this.changed.add(at);
+        }
+      }
+    }
+    return this.changed;
+  }
+
   rows(prefix, depth, out, t) {
     if (prefix === "" && depth === 0) this.visible = [];
     if (out.length >= TOTAL || depth > 40) return out;
     const clip = shared(CLIPBOARD);
+    // Icons by file type (herdr-powertools), unless Settings > Look > File icons says Plain.
+    const typed = layoutOptions()?.file_icons !== "plain", dark = Boolean(settings()?.dark), changed = this.changedFolders();
+    const parentName = prefix.split("/").pop() || null;
     for (const entry of this.entries.get(prefix) ?? []) {
       if (out.length >= TOTAL) break;
       const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[under(this.root, path)];
       const abs = this.abs(path), cut = clip?.cut && clip.paths?.some(p => same(p, abs)), draft = this.drafts.has(abs);
+      const inner = entry.dir && !mark && changed.has(under(this.root, path).replace(/\\/g, "/").toLowerCase());
       this.visible.push(path);
       out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
         .when(path === this.sel, el => el.bg(t.selected))
         .hover(s => s.bg(t.hover))
+        // Drag a row onto a terminal to paste its path there (herdr-powertools).
+        .drag_paths([abs], { on: this.on ?? null })
         .on_mouse_down("right", (_e, cx) => this.menu(path, cx))
         .on_click((_e, cx) => { this.sel = path; this.handle.focus(); if (entry.dir) this.toggle(path, cx); else this.show(path, cx); cx.notify(); })
         .child(entry.dir ? svg(`mods/files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
-        .child(svg(`mods/files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(cut ? t.dim : t.muted))
+        .child(typed
+          ? image(entry.dir ? folderIcon(entry.name, parentName, open, dark) : fileIcon(entry.name, parentName, dark)).size(16).flex_none().when(cut, el => el.opacity(0.45))
+          : svg(`mods/files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(cut ? t.dim : t.muted))
         .child(div().flex_1().min_w(0).truncate().when(cut, el => el.text_color(t.dim)).child(entry.name))
         .when(draft, el => el.child(div().text_size(11).text_color(t.accent).child("●")))
+        .when(inner, el => el.child(div().id(`file-dot-${path}`).size(6).rounded(3).flex_none().bg(t.blocked).tooltip("Changes inside")))
         .when(Boolean(mark), el => el.child(div().text_size(11).text_color(mark === "A" ? t.ansi2 : mark === "D" || mark === "U" ? t.ansi1 : t.blocked).child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out, t);
     }
@@ -766,6 +893,7 @@ export default class ProFiles extends Files {
     if (key() !== this.context?.key) { this.sel = null; this.refresh(cx); }
     else this.refreshIfDue(cx);
     this.follow(cx);
+    if (this.code && !checking()) this.readHead(cx);
     const t = theme();
     const font = this.code ? settings() : null;
     const bare = props()?.bare === true, acts = this.acts(), dirty = this.dirty();
@@ -831,6 +959,8 @@ export default class ProFiles extends Files {
             catch (e) { notify({ title: `Couldn't open ${baseName(abs)}`, body: message(e), level: "error" }); }
           });
         })))
+        .when(Boolean(this.code) && !preview && this.diff.marks.length > 0, el => el.child(chip("pf-changes", `±${this.diff.marks.length}`, false, (cx) => this.goChange(null, cx))
+          .tooltip(`${this.diff.marks.length === 1 ? "1 change" : `${this.diff.marks.length} changes`} since the last commit: go to the next`)))
         .when(dirty, el => el.child(chip("pf-save", "Save", true, (cx) => this.save(cx))))
         .when(dock !== undefined, el => el.child(h_flex().flex_none().gap(2).pl(4)
           .child(dockButton("left", "dock-left", "Files on the left"))
@@ -866,7 +996,9 @@ export default class ProFiles extends Files {
                 this.save(cx);
                 cx.stop_propagation();
               })
-              .child(Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_h(0))
+              .child(h_flex().flex_1().min_h(0).items_start()
+                .child(Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_w(0).h_full())
+                .when(this.diff.marks.length > 0, el => el.child(this.ruler(t, font))))
           : div().p(12).text_color(t.dim).child(this.fileError || "Loading file…")));
   }
 }

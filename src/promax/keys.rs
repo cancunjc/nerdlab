@@ -6,6 +6,19 @@
 const KEYS: &[(&str, &str, &str)] = &[
     ("global", "ctrl-shift-r", "promax.reopen"),
     ("global", "ctrl-shift-g", "mod.open:promax-compose"),
+    // Jump to the Nth agent, in the sidebar's order (idea from herdr-powertools).
+    ("global", "ctrl-alt-1", "agent.select:1"),
+    ("global", "ctrl-alt-2", "agent.select:2"),
+    ("global", "ctrl-alt-3", "agent.select:3"),
+    ("global", "ctrl-alt-4", "agent.select:4"),
+    ("global", "ctrl-alt-5", "agent.select:5"),
+    ("global", "ctrl-alt-6", "agent.select:6"),
+    ("global", "ctrl-alt-7", "agent.select:7"),
+    ("global", "ctrl-alt-8", "agent.select:8"),
+    ("global", "ctrl-alt-9", "agent.select:9"),
+    // Back and Forward through the tabs you visited (promax-nav).
+    ("global", "alt-shift-left", "promax-nav.back"),
+    ("global", "alt-shift-right", "promax-nav.forward"),
 ];
 
 /// keys.json's text with HerdrProMax's keys added; unchanged if it isn't valid JSON

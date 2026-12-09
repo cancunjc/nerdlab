@@ -4,11 +4,21 @@
 // Code's own logs (~/.claude/projects/<folder>/<session>.jsonl); nothing is
 // sent anywhere. On a subscription this is an estimate, not a bill.
 //
+// Ideas from herdr-powertools' agent-usage (written anew):
+// - Limits: the week's and the five hours' limit, with an even-pace mark and
+//   whether it lasts until the reset (limits.js says where they come from).
+// - Burning now: what every project used in the last hour, sessions outside
+//   Herdr included.
+// - A widget above the spaces (props { role: "side" }, block
+//   `promax-usage-side`; Settings > Look > Usage widget) keeps the limits in
+//   view; a click opens the dialog.
+//
 // Opens from the palette (Claude Code usage). R refreshes.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
-import { props, closeOverlay, theme, agents, panes, focused, home, appHome, exec } from "herdr";
+import { props, closeOverlay, theme, agents, panes, focused, home, appHome, exec, run, checking, window, layout } from "herdr";
+import * as L from "./limits.js";
 
 // $ per million tokens: input, output, cache read. Cache writes cost 1.25×
 // input (5 minutes) or 2× (1 hour). Anthropic's API prices (2026-11); the
@@ -27,6 +37,8 @@ const priceOf = (model) => PRICES[MODELS.find((m) => (model ?? "").startsWith(m)
 
 // Claude Code names a project's folder after its path, every other character a dash.
 const projectDir = (cwd) => `${home()}/.claude/projects/${cwd.replace(/[^A-Za-z0-9]/g, "-")}`;
+const script = () => `${appHome()}/mods/promax-usage/usage.ps1`;
+const powershell = (args) => exec("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script(), ...args], { timeout: 120000 });
 
 // One session's tokens and cost, from usage.ps1's per-model counts
 // [input, output, cache write 5m, cache write 1h, cache read, replies].
@@ -46,13 +58,48 @@ function tally(s) {
 const compact = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
 const money = (n) => n >= 100 ? `$${n.toFixed(0)}` : `$${n.toFixed(2)}`;
 const ago = (ms) => { const s = (Date.now() - ms) / 1000; return s < 120 ? "now" : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
+const tail = (path) => (path ?? "").split(/[\\/]/).filter(Boolean).slice(-2).join("/") || path;
+
+// The widget and the dialog run in one VM: the widget's readings reach the dialog here.
+const bus = globalThis[Symbol.for("promax.usage")] ??= { reading: null, samples: [] };
+const SAMPLES = "samples", EVERY = 60000;
+
+const colorOf = (t, level) => ({ ok: t.ansi2, warn: t.ansi3, out: t.ansi1 })[level] ?? t.accent;
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) { const f = find(child, id); if (f) return f; }
+  return null;
+}
 
 export default class Usage extends View {
   init(_props, cx) {
+    this.side = props()?.role === "side";
+    if (this.side) {
+      if (checking()) return;
+      bus.samples = L.load(localStorage.getItem(SAMPLES));
+      this.readLimits(cx);
+      cx.timer.every(EVERY, (cx) => { if (window()?.visible !== false) this.readLimits(cx); });
+      return;
+    }
     this.handle = cx.focus_handle();
     this.handle.focus();
     // After the first frame: the dialog shows at once, "reading…" until the logs are read.
     cx.timer.after(30, (cx) => this.load(cx));
+  }
+
+  readLimits(cx) {
+    cx.spawn(async (cx) => {
+      try {
+        const reading = await L.read();
+        bus.reading = reading;
+        if (this.side) {
+          bus.samples = L.remember(bus.samples, reading);
+          localStorage.setItem(SAMPLES, JSON.stringify(bus.samples));
+        }
+      } catch { /* the next tick tries again */ }
+      cx.notify();
+    });
   }
 
   // Local folders with a Claude Code agent now, then the focused one.
@@ -70,24 +117,109 @@ export default class Usage extends View {
   load(cx) {
     if (this.loading) return;
     this.loading = true; this.error = null;
+    this.readLimits(cx);
     cx.notify();
     cx.spawn(async (cx) => {
       try {
         const folders = this.folders();
         // The logs are often many MB, past what a mod may read: a script reads them line by line.
-        const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
-          `${appHome()}/mods/promax-usage/usage.ps1`, "-Dirs", folders.map(projectDir).join("|")], { timeout: 120000 });
+        const [r, recent] = await Promise.all([
+          powershell(["-Dirs", folders.map(projectDir).join("|")]),
+          powershell(["-Since", "60", "-Root", `${home()}/.claude/projects`]).catch(() => null),
+        ]);
         if (r.code !== 0) throw new Error((r.stderr || "Couldn't read Claude Code's logs").trim().split(/\r?\n/)[0]);
         const read = JSON.parse(r.stdout);
-        const groups = folders.map((folder, i) => ({ folder, sessions: (read[i]?.sessions ?? []).map(tally) }));
-        this.groups = groups;
+        this.groups = folders.map((folder, i) => ({ folder, sessions: (read[i]?.sessions ?? []).map(tally) }));
+        this.burning = recent?.code === 0
+          ? JSON.parse(recent.stdout).map((p) => { const s = tally(p); return { cwd: p.cwd, cost: s.cost, tokens: s.input + s.output + s.write + s.read, unpriced: s.unpriced }; })
+            .sort((a, b) => b.tokens - a.tokens)
+          : null;
       } catch (e) { this.error = String(e?.message ?? e); }
       this.loading = false;
       cx.notify();
     });
   }
 
+  // One limit: its name, a bar with the even-pace mark, the percentage, and (wide) what it'll do.
+  limitRow(t, name, w, span, key, wide) {
+    const f = L.forecast(w, span, bus.samples, key);
+    const color = colorOf(t, f?.level);
+    const bar = div().relative().flex_1().h(wide ? 6 : 4).rounded(3).bg(t.hover).overflow_hidden()
+      .child(div().absolute().top(0).left(0).h_full().rounded(3).bg(color).w(`${Math.min(100, w.used)}%`))
+      .when(f?.even != null, (el) => el.child(div().absolute().top(0).h_full().w(1).bg(t.foreground).opacity(0.55).left(`${f.even}%`)));
+    const row = h_flex().gap(8).items_center()
+      .child(div().w(wide ? 52 : 34).flex_none().text_size(wide ? 12 : 11).text_color(t.muted).child(name))
+      .child(bar)
+      .child(div().w(wide ? 40 : 32).flex_none().text_right().text_size(wide ? 12.5 : 11).font_medium().text_color(f?.level === "ok" ? t.foreground : color).child(`${Math.round(w.used)}%`));
+    if (!wide) return { row, f };
+    return {
+      row: v_flex().gap(4).flex_none().child(row)
+        .child(div().pl(60).text_size(11.5).text_color(f?.level === "ok" ? t.muted : color).child(f?.line ?? ""))
+        .when(Boolean(f?.detail), (el) => el.child(div().pl(60).text_size(11).text_color(t.dim).child(f.detail))),
+      f,
+    };
+  }
+
+  renderSide() {
+    const t = theme(), r = bus.reading;
+    const sidebar = find(layout(), "sidebar");
+    const narrow = (sidebar?.size?.px ?? 268) < 160;
+    const open = () => run("mod.open", { name: "promax-usage" });
+    const shell = (el) => el.id("pu-side").size_full().px(narrow ? 0 : 16).py(6).cursor_pointer().on_click(open)
+      .hover((s) => s.bg(t.hover));
+    if (!r?.week && !r?.five) {
+      return shell(v_flex().justify_center().items_center())
+        .tooltip("Claude Code's limits show here once its statusline writes them. Click for details.")
+        .child(div().text_size(11).text_color(t.dim).child(narrow ? "—" : "Claude limits: no reading yet"));
+    }
+    const rows = [];
+    if (r.week) rows.push(this.limitRow(t, "Week", r.week, L.WEEK, "week", false));
+    if (r.five) rows.push(this.limitRow(t, "5 h", r.five, L.FIVE, "five", false));
+    // The most urgent note: a warning first, else the week's.
+    const urgent = rows.map((x) => x.f).filter(Boolean).sort((a, b) => ({ out: 0, warn: 1, ok: 2 }[a.level] - { out: 0, warn: 1, ok: 2 }[b.level]))[0];
+    if (narrow) {
+      const top = r.week ?? r.five;
+      return shell(v_flex().justify_center().items_center())
+        .tooltip(`Claude: ${urgent?.line ?? ""}`)
+        .child(div().text_size(11).font_medium().text_color(colorOf(t, urgent?.level)).child(`${Math.round(top.used)}%`));
+    }
+    return shell(v_flex().justify_center().gap(4))
+      .tooltip(urgent?.detail ? `${urgent.line} · ${urgent.detail}` : urgent?.line ?? "")
+      .children(rows.map((x) => x.row))
+      .child(div().truncate().text_size(10.5).text_color(urgent?.level === "ok" ? t.dim : colorOf(t, urgent?.level))
+        .child(urgent?.level === "ok" && rows.length > 1 ? `Both last · ${urgent.line}` : urgent?.line ?? ""));
+  }
+
+  limits(t) {
+    const r = bus.reading;
+    const box = v_flex().flex_none().gap(10).p(12).rounded(8).bg(t.raised);
+    if (!r?.week && !r?.five) {
+      return box.child(div().font_semibold().child("Limits"))
+        .child(div().text_size(12).text_color(t.muted).child("Claude Code gives its limits only to a statusline command (rate_limits). Have yours also write them to ~/.claude/statusline/.usage-cache.json as { sevenDay, sevenDayResets, fiveHour, fiveHourResets }, as herdr-powertools' does; a statusline that labels terminals with claude.quota gives the five hours only. See promax/README.md."));
+    }
+    return box.child(h_flex().child(div().flex_1().font_semibold().child("Limits"))
+        .child(div().text_size(11).text_color(t.dim).child(r.source === "labels" ? "from the terminals' labels" : "from the statusline")))
+      .when(Boolean(r.week), (el) => el.child(this.limitRow(t, "Week", r.week, L.WEEK, "week", true).row))
+      .when(Boolean(r.five), (el) => el.child(this.limitRow(t, "5 hours", r.five, L.FIVE, "five", true).row));
+  }
+
+  burningNow(t) {
+    const list = this.burning;
+    if (!list) return div();
+    const most = Math.max(1, ...list.map((p) => p.tokens));
+    return v_flex().flex_none().gap(6)
+      .child(h_flex().child(div().flex_1().font_semibold().child("Burning now"))
+        .child(div().text_size(11).text_color(t.dim).child("the last hour, every project")))
+      .when(!list.length, (el) => el.child(div().text_size(12).text_color(t.dim).child("Nothing used in the last hour.")))
+      .children(list.slice(0, 8).map((p, i) => h_flex().id(`pu-burn-${i}`).gap(10).items_center().text_size(12).tooltip(p.cwd)
+        .child(div().w(150).flex_none().truncate().child(tail(p.cwd)))
+        .child(div().flex_1().h(5).rounded(3).bg(t.hover).child(div().h_full().rounded(3).bg(t.accent).w(`${(p.tokens / most) * 100}%`)))
+        .child(div().w(60).flex_none().text_right().text_color(t.muted).child(compact(p.tokens)))
+        .child(div().w(56).flex_none().text_right().font_medium().child(p.unpriced && !p.cost ? "—" : money(p.cost)))));
+  }
+
   render() {
+    if (this.side) return this.renderSide();
     const t = theme(), groups = this.groups ?? [];
     const total = groups.reduce((n, g) => n + g.sessions.reduce((m, s) => m + s.cost, 0), 0);
     const session = (s, i, g) => v_flex().id(`pu-${g}-${i}`).flex_none().px(10).py(7).gap(3).rounded(7).bg(t.raised)
@@ -114,6 +246,9 @@ export default class Usage extends View {
         .when(groups.length > 0, (el) => el.child(div().text_size(12).text_color(t.muted).child(`${money(total)} at API prices`))))
       .child(div().relative().flex_1().min_h(0)
         .child(v_flex().id("pu-list").size_full().overflow_y_scroll().gap(12)
+          .child(this.limits(t))
+          .child(this.burningNow(t))
+          .when(groups.length > 0, (el) => el.child(div().pt(4).font_semibold().child("Latest sessions")))
           .children(groups.map((g, gi) => v_flex().flex_none().gap(6)
             .child(div().text_size(11.5).text_color(t.muted).truncate().child(g.folder))
             .children(g.sessions.map((s, i) => session(s, i, gi)))
