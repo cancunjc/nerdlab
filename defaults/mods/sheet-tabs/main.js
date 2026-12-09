@@ -374,6 +374,7 @@ export default class Tabs extends View {
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
         .when(panelIcons && enabled.includes("git"), el => el.child(panelButton("git", "Git", "mods/promax-git/graph.svg"))) // PROMAX: Git panel
+        .when(panelIcons && enabled.includes("usage"), el => el.child(panelButton("usage", "Usage", "mods/promax-usage/usage.svg"))) // PROMAX: Usage panel
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

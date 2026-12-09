@@ -28,6 +28,12 @@ Qué hace:
      a Files y Changes; sheet-tabs/promax.js le pone su botón.
    - Opción `unfocused_veil`: cuánto se oscurecen los paneles sin foco.
    - Opción `file_icons`: iconos por tipo en el panel de archivos (la lee el mod).
+7. Ideas de herdr-agent-usage:
+   - `usage` (mod `promax-usage`, props `role: panel`, límites de Claude y Codex)
+     en el stack `panel-body`; sheet-tabs/promax.js le pone su botón.
+   - `promax-usage-alerts` (mod `promax-usage`, props `role: alerts`), de tamaño
+     0 en `promax-tabs-row`: siempre en pantalla, lee los límites y avisa
+     aunque el panel nunca se haya abierto (un mod arranca la primera vez que se ve).
 Límite de la app: una opción "choice" admite de 2 a 6 valores.
 """
 import copy
@@ -39,7 +45,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "defaults" / "layouts" / "main.json"
 ICONS = REPO / "defaults" / "icons"
 OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # opciones propias, al final de "options"
-ADDED = ("main-right", "promax-nav", "promax-usage-side", "git")  # nodos propios
+ADDED = ("main-right", "promax-nav", "promax-usage-side", "git", "usage", "promax-usage-alerts")  # nodos propios
 TABS_ROW = "promax-tabs-row"
 TRANSPARENT = "#00000000"
 
@@ -242,6 +248,11 @@ def main():
     })
     body, _ = find(layout, "panel-body")
     body["children"].append({"id": "git", "type": "block", "content": {"mod": "promax-git", "props": {"bare": True}}})
+
+    # 7. Ideas de herdr-agent-usage.
+    body["children"].append({"id": "usage", "type": "block", "content": {"mod": "promax-usage", "props": {"role": "panel", "bare": True}}})
+    row["children"].append({"id": "promax-usage-alerts", "type": "block", "size": {"px": 0},
+                            "content": {"mod": "promax-usage", "props": {"role": "alerts"}}})
 
     # 4. Glow (antes de reflejar, para que también cubra main-right).
     options["glow"] = glow_option()

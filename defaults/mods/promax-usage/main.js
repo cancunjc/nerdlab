@@ -14,11 +14,28 @@
 //   view; a click opens the dialog.
 //
 // Opens from the palette (Claude Code usage). R refreshes.
+//
+// Ideas from senna-lang's herdr-agent-usage (MIT, written anew):
+// - The Usage panel (props { role: "panel" }, child `usage` of the
+//   `panel-body` stack; panel.js): Claude's and Codex's windows (codex.ps1
+//   reads Codex's rollouts) with bars, resets and the forecast's warnings.
+//   The Usage button beside Files and Changes, Ctrl+Shift+U, the palette and
+//   the notices open it (`promax-usage.open`).
+// - Notices when a window drops below 50 / 20 / 10 / 5 % left.
+// - Codex's context per pane, for the Agents list (shared `promax.context`;
+//   Claude's comes from its statusline's terminal labels).
+// - One reading at a time for every copy (`poll`): every 15 s while the
+//   panel shows, every 60 s otherwise, and 3 s after its files change. A
+//   block with props { role: "alerts" } (`promax-usage-alerts`, size 0, always
+//   in the layout) keeps it going and posts the notices while nothing shows.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
-import { props, closeOverlay, theme, agents, panes, focused, home, appHome, exec, run, checking, window, layout } from "herdr";
+import { props, closeOverlay, theme, agents, panes, focused, home, appHome, exec, run, checking, window, layout,
+  notify, shared, setShared, watchFolder, nextCommand, settings } from "herdr";
 import * as L from "./limits.js";
+import * as P from "./providers.js";
+import { panel } from "./panel.js";
 
 // $ per million tokens: input, output, cache read. Cache writes cost 1.25×
 // input (5 minutes) or 2× (1 hour). Anthropic's API prices (2026-11); the
@@ -72,14 +89,88 @@ function find(node, id) {
   return null;
 }
 
+const ALERTS = "alerts", CONTEXT = "promax.context", SHOWN_EVERY = 15000, HIDDEN_EVERY = 60000, ABSENT_EVERY = 600000;
+const codexRoot = () => `${home()}/.codex/sessions`;
+
+function panelShown() {
+  const root = layout(), body = find(root, "panel-body");
+  return Boolean(body?.active === "usage" && !find(root, "panel")?.hidden);
+}
+export function openPanel() {
+  run("layout.select", { stack: "panel-body", child: "usage" });
+  run("layout.show", { id: "panel" });
+}
+
+// Codex: every 15 s while the panel shows, every 60 s otherwise, every 10 min while it isn't installed.
+function codexDue(now) {
+  if (bus.codexAt == null) return true;
+  const every = bus.codex?.present === false ? ABSENT_EVERY : panelShown() ? SHOWN_EVERY : HIDDEN_EVERY;
+  return now - bus.codexAt >= every - 1000;
+}
+
+async function readCodex() {
+  const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+    "-File", `${appHome()}/mods/promax-usage/codex.ps1`, "-Root", codexRoot()], { timeout: 60000 });
+  if (r.code !== 0) throw new Error((r.stderr || "Couldn't read Codex's sessions").trim().split(/\r?\n/)[0]);
+  return JSON.parse(r.stdout);
+}
+
+// Codex panes on this computer, with their folders.
+function codexPanes() {
+  const all = panes();
+  return agents().filter((a) => (a.program?.key ?? a.app) === "codex" && !a.address.includes("/"))
+    .map((a) => ({ address: a.address, cwd: all.find((p) => p.pane === a.pane)?.cwd }));
+}
+
+// One reading for every copy at a time: Claude's (a small file) always, Codex's when due or asked.
+function poll(codex = false) {
+  return bus.inflight ??= (async () => {
+    try {
+      if (!bus.loaded) {
+        bus.loaded = true;
+        bus.samples = L.load(localStorage.getItem(SAMPLES));
+        try { bus.alerts = JSON.parse(localStorage.getItem(ALERTS) ?? "{}") ?? {}; } catch { bus.alerts = {}; }
+      }
+      bus.reading = await L.read();
+      if (codex || codexDue(Date.now())) {
+        bus.codexAt = Date.now();
+        try { bus.codex = await readCodex(); bus.error = null; } catch (e) { bus.error = String(e?.message ?? e); }
+      }
+      const now = Date.now();
+      bus.providers = [P.claude(bus.reading), P.codex(bus.codex, now)].filter(Boolean);
+      bus.samples = L.remember(bus.samples, P.sampleValues(bus.providers), now);
+      localStorage.setItem(SAMPLES, JSON.stringify(bus.samples));
+      const { toasts, state } = P.alerts(bus.providers, bus.alerts ?? {}, now);
+      if (JSON.stringify(state) !== JSON.stringify(bus.alerts)) localStorage.setItem(ALERTS, JSON.stringify(state));
+      bus.alerts = state;
+      for (const n of toasts) notify({ ...n, action: { name: "promax-usage.open" } });
+      const context = bus.codex?.present ? P.codexContext(bus.codex.sessions, codexPanes()) : {};
+      if (JSON.stringify(context) !== JSON.stringify(shared(CONTEXT) ?? {})) setShared(CONTEXT, context);
+      bus.updatedAt = now;
+    } finally {
+      bus.version = (bus.version ?? 0) + 1;
+      bus.inflight = null;
+    }
+  })();
+}
+
 export default class Usage extends View {
   init(_props, cx) {
-    this.side = props()?.role === "side";
+    this.role = props()?.role;
+    this.side = this.role === "side";
+    if (this.role === "alerts") return this.startAlerts(cx);
+    if (this.role === "panel") {
+      this.handle = cx.focus_handle();
+      if (checking()) return;
+      if (!bus.updatedAt || Date.now() - bus.updatedAt > 5000) this.readLimits(cx, true);
+      this.watchVersion(cx, 1000);
+      return;
+    }
     if (this.side) {
       if (checking()) return;
-      bus.samples = L.load(localStorage.getItem(SAMPLES));
       this.readLimits(cx);
       cx.timer.every(EVERY, (cx) => { if (window()?.visible !== false) this.readLimits(cx); });
+      this.watchVersion(cx, 5000);
       return;
     }
     this.handle = cx.focus_handle();
@@ -88,17 +179,56 @@ export default class Usage extends View {
     cx.timer.after(30, (cx) => this.load(cx));
   }
 
-  readLimits(cx) {
+  readLimits(cx, codex = false) {
+    if (checking()) return;
+    cx.notify();
     cx.spawn(async (cx) => {
-      try {
-        const reading = await L.read();
-        bus.reading = reading;
-        if (this.side) {
-          bus.samples = L.remember(bus.samples, reading);
-          localStorage.setItem(SAMPLES, JSON.stringify(bus.samples));
-        }
-      } catch { /* the next tick tries again */ }
+      try { await poll(codex); } catch { /* the next tick tries again */ }
       cx.notify();
+    });
+  }
+
+  // Redraw when another copy's reading lands (and the panel's "updated" line ages).
+  watchVersion(cx, every) {
+    cx.timer.every(every, (cx) => {
+      const minute = Math.floor(Date.now() / 60e3);
+      if (bus.version === this.seen && minute === this.minute) return;
+      this.seen = bus.version; this.minute = minute;
+      cx.notify();
+    });
+  }
+
+  // The always-there copy: the readings' clock, the folder watches, the open command.
+  startAlerts(cx) {
+    if (checking()) return;
+    this.readLimits(cx, true);
+    let tick = 0;
+    cx.timer.every(SHOWN_EVERY, (cx) => {
+      if (panelShown() || ++tick % (HIDDEN_EVERY / SHOWN_EVERY) === 0) this.readLimits(cx);
+    });
+    // A changed file is read 3 s later at most once (no one-shot timers: a tick pumps it).
+    // Codex's sessions only while the panel shows; hidden, the 60 s clock reads them.
+    this.dirty = { claude: false, codex: false };
+    cx.timer.every(3000, (cx) => {
+      const codex = this.dirty.codex && panelShown();
+      if (!this.dirty.claude && !codex) return;
+      this.dirty = { claude: false, codex: false };
+      this.readLimits(cx, codex);
+    });
+    const watch = (path, kind, when = () => true) => cx.spawn(async () => {
+      for (;;) {
+        if (!when()) return;
+        try { await watchFolder(path); } catch { return; } // can't watch: the clock reads it
+        this.dirty[kind] = true;
+      }
+    });
+    watch(`${home()}/.claude/statusline`, "claude");
+    cx.spawn(async () => {
+      await poll(bus.codex === undefined).catch(() => {});
+      if (bus.codex?.present) watch(codexRoot(), "codex");
+    });
+    cx.spawn(async () => {
+      for (;;) if ((await nextCommand()) === "open") openPanel();
     });
   }
 
@@ -218,7 +348,26 @@ export default class Usage extends View {
         .child(div().w(56).flex_none().text_right().font_medium().child(p.unpriced && !p.cost ? "—" : money(p.cost)))));
   }
 
+  renderPanel() {
+    const t = theme();
+    return div().id("pu-panel-root").size_full().track_focus(this.handle)
+      .on_mouse_down("left", () => this.handle.focus())
+      .on_key_down((e, cx) => {
+        if (e.key !== "r" || e.modifiers?.control || e.modifiers?.alt || e.modifiers?.platform) return;
+        this.readLimits(cx, true);
+        cx.stop_propagation();
+      })
+      .child(panel({
+        t, bare: props()?.bare === true, mono: settings().font_family ?? "JetBrains Mono",
+        providers: bus.providers ?? [], samples: bus.samples ?? [], updatedAt: bus.updatedAt,
+        every: panelShown() ? SHOWN_EVERY : HIDDEN_EVERY, busy: Boolean(bus.inflight), error: bus.error,
+        codexPresent: bus.codex?.present === true, onRefresh: (cx) => this.readLimits(cx, true),
+      }));
+  }
+
   render() {
+    if (this.role === "alerts") return div().size(0);
+    if (this.role === "panel") return this.renderPanel();
     if (this.side) return this.renderSide();
     const t = theme(), groups = this.groups ?? [];
     const total = groups.reduce((n, g) => n + g.sessions.reduce((m, s) => m + s.cost, 0), 0);

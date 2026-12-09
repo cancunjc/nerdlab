@@ -28,10 +28,11 @@ export function promaxName(name, lead, t, squeeze) {
 }
 
 // The side panels the tab row offers: Herdr's, plus Git (promax-git, from
-// herdr-powertools) when the layout's panel-body stack has a `git` child.
+// herdr-powertools) and Usage (promax-usage, from herdr-agent-usage) when the
+// layout's panel-body stack has a `git` / `usage` child.
 export function promaxPanels(enabled, root) {
   const has = (node, id) => node?.id === id || (node?.children ?? []).some((c) => has(c, id));
-  return has(root, "git") && !enabled.includes("git") ? [...enabled, "git"] : enabled;
+  return [...enabled, ...["git", "usage"].filter((id) => has(root, id) && !enabled.includes(id))];
 }
 
 export function promaxColorBar(id, t, inset) {

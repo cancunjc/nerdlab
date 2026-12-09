@@ -19,6 +19,8 @@ const KEYS: &[(&str, &str, &str)] = &[
     // Back and Forward through the tabs you visited (promax-nav).
     ("global", "alt-shift-left", "promax-nav.back"),
     ("global", "alt-shift-right", "promax-nav.forward"),
+    // Open the Usage panel (promax-usage; idea from herdr-agent-usage).
+    ("global", "ctrl-shift-u", "promax-usage.open"),
 ];
 
 /// keys.json's text with HerdrProMax's keys added; unchanged if it isn't valid JSON

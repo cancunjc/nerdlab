@@ -805,6 +805,19 @@
               "content": {
                 "mod": "sheet-tabs"
               }
+            },
+            {
+              "id": "promax-usage-alerts",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "promax-usage",
+                "props": {
+                  "role": "alerts"
+                }
+              }
             }
           ]
         },
@@ -907,6 +920,17 @@
                           "content": {
                             "mod": "promax-git",
                             "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "usage",
+                          "type": "block",
+                          "content": {
+                            "mod": "promax-usage",
+                            "props": {
+                              "role": "panel",
                               "bare": true
                             }
                           }

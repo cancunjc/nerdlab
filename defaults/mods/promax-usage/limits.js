@@ -60,15 +60,16 @@ export async function read() {
   return { week, five, source };
 }
 
-// The kept readings: [{ at, week, five }], oldest first.
+// The kept readings: [{ at, week, five, "codex.5h", ... }], oldest first.
 export function load(text) {
   try { const s = JSON.parse(text ?? "[]"); return Array.isArray(s) ? s : []; } catch { return []; }
 }
-export function remember(samples, reading, now = Date.now()) {
+// `values`: { [window key]: used % } (providers.js's sampleValues).
+export function remember(samples, values, now = Date.now()) {
   const last = samples[samples.length - 1];
-  const w = reading.week?.used ?? null, f = reading.five?.used ?? null;
-  if (last && last.week === w && last.five === f && now - last.at < 10 * 60e3) return samples;
-  return [...samples.filter((s) => now - s.at < KEEP), { at: now, week: w, five: f }].slice(-MOST);
+  const keys = new Set([...Object.keys(values), ...Object.keys(last ?? {}).filter((k) => k !== "at")]);
+  if (last && [...keys].every((k) => (last[k] ?? null) === (values[k] ?? null)) && now - last.at < 10 * 60e3) return samples;
+  return [...samples.filter((s) => now - s.at < KEEP), { at: now, ...values }].slice(-MOST);
 }
 
 const clock = (ms) => {
@@ -83,7 +84,7 @@ export const until = (ms) => {
 };
 
 // Whether a window lasts. { level: "ok" | "warn" | "out", even, projected, runsOut, line, detail }.
-// `span`: the window's length (WEEK or FIVE); `key`: "week" or "five" in the samples.
+// `span`: the window's length (WEEK or FIVE); `key`: its name in the samples ("week", "five", "codex.5h"…).
 export function forecast(w, span, samples, key, now = Date.now()) {
   if (!w) return null;
   if (!w.resets) return { level: w.used >= 90 ? "warn" : "ok", even: null, projected: null, runsOut: null, line: `${Math.round(w.used)}% used`, detail: "" };
@@ -92,7 +93,7 @@ export function forecast(w, span, samples, key, now = Date.now()) {
   // The average pace since the window began, and the last hour's, when it rose enough to say.
   const avg = w.used / elapsed;
   let recent = null;
-  const hour = samples.filter((s) => s[key] !== null && now - s.at <= 60 * 60e3 && s.at >= start);
+  const hour = samples.filter((s) => s[key] != null && now - s.at <= 60 * 60e3 && s.at >= start);
   if (hour.length) {
     const a = hour[0], gain = w.used - a[key], took = now - a.at;
     if (gain >= 2 && took >= 20 * 60e3) recent = gain / took;
