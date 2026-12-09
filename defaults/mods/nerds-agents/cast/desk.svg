@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 120 116"><defs>
+  <filter id="cut" x="-10%" y="-10%" width="120%" height="125%">
+    <feDropShadow in="SourceGraphic" dx="0.9" dy="1.2" stdDeviation="0.5" flood-color="#000" flood-opacity="0.45"/>
+  </filter>
+  <linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#E5484D"/><stop offset=".25" stop-color="#E8743B"/>
+    <stop offset=".5" stop-color="#F2C94C"/><stop offset=".75" stop-color="#46A758"/><stop offset="1" stop-color="#3186FF"/></linearGradient>
+</defs><g filter="url(#cut)" ><rect x="3" y="83" width="114" height="8" rx="2" fill="#C8955E"/><rect x="3" y="83" width="114" height="2.4" fill="#DDB07A"/><rect x="9" y="91" width="102" height="19" fill="#9C6B3F"/><rect x="9" y="91" width="102" height="3" fill="#00000026"/><rect x="68" y="96" width="36" height="10" rx="1.5" fill="#B07A48"/><rect x="83" y="100" width="6" height="2" rx="1" fill="#E8D6B5"/></g><g filter="url(#cut)" ><rect x="9" y="71" width="9" height="12" rx="1.5" fill="#5B8FD9"/></g><path d="M11 71 L10 62 M13.5 71 L14 60 M16 71 L18 63" stroke-width="2" stroke="#F2C94C" stroke-linecap="round"/></svg>

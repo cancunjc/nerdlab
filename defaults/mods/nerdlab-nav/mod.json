@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Back and Forward",
+  "palette": [
+    { "title": "Go Back", "command": "nerdlab-nav.back", "group": "Navigation", "words": "history previous tab" },
+    { "title": "Go Forward", "command": "nerdlab-nav.forward", "group": "Navigation", "words": "history next tab" }
+  ]
+}

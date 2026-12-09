@@ -23,14 +23,14 @@ function toggleSidebar() {
   run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
 }
 
-// PROMAX: tooltips for the header's icon buttons.
-const PROMAX_TIPS = { search: "Search", "sidebar-toggle": "Toggle sidebar" };
+// NERDLAB: tooltips for the header's icon buttons.
+const NERDLAB_TIPS = { search: "Search", "sidebar-toggle": "Toggle sidebar" };
 
 export default class WorkspaceChrome extends View {
   button(id, label, action) {
     const t = theme();
     return div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
-      .tooltip(PROMAX_TIPS[id] ?? "") // PROMAX: tooltip
+      .tooltip(NERDLAB_TIPS[id] ?? "") // NERDLAB: tooltip
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
   render() {

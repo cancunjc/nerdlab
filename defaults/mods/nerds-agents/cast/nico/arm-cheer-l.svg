@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 120 116"><defs>
+  <filter id="cut" x="-10%" y="-10%" width="120%" height="125%">
+    <feDropShadow in="SourceGraphic" dx="0.9" dy="1.2" stdDeviation="0.5" flood-color="#000" flood-opacity="0.45"/>
+  </filter>
+  <linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#E5484D"/><stop offset=".25" stop-color="#E8743B"/>
+    <stop offset=".5" stop-color="#F2C94C"/><stop offset=".75" stop-color="#46A758"/><stop offset="1" stop-color="#3186FF"/></linearGradient>
+</defs><path d="M41 64 L25 28" stroke="#7FB3D5" stroke-width="7" stroke-linecap="round" fill="none"/><circle cx="25" cy="28" r="4.6" fill="#F0C8A0" stroke="#00000022" stroke-width=".6"/></svg>

@@ -41,8 +41,8 @@ mod vt;
 mod win32_keys;
 mod window;
 mod wsl;
-// PROMAX: HerdrProMax's own app home, `--open <folder>` and `mcp` (src/promax/).
-mod promax;
+// NERDLAB: NerdLab's own app home, `--open <folder>` and `mcp` (src/nerdlab/).
+mod nerdlab;
 
 use gpui::*;
 
@@ -140,8 +140,8 @@ fn main() {
     if matches!(args.get(1).map(String::as_str), Some("do" | "status" | "ls" | "commands" | "feedback" | "shot")) {
         std::process::exit(control::client(&args[1..]));
     }
-    // PROMAX: `--open <folder>` (the Explorer's right-click menu) and `mcp` (an MCP server for AI agents).
-    if let Some(code) = promax::run(&args) {
+    // NERDLAB: `--open <folder>` (the Explorer's right-click menu) and `mcp` (an MCP server for AI agents).
+    if let Some(code) = nerdlab::run(&args) {
         std::process::exit(code);
     }
     // Anything else from a shell answers in the shell; only a bare launch opens the window.
@@ -272,7 +272,7 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 // macOS: always see-through, so a layout can draw its own title bar
                 // live; the app drags the window (window/titlebar.rs).
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Herdr".into()),
+                    title: Some("NerdLab".into()), // NERDLAB: window title
                     // Windows: hidden for good (it can't change live); the app draws it.
                     appears_transparent: cfg!(any(target_os = "macos", windows)),
                     traffic_light_position: cfg!(target_os = "macos").then(|| point(px(12.0), px(7.0))),

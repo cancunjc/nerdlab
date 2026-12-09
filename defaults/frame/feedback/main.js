@@ -50,7 +50,7 @@ export default class Feedback extends View {
       .child(image(path).h(72))
       .child(div().id(`shot-x-${i}`).absolute().top(4).right(4).size(20).rounded(10).bg(t.raised).text_color(t.foreground)
         .flex().items_center().justify_center().text_size(12).cursor_pointer()
-        .tooltip("Remove screenshot") // PROMAX: tooltip
+        .tooltip("Remove screenshot") // NERDLAB: tooltip
         .on_click((_e, cx) => { this.shots.splice(i, 1); this.error = null; cx.notify(); }).child("×"));
     return h_flex().w_full().gap(8).items_center()
       .children(this.shots.map(thumb))

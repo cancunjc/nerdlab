@@ -1,0 +1,42 @@
+{
+  "place": "none",
+  "title": "Git Panel",
+  "palette": [
+    {
+      "title": "Git: Switch Branch",
+      "command": "nerdlab-git.branches",
+      "group": "Git",
+      "words": "checkout refs find"
+    },
+    {
+      "title": "Git: Fetch",
+      "command": "nerdlab-git.fetch",
+      "group": "Git",
+      "words": "remote"
+    },
+    {
+      "title": "Git: Pull",
+      "command": "nerdlab-git.pull",
+      "group": "Git",
+      "words": "remote fast-forward"
+    },
+    {
+      "title": "Git: Push",
+      "command": "nerdlab-git.push",
+      "group": "Git",
+      "words": "remote"
+    },
+    {
+      "title": "Git: Refresh",
+      "command": "nerdlab-git.refresh",
+      "group": "Git",
+      "words": "reload"
+    },
+    {
+      "title": "Git: Write Commit Message",
+      "command": "nerdlab-git.write",
+      "group": "Git",
+      "words": "generate ai commit message"
+    }
+  ]
+}

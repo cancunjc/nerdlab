@@ -2,7 +2,7 @@ import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
-import { promaxName, promaxColorBar, promaxPanels } from "./promax.js"; // PROMAX: folder and color on each tab, Git panel
+import { nerdlabName, nerdlabColorBar, nerdlabPanels } from "./nerdlab.js"; // NERDLAB: folder and color on each tab, Git panel
 
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
@@ -241,7 +241,7 @@ export default class Tabs extends View {
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
-    const enabled = promaxPanels(shared("workspace.panels") ?? ["files", "changes"], root); // PROMAX: Git panel
+    const enabled = nerdlabPanels(shared("workspace.panels") ?? ["files", "changes"], root); // NERDLAB: Git panel
     const windows = w?.platform === "windows";
     const rowWidth = (this.rowWidth ?? Infinity) / settings().zoom;
     const captions = w?.buttons ? 3 * (windows ? 28 : 22) + 2 * 8 + 16 : 0;
@@ -291,7 +291,7 @@ export default class Tabs extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(div().flex_none().opacity(c.active ? 1 : 0.6)
           .child(program.tint ? svg(program.icon).size(14).text_color(ink) : image(program.icon).size(14))))
-        .child(promaxName(div().min_w(0).max_w(170).truncate().child(name), lead, t, squeeze)) // PROMAX: folder under the name
+        .child(nerdlabName(div().min_w(0).max_w(170).truncate().child(name), lead, t, squeeze)) // NERDLAB: folder under the name
         .when(!squeeze && Boolean(c.zoomed), el => el.child(svg("mods/pane/unzoom.svg").size(12).flex_none().text_color(t.accent)))
         .when(!squeeze && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!squeeze && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
@@ -307,7 +307,7 @@ export default class Tabs extends View {
           this.measure(cx);
         })
         .child(tab)
-        .child(promaxColorBar(c.id, t, c.active && !compact ? 9 : 0)) // PROMAX: tab color
+        .child(nerdlabColorBar(c.id, t, c.active && !compact ? 9 : 0)) // NERDLAB: tab color
         .when(c.active && !compact, el => el.child(foot("left").left(0)))
         .when(c.active && !compact, el => el.child(foot("right").right(0)));
     };
@@ -373,8 +373,9 @@ export default class Tabs extends View {
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
         .when(panelIcons && enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
-        .when(panelIcons && enabled.includes("git"), el => el.child(panelButton("git", "Git", "mods/promax-git/graph.svg"))) // PROMAX: Git panel
-        .when(panelIcons && enabled.includes("usage"), el => el.child(panelButton("usage", "Usage", "mods/promax-usage/usage.svg"))) // PROMAX: Usage panel
+        .when(panelIcons && enabled.includes("git"), el => el.child(panelButton("git", "Git", "mods/nerdlab-git/graph.svg"))) // NERDLAB: Git panel
+        .when(panelIcons && enabled.includes("svn"), el => el.child(panelButton("svn", "SVN", "mods/nerdlab-svn/svn.svg"))) // NERDLAB: SVN panel
+        .when(panelIcons && enabled.includes("usage"), el => el.child(panelButton("usage", "Usage", "mods/nerdlab-usage/usage.svg"))) // NERDLAB: Usage panel
         .when(w?.buttons, el => el.child(h_flex().ml(compact ? 0 : 16).gap(compact ? 4 : 8).flex_none()
           .child(button("minimize", windowIcon("min"), "Minimize", () => run("window.minimize"), !windows, captionSize))
           .child(button("maximize", windowIcon(w.maximized ? "restore" : "max"), w.maximized ? "Restore" : "Maximize", () => run("window.maximize"), !windows, captionSize))

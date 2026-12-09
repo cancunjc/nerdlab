@@ -1,0 +1,3 @@
+{ "place": "none", "title": "Claude Code usage", "overlay": { "kind": "dialog", "width": 660, "height": 620 },
+  "palette": [{ "title": "Claude Code usage", "command": "mod.open", "args": { "name": "nerdlab-usage" }, "words": "tokens cost consumo costo claude limits limite semana week forecast" },
+    { "title": "Agent usage panel", "command": "nerdlab-usage.open", "words": "usage limits limites codex claude panel consumo cuota quota" }] }

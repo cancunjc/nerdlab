@@ -58,7 +58,7 @@ function items(p, git) {
     case "tab":
       return [
         ["Rename", "tab.rename", { id: tg.id }],
-        ["Color…", "promax.overlay", { mod: "promax-tab-color", kind: "popup", width: 236, props: { tab: tg.id } }], // PROMAX: tab color
+        ["Color…", "nerdlab.overlay", { mod: "nerdlab-tab-color", kind: "popup", width: 236, props: { tab: tg.id } }], // NERDLAB: tab color
         ["New tab", "tab.new", { space: tg.space }],
         ["Close", "tab.close", { id: tg.id }],
       ];
@@ -67,7 +67,7 @@ function items(p, git) {
         ["Rename", "space.rename", { id: tg.id }],
         ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
-        ...(git === "linked" ? [["Merge worktree", "promax.overlay", { mod: "promax-merge", kind: "dialog", width: 460, height: 260, props: { space: tg.id } }]] : []), // PROMAX: merge worktree
+        ...(git === "linked" ? [["Merge worktree", "nerdlab.overlay", { mod: "nerdlab-merge", kind: "dialog", width: 460, height: 260, props: { space: tg.id } }]] : []), // NERDLAB: merge worktree
         ["Close", "space.close", { id: tg.id }],
       ];
     default:
@@ -162,7 +162,7 @@ export default class Menu extends View {
     const it = items(props(), this.git)[i];
     if (!it) return;
     closeOverlay(props()?.overlay);
-    if (it[1] === "promax.overlay") return void openOverlay(it[2]); // PROMAX: items that open a ProMax dialog or popup
+    if (it[1] === "nerdlab.overlay") return void openOverlay(it[2]); // NERDLAB: items that open a NerdLab dialog or popup
     if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     else run(it[1], it[2]);
   }

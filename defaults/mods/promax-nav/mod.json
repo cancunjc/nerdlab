@@ -1,8 +1,0 @@
-{
-  "place": "none",
-  "title": "Back and Forward",
-  "palette": [
-    { "title": "Go Back", "command": "promax-nav.back", "group": "Navigation", "words": "history previous tab" },
-    { "title": "Go Forward", "command": "promax-nav.forward", "group": "Navigation", "words": "history next tab" }
-  ]
-}

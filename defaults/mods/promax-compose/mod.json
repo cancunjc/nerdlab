@@ -1,2 +1,0 @@
-{ "place": "none", "title": "Compose prompt", "overlay": { "kind": "dialog", "width": 640 },
-  "palette": [{ "title": "Compose prompt", "command": "mod.open", "args": { "name": "promax-compose" }, "words": "prompt queue cola compositor agent" }] }

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 120 116"><defs>
+  <filter id="cut" x="-10%" y="-10%" width="120%" height="125%">
+    <feDropShadow in="SourceGraphic" dx="0.9" dy="1.2" stdDeviation="0.5" flood-color="#000" flood-opacity="0.45"/>
+  </filter>
+  <linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#E5484D"/><stop offset=".25" stop-color="#E8743B"/>
+    <stop offset=".5" stop-color="#F2C94C"/><stop offset=".75" stop-color="#46A758"/><stop offset="1" stop-color="#3186FF"/></linearGradient>
+</defs><g filter="url(#cut)" ></g><g filter="url(#cut)" ><ellipse cx="60" cy="40" rx="26.5" ry="21.5" fill="#EDC39E"/><path d="M35 36 Q37 20 60 19 Q83 20 85 36 Q80 27 72 26 Q60 22 48 26 Q40 27 35 36Z" fill="#8A8580"/><path d="M47 41 Q52.5 33 58 41 M62 41 Q67.5 33 73 41" stroke="#2A1A14" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M53 49 Q60 49 67 49 Q66 57 60 57 Q54 57 53 49Z" fill="#5A1F1F"/><path d="M55 54.5 Q60 52.5 65 54.5" stroke="#E5484D" stroke-width="2" fill="none"/><ellipse cx="44" cy="48" rx="3.4" ry="2" fill="#E5484D" opacity=".22"/><ellipse cx="76" cy="48" rx="3.4" ry="2" fill="#E5484D" opacity=".22"/></g><g filter="url(#cut)" ><path d="M37 45 Q39 62 60 62 Q81 62 83 45 Q77 56 60 57 Q43 56 37 45Z" fill="#7A746E" opacity=".45"/><g fill="#FFFFFF" fill-opacity=".12" stroke="#9A9590" stroke-width=".9"><circle cx="52.5" cy="39" r="8"/><circle cx="67.5" cy="39" r="8"/><path d="M60.5 38 L59.5 38"/></g></g></svg>

@@ -35,8 +35,8 @@ function folder(cwd) {
   return cwd === h ? "~" : cwd.startsWith(h + "/") ? "~" + cwd.slice(h.length) : cwd;
 }
 
-// PROMAX: tooltips for the pane header buttons.
-const PROMAX_TIPS = { "split-right": "Split right", "split-down": "Split down", zoom: "Zoom pane", unzoom: "Show all panes", close: "Close pane" };
+// NERDLAB: tooltips for the pane header buttons.
+const NERDLAB_TIPS = { "split-right": "Split right", "split-down": "Split down", zoom: "Zoom pane", unzoom: "Show all panes", close: "Close pane" };
 
 export default class Pane extends View {
   init() { this.hovered = false; }
@@ -48,7 +48,7 @@ export default class Pane extends View {
   button(t, id, icon, command, args) {
     return div()
       .id(id)
-      .tooltip(PROMAX_TIPS[icon] ?? "") // PROMAX: tooltip
+      .tooltip(NERDLAB_TIPS[icon] ?? "") // NERDLAB: tooltip
       .p(3)
       .rounded(4)
       .text_color(t.dim)

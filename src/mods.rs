@@ -65,8 +65,8 @@ pub fn note_fonts(cx: &gpui::App) {
 /// `$XDG_CONFIG_HOME/herdr-app`, else `~/.config/herdr-app`, on every OS.
 pub fn app_dir() -> PathBuf {
     let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-    // PROMAX: HerdrProMax keeps its own home, apart from the official app's.
-    env("HERDR_APP_HOME").or_else(crate::promax::home).unwrap_or_else(|| env("XDG_CONFIG_HOME").unwrap_or_else(|| os_home().join(".config")).join("herdr-app"))
+    // NERDLAB: NerdLab keeps its own home, apart from the official app's.
+    env("HERDR_APP_HOME").or_else(crate::nerdlab::home).unwrap_or_else(|| env("XDG_CONFIG_HOME").unwrap_or_else(|| os_home().join(".config")).join("herdr-app"))
 }
 
 pub fn mods_dir() -> PathBuf {

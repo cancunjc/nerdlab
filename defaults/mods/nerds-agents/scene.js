@@ -1,0 +1,180 @@
+// The Nerds office, seen from the front, in cut paper like the cast: an indigo wall with two windows onto a paper city, a clock
+// and a sign between them, a whiteboard under them (drawn by main.js), a little tree in the left corner and, on the right, the
+// water cooler, a shelf with the radio and a snake plant; a striped carpet. Props are SVG cut-outs (office/*.svg, written by
+// scripts/build-office.mjs); what changes with the hour or the work (sky, city, clock hands, the sign) is drawn here.
+import { div, image } from "gpui-kit";
+
+const U = 4;
+const snap = (v) => Math.round(v / U) * U;
+const r = (x, y, w, h, c) => div().absolute().left(x).top(y).w(w).h(h).bg(c);
+const rnd = (i) => { const v = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
+const pic = (name, x, y, w, h) => image(`mods/nerds-agents/office/${name}.svg`).absolute().left(x).top(y).w(w).h(h);
+// A paper piece: the shape plus its shadow, a little down and to the right.
+const paper = (x, y, w, h, c, rad = 0) => [div().absolute().left(x + 1).top(y + 1.5).w(w).h(h).rounded(rad).bg("#00000038"), div().absolute().left(x).top(y).w(w).h(h).rounded(rad).bg(c)];
+const INK = "#2A1A14", CREAM = "#EDE3C8";
+const PAPER_FONT = "Comic Sans MS";
+
+export const yHorizon = (H) => snap(snap(H) * 0.3); // where the wall ends and the floor begins
+
+// The time of day from the local clock: the sky, the city, the sun or the moon and the light on the floor follow it.
+const PHASES = {
+  night: { sky: "#1E2552", glow: "#2A316866", city: ["#2C3160", "#353B70"], dark: "#454B82", pool: "#ffffff07", stars: true, sun: null },
+  dawn: { sky: "#7A5C9E", glow: "#F2A97B88", city: ["#4A4677", "#56528A"], dark: "#6A6699", pool: "#ffd9a00b", stars: false, sun: "sun-low" },
+  day: { sky: "#86C3EE", glow: "#B9DEF688", city: ["#6F86B8", "#7E95C6"], dark: "#9DB1DA", pool: "#ffffff12", stars: false, sun: "sun" },
+  dusk: { sky: "#8A4F7A", glow: "#F08A5D88", city: ["#3D3463", "#4A4072"], dark: "#5C5387", pool: "#ffb38a0b", stars: false, sun: "sun-low" },
+};
+export function phaseOf(date) {
+  const h = date.getHours() + date.getMinutes() / 60;
+  const name = h >= 5 && h < 7.5 ? "dawn" : h >= 7.5 && h < 17.5 ? "day" : h >= 17.5 && h < 20.5 ? "dusk" : "night";
+  // How far the sun (5:00 to 20:30) or the moon (20:30 to 5:00) has crossed the sky, 0 to 1.
+  const progress = name === "night" ? (((h - 20.5) + 24) % 24) / 8.5 : (h - 5) / 15.5;
+  return { name, h, progress: Math.max(0, Math.min(1, progress)) };
+}
+
+// Where everything on the wall is, shared by the drawing and by the clickable spots over it (main.js).
+export function sceneLayout(W, H) {
+  W = snap(W); H = snap(H);
+  const yH = yHorizon(H), base = yH - 8;
+  // The right corner: the water cooler, then the snake plant; the radio stands on a shelf above the cooler.
+  const plant2 = { x: W - 42, y: base - 92, w: 36, h: 92 };
+  const cooler = { x: plant2.x - 30, y: base - 72, w: 22, h: 72 };
+  const radio = { x: cooler.x - 3, y: cooler.y - 30, w: 28, h: 22 };
+  const shelf = { x: cooler.x - 8, y: radio.y + 21, w: 38, h: 4 };
+  const cw = cooler.x, x0 = 42, usable = cw - 12 - x0;
+  const two = usable >= 100;
+  const gap = two ? Math.max(32, snap(usable * 0.26)) : 0;
+  const wA = two ? snap((usable - gap) / 2) : usable, wB = usable - wA - gap;
+  const winY = snap(yH * 0.1), winH = snap(yH * 0.58);
+  const wins = [{ x: x0, w: snap(wA), seed: 1 }, ...(two ? [{ x: x0 + wA + gap, w: snap(wB), seed: 4 }] : [])].map((o) => ({ ...o, y: winY, h: winH }));
+  const buildings = wins.flatMap((wn) => {
+    const bw = snap(wn.w / 6);
+    return Array.from({ length: 6 }, (_, i) => {
+      const bh = snap(14 + rnd(i + wn.seed * 7) * wn.h * 0.5);
+      return { x: wn.x + i * bw, y: wn.y + wn.h - bh, w: bw - 2, h: bh, i, seed: wn.seed };
+    });
+  });
+  const cx = two ? x0 + wA + Math.floor(gap / 2) : snap(W * 0.5), cr = Math.min(14, Math.floor(gap / 2) - 2) || 14;
+  const rr = Math.max(8, cr);
+  const sign = gap >= 44 && base - 48 >= 88 ? { x: cx - 16, y: 48, w: 32, h: 32 } : null;
+  // The whiteboard under the windows, between the tree and the water cooler, when there is room.
+  const sill = winY + winH + 4, bx = x0 - 2, bw = cw - 8 - bx, bh = 18;
+  const board = base - sill >= 30 && bw >= 96 ? { x: bx, y: snap(sill + Math.max(6, (base - sill - bh) / 2 - 4)), w: bw, h: bh } : null;
+  return { W, H, yH, base, cw, wins, buildings, two, cx, cy: 26, rr, sign, board, cooler, radio, shelf, plant2,
+    plant: { x: 0, y: base - 84, w: 36, h: 84 } };
+}
+
+// opts: { music, now (Date), spaces: [{ id, name, status, active }], needYou, load, shipped, droop }.
+// A boolean is the old signature (music playing).
+export function scene(W, H, opts = {}) {
+  if (typeof opts === "boolean") opts = { music: opts };
+  const Lo = sceneLayout(W, H);
+  ({ W, H } = Lo);
+  const { yH, base, wins, buildings, cx, cy, rr } = Lo;
+  const now = opts.now ?? new Date();
+  const ph = phaseOf(now), P = PHASES[ph.name];
+  const L = [];
+
+  // Back wall: indigo paper, a lighter band with a rail, a dark skirting and a dark line under the ceiling.
+  L.push(r(0, 0, W, yH, "#3A3F6E"), r(0, 0, W, 6, "#262A52"), r(0, yH - 42, W, 5, "#5A61A0"), r(0, yH - 37, W, 29, "#454B82"), r(0, base, W, 8, "#23264A"));
+
+  // Where the sun or the moon is: it crosses both windows from left to right as the hours go by, highest at midday or midnight.
+  const span = wins.reduce((n, wn) => n + wn.w - 20, 0);
+  let along = ph.progress * span;
+  const bodyWin = wins.find((w) => { if (along <= w.w - 20) return true; along -= w.w - 20; return false; }) ?? wins[wins.length - 1];
+  const bodyX = bodyWin.x + 10 + Math.min(along, bodyWin.w - 20), bodyY = bodyWin.y + 14 + (1 - Math.sin(Math.PI * ph.progress)) * bodyWin.h * 0.3;
+
+  // Windows onto the city: a cream frame, the sky of the hour with a glow low down, stars and the moon at night, clouds and the sun by day.
+  for (const wn of wins) {
+    L.push(...paper(wn.x - 5, wn.y - 5, wn.w + 10, wn.h + 10, CREAM, 2));
+    const sky = [r(0, wn.h * 0.55, wn.w, wn.h * 0.45, P.glow)];
+    if (P.stars) for (let i = 0; i < 5; i++) sky.push(pic("star", 5 + i * Math.floor((wn.w - 14) / 4), 5 + Math.floor(rnd(i + wn.seed) * wn.h * 0.28), 7, 7)
+      .loop("opacity", { from: 0.35, to: 1, period: 1500 + i * 400, easing: "ease-in-out" }));
+    if (ph.name === "day") sky.push(div().absolute().left(0).top(8 + wn.seed * 2).w(wn.w).h(14)
+      .child(pic("cloud", wn.w * 0.12, 0, 30, 14).loop("left", { from: wn.w * 0.12, to: wn.w * 0.45, period: 24000 + wn.seed * 4000, easing: "ease-in-out" })));
+    if (wn === bodyWin) sky.push(P.sun ? pic(P.sun, bodyX - wn.x - 16, bodyY - wn.y - 16, 32, 32) : pic("moon", bodyX - wn.x - 10, bodyY - wn.y - 10, 20, 20));
+    L.push(div().absolute().left(wn.x).top(wn.y).w(wn.w).h(wn.h).overflow_hidden().bg(P.sky).children(sky));
+  }
+
+  // The city: one building per space (in the order of the spaces list, as many as there are buildings). A space with an agent at
+  // work is lit up, one that needs you blinks a red light on its roof, one that shipped shows a green one; the floor you are on
+  // has a blue roof line. The other buildings keep a few lights at night.
+  const spaceList = opts.spaces ?? [];
+  for (const b of buildings) {
+    const k = buildings.indexOf(b), sp = spaceList[k] ?? null, st = sp?.status ?? null;
+    L.push(r(b.x, b.y, b.w, b.h, P.city[b.i % 2]));
+    if (sp?.active) L.push(r(b.x, b.y, b.w, 2, "#89b4fa"));
+    const cols = Math.max(1, Math.floor((b.w - 2) / 6)), rows = Math.max(1, Math.min(5, Math.floor((b.h - 5) / 9)));
+    for (let q = 0; q < rows * cols; q++) {
+      const lx = b.x + 2 + (q % cols) * 6, ly = b.y + 5 + Math.floor(q / cols) * 9;
+      const seed = rnd(q + b.i * 13 + b.seed * 5);
+      const on = st === "working" ? seed > 0.2 : st === "blocked" ? seed > 0.5 : st ? q === 0 : P.stars ? seed > 0.65 : false;
+      const win = div().absolute().left(lx).top(ly).w(4).h(4.5).rounded(0.5).bg(on ? "#F9D86A" : P.dark);
+      L.push(!on ? win : win.loop("opacity", { from: st === "working" ? 0.45 : 0.6, to: 1, period: st === "working" ? 700 + ((q * 137 + b.i * 61) % 600) : 2000 + q * 700, easing: "ease-in-out" }));
+    }
+    if (st === "blocked") L.push(div().absolute().left(b.x + Math.floor(b.w / 2) - 3).top(b.y - 6).size(6).rounded_full().bg("#E5484D").loop("opacity", { from: 0.2, to: 1, period: 480, easing: "linear" }));
+    else if (st === "done") L.push(div().absolute().left(b.x + Math.floor(b.w / 2) - 3).top(b.y - 6).size(6).rounded_full().bg("#46A758"));
+  }
+  // the middle bar of each window and its sill
+  for (const wn of wins) L.push(r(wn.x + wn.w / 2 - 1.5, wn.y, 3, wn.h, CREAM), ...paper(wn.x - 8, wn.y + wn.h + 4, wn.w + 16, 5, "#D8CBA8", 1));
+
+  // The clock between the windows shows the real time: a white face, four ticks, and the hands drawn as rows of dots.
+  const hand = (len, ang, t) => {
+    const o = [];
+    for (let s = 0; s <= len; s += 1) o.push(div().absolute().left(cx + Math.sin(ang) * s - t / 2).top(cy - Math.cos(ang) * s - t / 2).size(t).rounded_full().bg(INK));
+    return o;
+  };
+  const mins = now.getMinutes(), hrs = (now.getHours() % 12) + mins / 60;
+  L.push(div().absolute().left(cx - rr + 1).top(cy - rr + 1.5).size(rr * 2).rounded_full().bg("#00000038"),
+    div().absolute().left(cx - rr).top(cy - rr).size(rr * 2).rounded_full().bg("#FFFFFF").border(2).border_color(INK),
+    ...[0, 1, 2, 3].map((i) => { const a = (i * Math.PI) / 2, d = rr - 4.5; return div().absolute().left(cx + Math.sin(a) * d - 1).top(cy - Math.cos(a) * d - 1).size(2).bg(INK); }),
+    ...hand(rr - 5, (mins / 60) * 2 * Math.PI, 1.8), ...hand(Math.max(3, rr - 8), (hrs / 12) * 2 * Math.PI, 2.6),
+    div().absolute().left(cx - 1.75).top(cy - 1.75).size(3.5).rounded_full().bg("#E5484D"));
+
+  // The sign under the clock: a red card with how many agents are waiting on you. Nothing when nobody is; the board has the rest.
+  if (Lo.sign && (opts.needYou ?? 0) > 0) {
+    const { x, y, w, h } = Lo.sign, n = opts.needYou;
+    L.push(div().absolute().left(x - 3).top(y - 3).w(w + 6).h(h + 6).rounded(4).bg("#E5484D55").loop("opacity", { from: 0.2, to: 1, period: 900, easing: "ease-in-out" }),
+      pic("sign", x, y, w, h),
+      div().absolute().left(x).top(y + 2).w(w).h(h - 12).flex().items_center().justify_center().font_family(PAPER_FONT).font_bold().text_size(n > 9 ? 12 : 15).text_color("#FFFFFF").child(n > 99 ? "99+" : String(n)),
+      div().absolute().left(x).top(y + h - 12).w(w).h(9).flex().items_center().justify_center().font_family(PAPER_FONT).font_bold().text_size(6).text_color("#FFFFFF").child(n > 1 ? "ESPERAN" : "ESPERA"));
+  }
+
+  // No room for the sign (a narrow office): the count rides on the clock as a small red badge instead.
+  if (!Lo.sign && (opts.needYou ?? 0) > 0) {
+    const n = opts.needYou, bx = cx + rr - 6, by = cy + rr - 8;
+    L.push(div().absolute().left(bx).top(by).w(12).h(10).rounded(2).bg("#E5484D").loop("opacity", { from: 0.4, to: 1, period: 900, easing: "ease-in-out" }),
+      div().absolute().left(bx).top(by).w(12).h(10).flex().items_center().justify_center().font_family(PAPER_FONT).font_bold().text_size(7.5).text_color("#FFFFFF").child(n > 9 ? "9+" : String(n)));
+  }
+
+  // The little tree in the left corner grows with the work shipped today: a new branch at 1, 4, 8, 13, 19 and 26 tasks, blossoms
+  // from 30. While someone has waited on you for a long time it droops: the branches sag and the leaves yellow.
+  const shipped = Math.max(0, opts.shipped ?? 0), droop = Boolean(opts.droop);
+  const stage = 1 + [1, 4, 8, 13, 19, 26].filter((n) => shipped >= n).length;
+  L.push(pic(`tree-${stage}${droop ? "-droop" : stage === 7 && shipped >= 30 ? "-bloom" : ""}`, Lo.plant.x + 2, Lo.plant.y, Lo.plant.w, Lo.plant.h));
+
+  // The right corner: the water cooler (a bubble rises in its jug now and then), the shelf with the radio (notes float out while
+  // the music plays) and the snake plant.
+  const { cooler: c, radio: rd, shelf: sh, plant2: p2 } = Lo;
+  L.push(pic("cooler", c.x, c.y, c.w, c.h),
+    // Loop values are kept small and relative to a normally placed lane: Herdr doesn't scale loop values by the zoom.
+    div().absolute().left(c.x + 10).top(c.y + 3).w(2).h(18).child(div().absolute().left(0).top(16).size(2.5).rounded_full().bg("#E6F2FB").loop("top", { from: 16, to: 0, period: 2600, easing: "ease-in" })),
+    ...paper(sh.x, sh.y, sh.w, sh.h, "#B07A48", 1),
+    pic("radio", rd.x, rd.y, rd.w, rd.h));
+  if (opts.music) L.push(...[0, 1].map((i) => div().absolute().left(rd.x + 18 + i * 7).top(rd.y - 14).w(8).h(12)
+    .child(div().absolute().left(0).top(0).text_size(10).text_color("#F9E2AF").child(i ? "♫" : "♪").loop("top", { from: 2, to: -2, period: 900 + i * 300, easing: "ease-in-out" }))
+    .loop("opacity", { from: 0.25, to: 1, period: 1100 + i * 400, easing: "ease-in-out" })));
+  L.push(pic("snake", p2.x, p2.y, p2.w, p2.h));
+
+  // A striped carpet, a shadow along the wall, and a pool of window light under each window.
+  L.push(r(0, yH, W, H - yH, "#5C4A63"));
+  for (let y = yH + 18; y < H; y += 26) L.push(r(0, y, W, 2, "#00000018"));
+  L.push(r(0, yH, W, 6, "#00000030"));
+  for (const wn of wins) for (let i = 0; i < 9; i++) L.push(r(wn.x + i * 6, yH + 8 + i * 8, Math.round(wn.w * 0.85), 8, P.pool));
+
+  return div().absolute().left(0).top(0).w(W).h(H).overflow_hidden().children(L);
+}
+
+// Where each desk stands: x as a fraction of the width, y of the floor. Two staggered columns.
+export const SLOTS = [
+  [0.27, 0.0], [0.74, 0.1], [0.27, 0.62], [0.74, 0.72], [0.27, 1.0], [0.74, 1.0],
+];

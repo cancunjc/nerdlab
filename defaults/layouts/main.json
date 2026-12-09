@@ -268,7 +268,7 @@
     "glow": {
       "kind": "choice",
       "label": "Glow",
-      "description": "HerdrProMax: black background with glows in two tones, like MahzzTerm. Best with a dark theme.",
+      "description": "NerdLab: black background with glows in two tones, like MahzzTerm. Best with a dark theme.",
       "default": "off",
       "choices": [
         {
@@ -300,7 +300,7 @@
         "morado": {
           "root": {
             "background": {
-              "image": "icons/promax-glow-morado.svg",
+              "image": "icons/nerdlab-glow-morado.svg",
               "fit": "cover"
             },
             "terminal_opacity": 0.0
@@ -342,7 +342,7 @@
         "azul": {
           "root": {
             "background": {
-              "image": "icons/promax-glow-azul.svg",
+              "image": "icons/nerdlab-glow-azul.svg",
               "fit": "cover"
             },
             "terminal_opacity": 0.0
@@ -384,7 +384,7 @@
         "oceano": {
           "root": {
             "background": {
-              "image": "icons/promax-glow-oceano.svg",
+              "image": "icons/nerdlab-glow-oceano.svg",
               "fit": "cover"
             },
             "terminal_opacity": 0.0
@@ -426,7 +426,7 @@
         "esmeralda": {
           "root": {
             "background": {
-              "image": "icons/promax-glow-esmeralda.svg",
+              "image": "icons/nerdlab-glow-esmeralda.svg",
               "fit": "cover"
             },
             "terminal_opacity": 0.0
@@ -468,7 +468,7 @@
         "aurora": {
           "root": {
             "background": {
-              "image": "icons/promax-glow-aurora.svg",
+              "image": "icons/nerdlab-glow-aurora.svg",
               "fit": "cover"
             },
             "terminal_opacity": 0.0
@@ -512,7 +512,7 @@
     "unfocused_veil": {
       "kind": "choice",
       "label": "Unfocused panes",
-      "description": "HerdrProMax: how much the panes you're not in fade.",
+      "description": "NerdLab: how much the panes you're not in fade.",
       "default": "light",
       "choices": [
         {
@@ -586,7 +586,7 @@
     "files_dock": {
       "kind": "choice",
       "label": "Files panel",
-      "description": "HerdrProMax: where the Files and Changes panel sits. Maximized fills the work area until you pick a side again.",
+      "description": "NerdLab: where the Files and Changes panel sits. Maximized fills the work area until you pick a side again.",
       "default": "right",
       "choices": [
         {
@@ -628,11 +628,11 @@
     "back_forward": {
       "kind": "switch",
       "label": "Back/Forward",
-      "description": "HerdrProMax: arrows left of the tabs to go back to the tab you left (Alt+Shift+Left/Right).",
+      "description": "NerdLab: arrows left of the tabs to go back to the tab you left (Alt+Shift+Left/Right).",
       "default": true,
       "set": {
         "off": {
-          "promax-nav": {
+          "nerdlab-nav": {
             "hidden": true
           }
         }
@@ -641,11 +641,11 @@
     "usage_widget": {
       "kind": "switch",
       "label": "Usage widget",
-      "description": "HerdrProMax: Claude Code's limits above the spaces, with a forecast for the week.",
+      "description": "NerdLab: Claude Code's limits above the spaces, with a forecast for the week.",
       "default": true,
       "set": {
         "off": {
-          "promax-usage-side": {
+          "nerdlab-usage-side": {
             "hidden": true
           }
         }
@@ -654,7 +654,7 @@
     "file_icons": {
       "kind": "choice",
       "label": "File icons",
-      "description": "HerdrProMax: icons by file type in the Files panel, or Herdr's plain ones.",
+      "description": "NerdLab: icons by file type in the Files panel, or Herdr's plain ones.",
       "default": "material",
       "choices": [
         {
@@ -705,13 +705,13 @@
           }
         },
         {
-          "id": "promax-usage-side",
+          "id": "nerdlab-usage-side",
           "type": "block",
           "size": {
             "px": 80
           },
           "content": {
-            "mod": "promax-usage",
+            "mod": "nerdlab-usage",
             "props": {
               "role": "side"
             }
@@ -778,21 +778,21 @@
       "resizable": false,
       "children": [
         {
-          "id": "promax-tabs-row",
+          "id": "nerdlab-tabs-row",
           "type": "row",
           "size": {
             "px": 46
           },
           "children": [
             {
-              "id": "promax-nav",
+              "id": "nerdlab-nav",
               "type": "block",
               "size": {
                 "px": 76
               },
               "window_drag": true,
               "content": {
-                "mod": "promax-nav"
+                "mod": "nerdlab-nav"
               }
             },
             {
@@ -807,13 +807,13 @@
               }
             },
             {
-              "id": "promax-usage-alerts",
+              "id": "nerdlab-usage-alerts",
               "type": "block",
               "size": {
                 "px": 0
               },
               "content": {
-                "mod": "promax-usage",
+                "mod": "nerdlab-usage",
                 "props": {
                   "role": "alerts"
                 }
@@ -898,7 +898,7 @@
                           "id": "files",
                           "type": "block",
                           "content": {
-                            "mod": "promax-files",
+                            "mod": "nerdlab-files",
                             "props": {
                               "bare": true
                             }
@@ -908,7 +908,7 @@
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "promax-changes",
+                            "mod": "nerdlab-changes",
                             "props": {
                               "bare": true
                             }
@@ -918,7 +918,17 @@
                           "id": "git",
                           "type": "block",
                           "content": {
-                            "mod": "promax-git",
+                            "mod": "nerdlab-git",
+                            "props": {
+                              "bare": true
+                            }
+                          }
+                        },
+                        {
+                          "id": "svn",
+                          "type": "block",
+                          "content": {
+                            "mod": "nerdlab-svn",
                             "props": {
                               "bare": true
                             }
@@ -928,7 +938,7 @@
                           "id": "usage",
                           "type": "block",
                           "content": {
-                            "mod": "promax-usage",
+                            "mod": "nerdlab-usage",
                             "props": {
                               "role": "panel",
                               "bare": true
@@ -1002,6 +1012,6 @@
     }
   ],
   "link_handlers": [
-    "promax-files"
+    "nerdlab-files"
   ]
 }

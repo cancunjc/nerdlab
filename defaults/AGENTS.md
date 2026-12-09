@@ -79,7 +79,7 @@ first frame or during GPU recovery it reports an error instead of a PNG.
 
 | File | What it decides | Applied |
 |---|---|---|
-| `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`main`, `terminals`, `win98`, any you add) | live |
+| `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`main`, `terminals`, `win98`, `nerds`, any you add) | live |
 | `keys.json` | what every key does | live |
 | `settings.json` | the person: zoom, sounds, fonts, layout options, worktree directory | live |
 | `mods/<name>/` | panels: small JavaScript programs | live (hot reload) |
@@ -188,7 +188,11 @@ the terminal surface, with Files and Changes beside the panes when open.
 `sheet-side` groups spaces by machine and shows agents and their helpers.
 `sheet-tabs` shows tabs, opens the new-tab menu and remembers the Files or
 Changes panel per space. The welcome sets which panels are available in
-shared `"workspace.panels"`. `sheet-pane` draws pane headers. There is no
+shared `"workspace.panels"`. NerdLab adds Git (`nerdlab-git`), SVN
+(`nerdlab-svn`) and Usage panels, as `git`, `svn` and `usage` blocks in the
+`panel-body` stack: the tab row shows Git and SVN only where the focused
+terminal's folder is, or holds, a git repository or a Subversion working copy
+(shared `"nerdlab.vcs"`). `sheet-pane` draws pane headers. There is no
 status row; the agent count sits in the Agents heading (with how many need
 you when agents are grouped by space), and pane headers
 show their folder's git branch.
@@ -206,7 +210,9 @@ groups remember their folds. The Idle section remembers whether it is
 open. Other agent groups fold for the current session.
 
 Herdr also ships `terminals` ("Terminals", with tabs in the title bar and
-a space picker) and `win98` ("Herdr 98", a desktop in the `win98` mod).
+a space picker), `win98` ("Herdr 98", a desktop in the `win98` mod) and
+`nerds` (NerdLab: a paper-cutout office of agents; the first-run layout, with the
+`claude_subagents` option that adds Claude Code hooks so sub-agents show as interns).
 Add a layout by writing a new file. The Files panel supports Windows folder paths with spaces,
 parentheses and apostrophes, and preserves Unicode file and folder names
 (including Chinese). Directory links expand as folders; their contents load

@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Compose prompt", "overlay": { "kind": "dialog", "width": 640 },
+  "palette": [{ "title": "Compose prompt", "command": "mod.open", "args": { "name": "nerdlab-compose" }, "words": "prompt queue cola compositor agent" }] }

@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Merge worktree", "overlay": { "kind": "dialog", "width": 460, "height": 260 },
+  "palette": [{ "title": "Merge worktree", "command": "mod.open", "args": { "name": "nerdlab-merge" }, "words": "git branch worktree unir merge" }] }

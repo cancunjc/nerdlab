@@ -5,9 +5,9 @@
 //! anything: keys, mods, menus and agents all run them.
 
 use crate::hc::Core;
-// PROMAX: HerdrProMax's additions to the window (undo close, keep awake, its commands).
-#[path = "promax/app_window.rs"]
-mod promax_app_window;
+// NERDLAB: NerdLab's additions to the window (undo close, keep awake, its commands).
+#[path = "nerdlab/app_window.rs"]
+mod nerdlab_app_window;
 mod corners;
 mod floats;
 mod movable;
@@ -161,10 +161,14 @@ const LAYOUTS: &[(&str, &str)] = &[
     ("main", include_str!("../defaults/layouts/main.json")),
     ("terminals", include_str!("../defaults/layouts/terminals.json")),
     ("win98", include_str!("../defaults/layouts/win98.json")),
+    ("nerds", include_str!("../defaults/layouts/nerds.json")), // NERDLAB: Nerds layout ships with the app
 ];
 
 /// Pictures shipped layouts name as their `preview`, written beside them.
-const LAYOUT_PREVIEWS: &[(&str, &str)] = &[("win98.svg", include_str!("../defaults/layouts/win98.svg"))];
+const LAYOUT_PREVIEWS: &[(&str, &str)] = &[
+    ("win98.svg", include_str!("../defaults/layouts/win98.svg")),
+    ("nerds.svg", include_str!("../defaults/layouts/nerds.svg")), // NERDLAB: Nerds layout preview
+];
 
 pub fn shipped_layouts() -> Vec<&'static str> {
     LAYOUTS.iter().map(|(n, _)| *n).collect()
@@ -202,6 +206,7 @@ pub(crate) fn layout_names() -> Vec<String> {
         .flatten()
         .filter_map(|e| e.file_name().to_str()?.strip_suffix(".json").map(str::to_owned))
         .filter(|n| missing_mods(n).is_empty())
+        .filter(|n| n != "win98") // NERDLAB: Herdr 98 stays in the build but isn't offered
         .collect();
     names.sort_by_key(|n| (n != "main", n.clone()));
     names
@@ -1170,7 +1175,7 @@ impl AppWindow {
         let name = mods::shared("layout").and_then(|v| v.as_str().map(str::to_owned)).filter(|n| layout_path(n).exists());
         // A layout whose mods are gone starts on Herdr's instead of a wall of errors.
         let gone = name.as_deref().map(missing_mods).unwrap_or_default();
-        self.load_layout(if gone.is_empty() { name.as_deref().unwrap_or("main") } else { "main" });
+        self.load_layout(if gone.is_empty() { name.as_deref().unwrap_or("nerds") /* NERDLAB: Nerds is the first-run layout */ } else { "main" });
         // Prepare the look without mounting mods. The first sync uses these
         // options and the saved clicks on the selected layout.
         self.read_config(cx);
@@ -1688,7 +1693,7 @@ impl AppWindow {
         let eligible = self.runtime.is_some() && self.layout_file_ok && !shipped_layouts().contains(&self.layout_name.as_str());
         self.folders.iter().filter(move |(id, found)| {
             eligible && !found.link_rules.is_empty()
-                && !id.starts_with("promax-") // PROMAX: ProMax's own mods come in through the layouts that name them, not into every personal layout
+                && !id.starts_with("nerdlab-") // NERDLAB: NerdLab's own mods come in through the layouts that name them, not into every personal layout
                 && !self.failed_link_enrollments.contains(*id)
                 && !self.seen.contains(&format!("links:{id}"))
         }).map(|(id, _)| id)
@@ -2552,7 +2557,7 @@ impl AppWindow {
     /// finished agent you're looking at is no longer news), their folders, their
     /// streams. `listed`: the list itself changed.
     fn tend_terminals(&mut self, listed: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.promax_tick(cx); // PROMAX: keep awake while agents work; end parked terminals
+        self.nerdlab_tick(cx); // NERDLAB: keep awake while agents work; end parked terminals
         // Place newly labeled terminals first: one that is blocked on its first
         // listing is ours, and must ring.
         let mut changed = self.reconcile(window, cx);
@@ -2633,7 +2638,7 @@ impl AppWindow {
             "action": { "name": "agent.focus", "args": { "terminal": addr } },
         });
         self.open_overlay(mods::new_overlay_id(), json!({ "kind": "toast", "notification": notification }), window, cx);
-        crate::promax::notify::alert(&title, place.as_deref(), self.window_active, window); // PROMAX: Windows notice when the window isn't in front
+        crate::nerdlab::notify::alert(&title, place.as_deref(), self.window_active, window); // NERDLAB: Windows notice when the window isn't in front
     }
 
     /// Keeps the model true to core, on every listing: drops panes whose terminal
@@ -3186,7 +3191,7 @@ impl AppWindow {
     }
 
     fn close_terminals(&mut self, addresses: Vec<String>, cx: &mut Context<Self>) {
-        let addresses = self.promax_stash(addresses, cx); // PROMAX: undo close parks them for a minute
+        let addresses = self.nerdlab_stash(addresses, cx); // NERDLAB: undo close parks them for a minute
         let legacy = |address: &str| legacy_terminal_core(address, &self.core.hello, &self.documents);
         let doomed = kill_targets(addresses, &self.model, &self.live, legacy);
         self.kill(doomed, cx);
@@ -3292,7 +3297,7 @@ impl AppWindow {
         // A mod someone edited under 0.1.0 still says project.* / context.*.
         let current = crate::keys::current(name);
         let name = current.as_str();
-        if let Some(reply) = self.promax_run(name, window, cx) { return reply; } // PROMAX: HerdrProMax's own commands
+        if let Some(reply) = self.nerdlab_run(name, window, cx) { return reply; } // NERDLAB: NerdLab's own commands
         // `name:value`, as in keys.json.
         if let Some((n, v)) = name.split_once(':')
             && let Some(c) = crate::commands::find(n)
@@ -4462,7 +4467,7 @@ impl AppWindow {
             Request::Run { name, args } => self.run(&name, args, window, cx),
             Request::OpenOverlay { id, spec } => self.open_overlay(id, spec, window, cx),
             Request::CloseOverlay { id } => self.close_overlay(&id, window, cx),
-            Request::SetWindowTitle(title) => window.set_window_title(title.as_deref().unwrap_or("Herdr")),
+            Request::SetWindowTitle(title) => window.set_window_title(title.as_deref().unwrap_or("NerdLab")), // NERDLAB: window title
             Request::SetBadge(text) => crate::badge::set(text.as_deref()),
             Request::Refresh => self.refresh_mods(cx),
             Request::Control { cmd, reply } => {
@@ -9096,7 +9101,7 @@ export default class Probe extends View {
             cx.window_title()
         };
         assert_eq!(title(json!("acorn"), cx).as_deref(), Some("acorn"));
-        assert_eq!(title(json!(null), cx).as_deref(), Some("Herdr"));
+        assert_eq!(title(json!(null), cx).as_deref(), Some("NerdLab")); // NERDLAB: window title
     }
 
     include!("window/pane_size_tests.rs");

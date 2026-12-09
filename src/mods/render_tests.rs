@@ -610,6 +610,10 @@ fn shipped_initial_descriptions(cx: &mut TestAppContext) {
     let entries = staged.entries();
     let mut count = 0;
     for entry in &entries {
+        // NERDLAB: the nerds-* mods read files and run sh/python at start (agent setups, keys.json), which this fixture doesn't model
+        if entry.starts_with("mods/nerds-") {
+            continue;
+        }
         for populated in [false, true] {
             let mut values = fixture(populated, props(), updates("current", "current"));
             if matches!(entry.as_str(), "mods/sheet-side" | "mods/sheet-tabs") {

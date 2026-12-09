@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 120 116"><defs>
+  <filter id="cut" x="-10%" y="-10%" width="120%" height="125%">
+    <feDropShadow in="SourceGraphic" dx="0.9" dy="1.2" stdDeviation="0.5" flood-color="#000" flood-opacity="0.45"/>
+  </filter>
+  <linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#E5484D"/><stop offset=".25" stop-color="#E8743B"/>
+    <stop offset=".5" stop-color="#F2C94C"/><stop offset=".75" stop-color="#46A758"/><stop offset="1" stop-color="#3186FF"/></linearGradient>
+</defs><g filter="url(#cut)" ></g><g filter="url(#cut)" ><ellipse cx="60" cy="40" rx="26.5" ry="21.5" fill="#D9A070"/><path d="M33 40 Q32 30 36 28 L84 28 Q88 30 87 40Z" fill="#1B1B24"/><path d="M35 32 Q36 11 60 11 Q84 11 85 32Z" fill="#E5484D"/><path d="M60 11 L60 32" stroke="#C8373E" stroke-width="1"/><circle cx="60" cy="11" r="2" fill="#C8373E"/><path d="M50 31 Q74 25 97 34 Q92 40 72 38 Q58 37 50 31Z" fill="#C8373E"/><path d="M47 41 Q52.5 33 58 41 M62 41 Q67.5 33 73 41" stroke="#2A1A14" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M53 49 Q60 49 67 49 Q66 57 60 57 Q54 57 53 49Z" fill="#5A1F1F"/><path d="M55 54.5 Q60 52.5 65 54.5" stroke="#E5484D" stroke-width="2" fill="none"/><ellipse cx="44" cy="48" rx="3.4" ry="2" fill="#E5484D" opacity=".22"/><ellipse cx="76" cy="48" rx="3.4" ry="2" fill="#E5484D" opacity=".22"/></g><g filter="url(#cut)" ></g></svg>

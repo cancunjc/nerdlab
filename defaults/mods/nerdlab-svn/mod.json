@@ -1,0 +1,11 @@
+{
+  "place": "none",
+  "title": "SVN Panel",
+  "palette": [
+    { "title": "SVN: Update", "command": "nerdlab-svn.update", "group": "SVN", "words": "subversion pull" },
+    { "title": "SVN: Refresh", "command": "nerdlab-svn.refresh", "group": "SVN", "words": "subversion status reload" },
+    { "title": "SVN: Log", "command": "nerdlab-svn.log", "group": "SVN", "words": "subversion history revisions" },
+    { "title": "SVN: Browse Repository", "command": "nerdlab-svn.browse", "group": "SVN", "words": "subversion repo browser list" },
+    { "title": "SVN: Changes", "command": "nerdlab-svn.changes", "group": "SVN", "words": "subversion status commit" }
+  ]
+}

@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Saved commands", "overlay": { "kind": "dialog", "width": 560, "height": 440 },
+  "palette": [{ "title": "Saved commands", "command": "mod.open", "args": { "name": "nerdlab-commands" }, "words": "snippets comandos guardados" }] }

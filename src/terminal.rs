@@ -1004,7 +1004,7 @@ impl TerminalView {
         if self.send_image(cx) {
             return;
         }
-        // PROMAX: on Windows a local image alone (a screenshot) is pasted as its file's path, as in Warp: agents attach it.
+        // NERDLAB: on Windows a local image alone (a screenshot) is pasted as its file's path, as in Warp: agents attach it.
         if cfg!(windows) && let Some(path) = cx.read_from_clipboard().filter(|c| c.text().is_none()).and_then(|c| image_file(&c)) {
             return self.dropped(vec![path], cx);
         }
