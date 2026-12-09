@@ -66,6 +66,27 @@
               "outside": "chrome"
             },
             "padding": 0
+          },
+          "main-right": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 4,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
           }
         },
         "8": {
@@ -108,6 +129,27 @@
               "outside": "chrome"
             },
             "padding": 0
+          },
+          "main-right": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 8,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
           }
         },
         "12": {
@@ -150,6 +192,27 @@
               "outside": "chrome"
             },
             "padding": 0
+          },
+          "main-right": {
+            "background": "chrome",
+            "content": {
+              "pane": {
+                "gap": 12,
+                "border": {
+                  "width": 1,
+                  "color": "border"
+                },
+                "corners": {
+                  "radii": [
+                    11,
+                    11,
+                    11,
+                    11
+                  ],
+                  "outside": "chrome"
+                }
+              }
+            }
           }
         }
       }
@@ -259,6 +322,21 @@
                 }
               }
             }
+          },
+          "main-right": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
           }
         },
         "azul": {
@@ -273,6 +351,21 @@
             "background": "#00000000"
           },
           "main": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
+          },
+          "main-right": {
             "background": "#00000000",
             "content": {
               "pane": {
@@ -313,6 +406,21 @@
                 }
               }
             }
+          },
+          "main-right": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
           }
         },
         "esmeralda": {
@@ -327,6 +435,21 @@
             "background": "#00000000"
           },
           "main": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
+          },
+          "main-right": {
             "background": "#00000000",
             "content": {
               "pane": {
@@ -367,6 +490,63 @@
                 }
               }
             }
+          },
+          "main-right": {
+            "background": "#00000000",
+            "content": {
+              "pane": {
+                "background": "#00000000",
+                "border": {
+                  "width": 1,
+                  "color": "#00000000"
+                },
+                "header": {
+                  "program_background": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "files_dock": {
+      "kind": "choice",
+      "label": "Files panel",
+      "description": "HerdrProMax: where the Files and Changes panel sits. Maximized fills the work area until you pick a side again.",
+      "default": "right",
+      "choices": [
+        {
+          "value": "right",
+          "label": "Right"
+        },
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "max",
+          "label": "Maximized"
+        }
+      ],
+      "set": {
+        "left": {
+          "main": {
+            "hidden": true
+          },
+          "main-right": {
+            "hidden": false
+          }
+        },
+        "max": {
+          "main": {
+            "hidden": true
+          },
+          "panel": {
+            "hidden": false,
+            "size": {
+              "weight": 1
+            },
+            "max": 100000
           }
         }
       }
@@ -556,7 +736,7 @@
                           "id": "files",
                           "type": "block",
                           "content": {
-                            "mod": "files",
+                            "mod": "promax-files",
                             "props": {
                               "bare": true
                             }
@@ -579,6 +759,37 @@
                     1,
                     0
                   ]
+                },
+                {
+                  "id": "main-right",
+                  "type": "block",
+                  "background": "border",
+                  "content": {
+                    "tab": "active",
+                    "pane": {
+                      "gap": 1,
+                      "background": "background",
+                      "border": {
+                        "width": 1,
+                        "color": "background"
+                      },
+                      "focus": {
+                        "width": 1,
+                        "color": "accent"
+                      },
+                      "focus_lone": false,
+                      "veil": 0.15,
+                      "lone": true,
+                      "header": {
+                        "content": {
+                          "mod": "sheet-pane"
+                        },
+                        "program_background": true,
+                        "height": 32
+                      }
+                    }
+                  },
+                  "hidden": true
                 }
               ],
               "divider": {

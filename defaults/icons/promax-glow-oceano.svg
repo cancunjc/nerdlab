@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
   <!-- HerdrProMax glow "oceano": negro con brillos de dos tonos, al estilo MahzzTerm.
-       Generado por promax/glow/generate.py; no editar a mano. -->
+       Generado por promax/layout/generate.py; no editar a mano. -->
   <defs>
     <radialGradient id="primary" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(1520 1100)">
       <stop offset="0" stop-color="#2f6fe8" stop-opacity="0.34"/>
