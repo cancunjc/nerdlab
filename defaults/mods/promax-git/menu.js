@@ -82,6 +82,16 @@ function rows(m) {
     // At the commit HEAD is on, a new branch can be switched to without touching a file.
     out.push({ label: "New Branch Here…", icon: "branch", rule: true, act: naming({ what: "branch", at: m.sha, go: m.sha === m.head }) });
     out.push({ label: "New Tag Here…", icon: "tag", act: naming({ what: "tag", at: m.sha }) });
+    // HerdrProMax (idea from herdr-mIDE): undo a commit with a new one, its message written for you.
+    out.push({
+      label: "Revert Commit…", icon: "discard", rule: true,
+      act: confirm({
+        title: `Revert ${short(m.sha)}?`,
+        detail: "Its changes are undone in your files and staged. The commit message is written in the box, to edit before you commit.",
+        button: "Revert",
+        request: { ...at, op: "revert", sha: m.sha, subject: m.subject ?? "", expect: { ...here, refs: [["HEAD", m.head ?? null]] } },
+      }),
+    });
     if (m.hub) out.push(web("Open Commit on GitHub", `${m.hub}/commit/${m.sha}`, true));
     if (m.run?.state === "fail" && m.run.id) out.push({ label: "Show Failed Step…", icon: "graph", act: ask({ op: "failure", run: m.run }) });
     if (m.run) out.push(web(`Open Workflow Run (${m.run.name})`, m.run.url, !m.hub));

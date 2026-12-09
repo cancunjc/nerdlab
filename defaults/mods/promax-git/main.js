@@ -671,6 +671,8 @@ export default class GitPanel extends View {
       // A commit offers its push in the Commit button's place, until something else is chosen.
       if (r.op === "commit") { this.offer = { branch: r.expect?.branch ?? null }; this.sel = { kind: "work" }; }
       if (r.op === "push") this.offer = null;
+      // HerdrProMax: a revert waits in the index for its commit, with git's usual message.
+      if (r.op === "revert") { this.setDraft(key, `Revert "${r.subject}"\n\nThis reverts commit ${r.sha}.`); this.sel = { kind: "work" }; }
       // A new branch or tag is somewhere in the graph: show where.
       if ((r.op === "branch" || r.op === "tag") && this.index.has(r.at)) this.pick({ kind: "commit", sha: r.at }, true);
     }

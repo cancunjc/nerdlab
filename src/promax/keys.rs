@@ -21,6 +21,8 @@ const KEYS: &[(&str, &str, &str)] = &[
     ("global", "alt-shift-right", "promax-nav.forward"),
     // Open the Usage panel (promax-usage; idea from herdr-agent-usage).
     ("global", "ctrl-shift-u", "promax-usage.open"),
+    // Go to file (promax-goto; idea from herdr-mIDE). Not Ctrl+P: terminals use it.
+    ("global", "ctrl-alt-p", "mod.open:promax-goto"),
 ];
 
 /// keys.json's text with HerdrProMax's keys added; unchanged if it isn't valid JSON

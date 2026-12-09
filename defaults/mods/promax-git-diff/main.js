@@ -104,7 +104,9 @@ const VIEWED_MOST = 800;
 const base = (path) => path.slice(path.lastIndexOf("/") + 1);
 const parent = (path) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 const markColor = (t, mark) => (mark === "A" || mark === "U" ? t.ansi2 : mark === "D" || mark === "!" ? t.ansi1 : t.blocked);
-const toneColor = { keyword: "ansi5", string: "ansi2", number: "ansi6", comment: "muted" };
+const toneColor = { keyword: "ansi5", string: "ansi2", number: "ansi6", comment: "muted",
+  // HerdrProMax: Markdown's (syntax.js).
+  heading: "ansi4", strong: "foreground", emphasis: "ansi4", link: "ansi3", url: "ansi6" };
 const lineKey = (line) => line.pair == null ? line.text : `${line.text}\0${line.pair}`;
 // A space the text element can't drop at the start or the end of a piece of a line.
 const hard = (text) => text.replace(/ /g, " ");
@@ -1119,6 +1121,8 @@ export default class GitDiff extends View {
     if (ends) pieces = wrap.clipPieces(pieces, start, end);
     return h_flex().flex_none().children(pieces.map((p) => div().flex_none().whitespace_nowrap()
       .when(Boolean(p.tone), (e) => e.text_color(t[toneColor[p.tone]]))
+      .when(p.tone === "heading" || p.tone === "strong", (e) => e.font_bold())
+      .when(p.tone === "emphasis" || p.tone === "link", (e) => e.italic())
       .when(p.marked, (e) => e.bg(strong).rounded(2)).child(hard(p.text))));
   }
 

@@ -82,6 +82,9 @@ claude mcp add --scope user herdrpromax -- "$env:LOCALAPPDATA\Programs\herdrprom
 | Panel de Git (herdr-powertools, Apache-2.0): grafo de commits con ramas, tags, remotos y stashes, stage/commit/fetch/pull/push, mensaje con Claude, revisar una rama con notas, y su visor de diffs lado a lado con palabras cambiadas y stage por bloque. Botón «Git» junto a Files y Changes | defaults | `defaults/mods/promax-git/`, `defaults/mods/promax-git-diff/`, hijo `git` del stack `panel-body` |
 | Velo de los paneles sin foco configurable: Settings > Look > Unfocused panes (Off / Light = el de Herdr / Medium / Strong) | defaults | opción `unfocused_veil` de `main.json` |
 | Mover el panel de archivos a la derecha, a la izquierda o maximizado (botones en su cabecera y Settings > Look > Files panel) | defaults | opción `files_dock` y bloque `main-right` de `defaults/layouts/main.json` (`promax/layout/generate.py`); botones en `defaults/mods/promax-files/` |
+| Panel de archivos (herdr-mIDE): nombre en el color de su estado en git, ignorados por git atenuados, borrados tachados con «Restore» en su menú, soltar archivos del Explorador en una carpeta (se copian; una fila del árbol se mueve), «Open in VS Code / Cursor / Windsurf / Zed» y «Open in new tab» en el clic derecho, y botón de vista: ocultar ignorados, solo archivos cambiados, ajuste de línea, Markdown abre en Preview. Se guardan en `promax-files.prefs` | defaults | `defaults/mods/promax-files/main.js`, `view.svg` |
+| Ir a archivo (herdr-mIDE): Ctrl+Alt+P, Ctrl+P en el árbol o la paleta; busca por letras en orden y lo abre en el panel de archivos | defaults + módulo nuevo | `defaults/mods/promax-goto/`; la tecla en `src/promax/keys.rs` |
+| Git (herdr-mIDE): «Revert Commit…» en el menú de un commit (deshace y deja en stage, con el mensaje escrito para editarlo) y colores de Markdown en el visor de diffs | defaults | `defaults/mods/promax-git/`, `defaults/mods/promax-git-diff/` (ver «Copias de herdr-powertools») |
 
 ## Archivos de upstream modificados
 
@@ -125,8 +128,8 @@ Código tomado de [herdr-powertools](https://github.com/stefanoginella/herdr-pow
 
 | Copia | Original | Cómo se adaptó |
 | ----- | -------- | -------------- |
-| `defaults/mods/promax-git/` | `packages/git-panel/mods/git-panel/` | Sin los `*.test.mjs`; `git-panel` → `promax-git` y `git-diff` → `promax-git-diff` en todo (`sed`); `edit()` abre el archivo en el panel de archivos (`promax-files.open`). |
-| `defaults/mods/promax-git-diff/` | `packages/git-diff/mods/git-diff/` | Igual que el anterior; `edit()` usa `promax-files.open`. |
+| `defaults/mods/promax-git/` | `packages/git-panel/mods/git-panel/` | Sin los `*.test.mjs`; `git-panel` → `promax-git` y `git-diff` → `promax-git-diff` en todo (`sed`); `edit()` abre el archivo en el panel de archivos (`promax-files.open`). Además «Revert Commit…» (herdr-mIDE): `menu.js`, el caso `revert` de `ops.js` y una línea en `act()` de `main.js`, marcados `HerdrProMax`: volver a ponerlos tras actualizar. |
+| `defaults/mods/promax-git-diff/` | `packages/git-diff/mods/git-diff/` | Igual que el anterior; `edit()` usa `promax-files.open`. Además colores de Markdown (herdr-mIDE): `markdownSpans` en `syntax.js` y los tonos de Markdown en `toneColor` y `text()` de `main.js`, marcados `HerdrProMax`. |
 | `defaults/mods/promax-nav/history.js` | `packages/back-and-forward/mods/back-and-forward/history.js` | Tal cual. `main.js` es el suyo sin Hide Names. |
 | `defaults/mods/promax-files/diff.js` | `packages/file-editor/mods/file-editor/diff.js` | Tal cual (más un encabezado). |
 | `defaults/mods/promax-files/icons/` | `packages/file-explorer/mods/file-explorer/icons/` | Solo una parte: `python -I promax/icons/subset.py <esa carpeta>`. `icons.js` es el suyo con otra ruta. |

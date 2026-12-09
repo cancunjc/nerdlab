@@ -33,11 +33,38 @@ for (const [kind, endings] of [
   for (const ending of endings.split(" ")) suffixes.set(ending, kind);
 }
 
+// HerdrProMax (idea from herdr-mIDE): Markdown, from the line alone. Headings, fences and
+// rules whole; list, quote and task marks and table pipes gray; inline code, links,
+// strong and emphasis in their own tones.
+const markdown = { markdown: true };
+for (const ending of ["md", "markdown", "mdx"]) suffixes.set(ending, markdown);
+const MD_INLINE = /(`[^`]+`)|(\[[^\]]+\])(\([^)\s]+(?:\s+"[^"]*")?\))|(\*\*[^*]+\*\*|__[^_]+__)|(\*[^*\s](?:[^*]*[^*\s])?\*|(?<![\w])_[^_\s](?:[^_]*[^_\s])?_(?![\w]))|(\|)/g;
+
+function markdownSpans(text) {
+  if (/^ {0,3}#{1,6}(\s|$)/.test(text)) return [{ start: 0, end: text.length, tone: "heading" }];
+  if (/^\s*(```|~~~)/.test(text) || /^ {0,3}([-*_])(\s*\1){2,}\s*$/.test(text)) return [{ start: 0, end: text.length, tone: "comment" }];
+  const result = [];
+  const lead = /^\s*(?:>\s?)*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/.exec(text)[0];
+  if (lead.trim()) result.push({ start: 0, end: lead.length, tone: "comment" });
+  for (const match of text.slice(lead.length).matchAll(MD_INLINE)) {
+    const at = lead.length + match.index;
+    if (match[2]) {
+      result.push({ start: at, end: at + match[2].length, tone: "link" });
+      result.push({ start: at + match[2].length, end: at + match[0].length, tone: "url" });
+    } else {
+      const tone = match[1] ? "string" : match[4] ? "strong" : match[5] ? "emphasis" : "comment";
+      result.push({ start: at, end: at + match[0].length, tone });
+    }
+  }
+  return result;
+}
+
 export function language(path) {
   return suffixes.get(path.split(".").pop().toLowerCase()) ?? null;
 }
 
 export function spans(text, kind) {
+  if (kind === markdown) return markdownSpans(text);
   const result = [];
   for (const match of text.matchAll(kind.pattern)) {
     const tone = match[1] ? "comment" : match[2] ? "string" : match[3] ? "number"

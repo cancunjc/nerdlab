@@ -26,13 +26,19 @@
 //   File icons), a dot on folders with changes inside, drag a row onto a
 //   terminal to paste its path, and in the editor a strip of the lines changed
 //   since the last commit (diff.js) with a ±N button that goes to the next one.
+// - Ideas from herdr-mIDE: names colored by their git status, git-ignored files
+//   dimmed, deleted files struck through with a Restore in their menu, files
+//   dropped from Explorer copied into a folder (rows of the tree are moved), Open
+//   in VS Code / Cursor / Windsurf / Zed, a folder in a new tab, and the header's
+//   view button: hide git-ignored files, only changed files, word wrap, Markdown
+//   opens in Preview, Go to file. Ctrl+P in the tree (Ctrl+Alt+P anywhere) is promax-goto.
 // Actions, editing and image previews work on this computer on Windows. On
 // another machine, or with WSL, the panel stays read-only like Herdr's.
 
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input, TextView, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, writeTextFile, theme, settings, window, props,
-  openOverlay, closeOverlay, notify, shared, setShared, appHome, checking, layoutOptions } from "herdr";
+  openOverlay, closeOverlay, notify, shared, setShared, appHome, checking, layoutOptions, run } from "herdr";
 import Files from "./upstream.js";
 import { fileIcon, folderIcon } from "./icons.js";
 import * as diff from "./diff.js";
@@ -58,6 +64,12 @@ const SHEETS = new Set(["xlsx", "xlsm", "xls", "ods"]); // a table, through shee
 const DELIMITED = { csv: ",", tsv: "\t" }; // a table, read here
 const OPEN = "promax-files.open"; // { path, line, column, at }: link.js asks the panel to show a file
 const BAD_NAME = /[\\/:*?"<>|]/;
+const PREFS = "promax-files.prefs"; // { hideIgnored, onlyChanged, wrap, mdPreview }: the view button's choices
+const pref = (name) => Boolean(shared(PREFS)?.[name]);
+const setPref = (name, value) => setShared(PREFS, { ...(shared(PREFS) ?? {}), [name]: value });
+// Programs that open a file or a folder, looked for once on this computer (findEditors).
+const EDITORS = [["code", "VS Code"], ["cursor", "Cursor"], ["windsurf", "Windsurf"], ["zed", "Zed"]];
+const markColor = (t, mark) => (mark === "A" ? t.ansi2 : mark === "D" || mark === "U" ? t.ansi1 : t.blocked);
 // Change marks: no marks, how soon after a key they're worked out again, how often HEAD is looked at.
 const NO_MARKS = { marks: [], lines: 1 };
 const MARK_AFTER = 200, HEAD_EVERY = 3000;
@@ -177,6 +189,16 @@ const ops = {
     return JSON.parse(out.trim() || "[]");
   },
   async open(p) { await ps(`Invoke-Item -LiteralPath ${q(trimmed(p))}`); },
+  // A deleted file or folder back as the last commit has it, a staged deletion too.
+  async restore(root, rel, on) {
+    const r = await exec("git", ["--literal-pathspecs", "restore", "--source=HEAD", "--staged", "--worktree", "--", rel], { cwd: root, on, timeout: 60000 });
+    if (r.code !== 0) throw new Error((r.stderr || r.stdout || "git restore failed").trim().split(/\r?\n/)[0].replace(/^(fatal|error): /, ""));
+  },
+  // An editor's launcher (code.cmd, zed.exe…): it starts the editor and returns.
+  async openIn(program, p) {
+    const r = await exec(program, [trimmed(p)], { timeout: 30000 });
+    if (r.code !== 0) throw new Error((r.stderr || r.stdout || `${baseName(program)} failed`).trim().split(/\r?\n/)[0]);
+  },
   async reveal(p) { await ps(`Start-Process explorer.exe -ArgumentList ('/select,"{0}"' -f ${q(trimmed(p))})`); },
   // gpui loads images from the app's folder only, so a preview is a copy there.
   // Unique names, because gpui caches images by path.
@@ -260,15 +282,58 @@ async function paste(folder) {
   if (made.length) post({ reveal: made[made.length - 1] });
 }
 
+// Files dropped on the tree: copied in from elsewhere, moved when they're already in the
+// panel's folder (a row dragged onto another folder).
+async function drop(paths, folder, root) {
+  const within = paths.filter(p => inside(p, root)), from = paths.filter(p => !inside(p, root));
+  const moved = within.length ? await ops.paste(within, folder, true) : [];
+  within.forEach((p, i) => moved[i] && !same(p, moved[i]) && post({ moved: [p, moved[i]] }));
+  const copied = from.length ? await ops.paste(from, folder, false) : [];
+  const last = [...moved, ...copied].pop();
+  if (last) post({ reveal: last });
+}
+
+// The editors installed here, as [{ id, path }] (path: its launcher).
+async function findEditors() {
+  const out = await ps(`$found = @(); foreach ($n in @(${EDITORS.map(([id]) => q(id)).join(", ")})) { `
+    + `$c = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; `
+    + `if ($c) { $found += @{ id = $n; path = $c.Source } } }; ConvertTo-Json -Compress -InputObject @($found)`);
+  return JSON.parse(out.trim() || "[]");
+}
+
+// The header's view button: choices kept in shared state, and Go to file.
+function viewItems() {
+  const toggle = (name, label) => ({ label, check: pref(name), run: () => setPref(name, !pref(name)) });
+  return [
+    [toggle("hideIgnored", "Hide git-ignored files"), toggle("onlyChanged", "Only changed files")],
+    [toggle("wrap", "Word wrap"), toggle("mdPreview", "Markdown opens in Preview")],
+    [{ label: "Go to file…", keys: "Ctrl+Alt+P", run: () => run("mod.open", { name: "promax-goto" }) }],
+  ];
+}
+
 function menuItems(p) {
+  if (p.view) return viewItems();
   const tg = p.target, acts = local(p.on), folder = tg.dir ? tg.abs : parentAbs(tg.abs);
   const ask = (kind, target) => () => openOverlay({ mod: SELF, kind: "dialog", width: 420, props: { promax: "ask", ask: kind, target } });
   const job = (fn) => () => enqueue(fn);
+  const copies = [
+    { label: "Copy path", run: (cx) => cx.write_to_clipboard(native(tg.abs)) },
+    { label: "Copy relative path", run: (cx) => cx.write_to_clipboard(native(tg.rel)) },
+  ];
+  // A file git says was deleted: only bringing it back.
+  if (tg.deleted) return [
+    [{ label: tg.dir ? "Restore folder" : "Restore file", run: job(async () => { await ops.restore(p.root, tg.rel, p.on); post({ reveal: tg.abs }); }) }],
+    copies,
+  ];
   const groups = [];
   if (!tg.root && acts) groups.push([
     { label: tg.dir ? "Open in Explorer" : "Open with default app", run: job(() => ops.open(tg.abs)) },
     { label: "Reveal in Explorer", run: job(() => ops.reveal(tg.abs)) },
   ]);
+  const opens = (acts ? bus.editors ?? [] : []).map(({ id, path }) =>
+    ({ label: `Open in ${EDITORS.find(([e]) => e === id)?.[1] ?? id}`, run: job(() => ops.openIn(path, tg.abs)) }));
+  if (tg.dir) opens.push({ label: "Open in new tab", run: () => run("tab.new", { name: baseName(tg.abs), folder: tg.abs }) });
+  if (opens.length) groups.push(opens);
   if (acts) groups.push([
     { label: "New file…", run: ask("newFile", { abs: folder, dir: true }) },
     { label: "New folder…", run: ask("newFolder", { abs: folder, dir: true }) },
@@ -281,10 +346,7 @@ function menuItems(p) {
   );
   if (acts && shared(CLIPBOARD)?.paths?.length) edit.push({ label: "Paste", keys: "Ctrl+V", run: job(() => paste(folder)) });
   if (edit.length) groups.push(edit);
-  if (!tg.root) groups.push([
-    { label: "Copy path", run: (cx) => cx.write_to_clipboard(native(tg.abs)) },
-    { label: "Copy relative path", run: (cx) => cx.write_to_clipboard(native(tg.rel)) },
-  ]);
+  if (!tg.root) groups.push(copies);
   else groups.push([{ label: "Refresh", run: () => post({}) }]);
   if (!tg.root && acts) groups.push([{ label: "Move to Recycle Bin", keys: "Del", danger: true, run: ask("trash", tg) }]);
   return groups;
@@ -309,6 +371,10 @@ export default class ProFiles extends Files {
       }
     });
     if (!checking() && local(null)) ps(`Remove-Item -Path ${q(native(previewDir()) + "\\*")} -Force -Recurse -ErrorAction SilentlyContinue`).catch(() => {});
+    if (!checking() && local(null) && bus.editors === undefined) {
+      bus.editors = null;
+      findEditors().then(list => { bus.editors = list; }, () => { bus.editors = []; });
+    }
   }
 
   // ---- The popups: a context menu and a name / confirm dialog ----
@@ -388,7 +454,7 @@ export default class ProFiles extends Files {
         .hover(s => s.bg(t.hover))
         .on_click((_e, cx) => this.choose(i, cx))
         .child(div().flex_1().child(it.label))
-        .child(div().text_size(11).text_color(t.dim).child(it.keys ?? ""));
+        .child(div().text_size(11).text_color(it.check ? t.accent : t.dim).child(it.keys ?? (it.check ? "✓" : "")));
     };
     const count = this.actions.length;
     return v_flex().id("pf-menu").track_focus(this.handle).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
@@ -462,14 +528,88 @@ export default class ProFiles extends Files {
   ask(kind, target) {
     openOverlay({ mod: SELF, kind: "dialog", width: 420, props: { promax: "ask", ask: kind, target } });
   }
-  menu(rel, cx) {
+  menu(rel, cx, extra = null) {
     cx.stop_propagation();
     if (!this.root) return;
     this.handle.focus();
     if (rel != null) this.sel = rel;
-    const target = rel != null ? this.target(rel) : { abs: this.root, rel: "", dir: true, root: true };
-    openOverlay({ mod: SELF, kind: "popup", width: 240, props: { promax: "menu", target, on: this.on } });
+    const target = rel != null ? { ...this.target(rel), ...extra } : { abs: this.root, rel: "", dir: true, root: true };
+    openOverlay({ mod: SELF, kind: "popup", width: 240, props: { promax: "menu", target, on: this.on, root: this.root } });
     cx.notify();
+  }
+  viewMenu() {
+    openOverlay({ mod: SELF, kind: "popup", width: 250, props: { promax: "menu", view: true } });
+  }
+  // Files dropped on a row (into its folder) or on the tree (the panel's folder).
+  dropped(paths, folder, cx) {
+    cx.stop_propagation();
+    if (!this.acts() || !paths?.length) return;
+    // The row's drop may reach the tree too: one copy is enough.
+    const key = paths.join("\n");
+    if (bus.dropped?.key === key && Date.now() - bus.dropped.at < 500) return;
+    bus.dropped = { key, at: Date.now() };
+    const into = folder ?? this.root, root = this.root;
+    enqueue(() => drop(paths, into, root));
+  }
+
+  // git's marks for the files under the panel's folder: lowercase relative path → { rel, mark }.
+  relMarks() {
+    if (this.relFor !== this.marks || this.relRoot !== this.root) {
+      this.relFor = this.marks; this.relRoot = this.root; this.byRel = new Map();
+      const norm = (p) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+      const base = this.root ? norm(this.root).toLowerCase() + "/" : null;
+      for (const [k, mark] of Object.entries(this.marks ?? {})) {
+        const p = norm(k);
+        if (base && p.toLowerCase().startsWith(base)) this.byRel.set(p.slice(base.length).toLowerCase(), { rel: p.slice(base.length), mark });
+      }
+    }
+    return this.byRel;
+  }
+  markOf(rel) { return this.relMarks().get(rel.toLowerCase())?.mark; }
+  // A row of the tree, or of the changed files (whose folders may not be read yet).
+  entryAt(rel) {
+    const mark = pref("onlyChanged") && this.markOf(rel);
+    return this.entryOf(rel) ?? (mark && mark !== "D" ? { name: rel.split("/").pop(), dir: false } : null);
+  }
+
+  // The git-ignored paths under the panel's folder (a whole ignored folder is one path),
+  // read again after each git status (upstream's refresh replaces this.marks).
+  scanIgnored(cx) {
+    if (!this.root || this.ignoredFor === this.marks || this.ignoring) return;
+    this.ignoredFor = this.marks; this.ignoring = true;
+    const context = this.context;
+    cx.spawn(async cx => {
+      try {
+        const r = await exec("git", ["--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"],
+          { cwd: context.cwd, on: context.on, timeout: 20000 });
+        if (this.context !== context) return;
+        const next = r.code === 0 ? r.stdout.split("\0").filter(Boolean).map(p => p.replace(/\/$/, "")) : [];
+        const changed = this.ignoredIn !== context || next.join("\0") !== [...(this.ignored ?? [])].join("\0");
+        this.ignored = new Set(next); this.ignoredIn = context;
+        if (changed) cx.notify();
+      } catch { /* no git here: nothing is ignored */ }
+      finally { this.ignoring = false; if (this.context !== context) cx.notify(); }
+    });
+  }
+  // Whether a folder (or something in it) is git-ignored: itself or a folder above it.
+  ignoredUnder(rel) {
+    const set = this.ignoredIn === this.context ? this.ignored : null;
+    for (let at = rel; set && at; at = parentOf(at)) if (set.has(at)) return true;
+    return false;
+  }
+
+  // What git says was deleted right inside `prefix` and isn't on disk: files, and the
+  // first missing folder of what went whole.
+  ghosts(prefix) {
+    const names = new Set((this.entries.get(prefix) ?? []).map(e => e.name.toLowerCase()));
+    const start = prefix ? prefix.toLowerCase() + "/" : "", out = new Map();
+    for (const [low, { rel, mark }] of this.relMarks()) {
+      if (mark !== "D" || !low.startsWith(start)) continue;
+      const rest = rel.slice(start.length), cut = rest.indexOf("/"), name = cut < 0 ? rest : rest.slice(0, cut);
+      if (!name || names.has(name.toLowerCase()) || out.has(name.toLowerCase())) continue;
+      out.set(name.toLowerCase(), { name, dir: cut >= 0, rel: prefix ? `${prefix}/${name}` : name });
+    }
+    return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
   reload(cx) {
     if (this.context) this.context.catchUp = true;
@@ -533,7 +673,7 @@ export default class ProFiles extends Files {
 
   key(e, cx) {
     const k = e.keystroke, list = this.visible, i = list.indexOf(this.sel);
-    const entry = this.sel != null ? this.entryOf(this.sel) : null;
+    const entry = this.sel != null ? this.entryAt(this.sel) : null;
     const acts = this.acts();
     if (k === "down" || k === "up") {
       const next = list[i < 0 ? 0 : Math.max(0, Math.min(list.length - 1, i + (k === "down" ? 1 : -1)))];
@@ -548,6 +688,7 @@ export default class ProFiles extends Files {
     else if (k === "delete" && acts && entry) this.ask("trash", this.target(this.sel));
     else if ((k === "ctrl-c" || k === "ctrl-x") && acts && entry) setShared(CLIPBOARD, { paths: [this.abs(this.sel)], cut: k === "ctrl-x" });
     else if (k === "ctrl-v" && acts && shared(CLIPBOARD)?.paths?.length) { const folder = this.here(); enqueue(() => paste(folder)); }
+    else if (k === "ctrl-p") run("mod.open", { name: "promax-goto" });
     else return;
     cx.stop_propagation();
     cx.notify();
@@ -604,13 +745,14 @@ export default class ProFiles extends Files {
         const t = theme(), big = text.length > 400000;
         this.original = text;
         this.editable = !big && local(on);
-        this.code = EditorState.new({ language: LANG[ext] ?? ext, readonly: !this.editable,
+        this.wrapped = pref("wrap");
+        this.code = EditorState.new({ language: LANG[ext] ?? ext, readonly: !this.editable, soft_wrap: this.wrapped,
           value: draft ? draft.text : big ? text.slice(0, 400000) + "\n… (file truncated)" : text,
           syntax: { keyword: t.ansi5, string: t.ansi2, comment: t.dim, function: t.ansi4, type: t.ansi3, number: t.ansi1, constant: t.ansi6 } });
         if (this.editable) this.code.on("change", (_e, cx) => { this.track(); this.remark(cx); cx.notify(); });
         // The next render reads HEAD's copy (readHead); a truncated file never matches it.
         this.head = null; this.headOid = undefined; this.headAt = big ? Infinity : 0; this.diff = NO_MARKS;
-        if (DELIMITED[ext]) this.mode = "preview";
+        if (DELIMITED[ext] || (pref("mdPreview") && (ext === "md" || ext === "markdown"))) this.mode = "preview";
         const goto = this.goto;
         if (goto && same(goto.abs, abs) && goto.line) {
           this.goto = null;
@@ -789,30 +931,76 @@ export default class ProFiles extends Files {
     // Icons by file type (herdr-powertools), unless Settings > Look > File icons says Plain.
     const typed = layoutOptions()?.file_icons !== "plain", dark = Boolean(settings()?.dark), changed = this.changedFolders();
     const parentName = prefix.split("/").pop() || null;
+    // Git-ignored entries are dimmed, or left out (Hide git-ignored files).
+    const hide = pref("hideIgnored"), ignoredHere = this.ignoredUnder(prefix);
+    const ignoredSet = this.ignoredIn === this.context ? this.ignored : null;
     for (const entry of this.entries.get(prefix) ?? []) {
       if (out.length >= TOTAL) break;
-      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[under(this.root, path)];
+      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.markOf(path);
+      const ignored = ignoredHere || Boolean(ignoredSet?.has(path));
+      if (ignored && hide) continue;
       const abs = this.abs(path), cut = clip?.cut && clip.paths?.some(p => same(p, abs)), draft = this.drafts.has(abs);
       const inner = entry.dir && !mark && changed.has(under(this.root, path).replace(/\\/g, "/").toLowerCase());
+      // The name in its git status's color (herdr-mIDE), dim when ignored or cut.
+      const nameColor = cut || (ignored && !mark) ? t.dim : mark ? markColor(t, mark) : null;
       this.visible.push(path);
       out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
         .when(path === this.sel, el => el.bg(t.selected))
         .hover(s => s.bg(t.hover))
         // Drag a row onto a terminal to paste its path there (herdr-powertools).
         .drag_paths([abs], { on: this.on ?? null })
+        .on_drop((e, cx) => this.dropped(e.paths, entry.dir ? abs : parentAbs(abs), cx))
         .on_mouse_down("right", (_e, cx) => this.menu(path, cx))
         .on_click((_e, cx) => { this.sel = path; this.handle.focus(); if (entry.dir) this.toggle(path, cx); else this.show(path, cx); cx.notify(); })
         .child(entry.dir ? svg(`mods/files/chevron-${open ? "down" : "right"}.svg`).size(12).flex_none().text_color(t.dim) : div().w(12).flex_none())
         .child(typed
-          ? image(entry.dir ? folderIcon(entry.name, parentName, open, dark) : fileIcon(entry.name, parentName, dark)).size(16).flex_none().when(cut, el => el.opacity(0.45))
-          : svg(`mods/files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(cut ? t.dim : t.muted))
-        .child(div().flex_1().min_w(0).truncate().when(cut, el => el.text_color(t.dim)).child(entry.name))
+          ? image(entry.dir ? folderIcon(entry.name, parentName, open, dark) : fileIcon(entry.name, parentName, dark)).size(16).flex_none().when(cut || ignored, el => el.opacity(0.45))
+          : svg(`mods/files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(cut || ignored ? t.dim : t.muted))
+        .child(div().flex_1().min_w(0).truncate().when(Boolean(nameColor), el => el.text_color(nameColor)).child(entry.name))
         .when(draft, el => el.child(div().text_size(11).text_color(t.accent).child("●")))
         .when(inner, el => el.child(div().id(`file-dot-${path}`).size(6).rounded(3).flex_none().bg(t.blocked).tooltip("Changes inside")))
-        .when(Boolean(mark), el => el.child(div().text_size(11).text_color(mark === "A" ? t.ansi2 : mark === "D" || mark === "U" ? t.ansi1 : t.blocked).child(mark))));
+        .when(Boolean(mark), el => el.child(div().text_size(11).text_color(markColor(t, mark)).child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out, t);
     }
+    // Deleted files, struck through, with Restore in their menu (herdr-mIDE).
+    if (this.entries.has(prefix)) for (const g of this.ghosts(prefix)) {
+      if (out.length >= TOTAL) break;
+      out.push(h_flex().id(`file-gone-${g.rel}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
+        .when(g.rel === this.sel, el => el.bg(t.selected))
+        .hover(s => s.bg(t.hover))
+        .on_mouse_down("right", (_e, cx) => this.menu(g.rel, cx, { deleted: true, dir: g.dir }))
+        .on_click((_e, cx) => { this.sel = g.rel; this.handle.focus(); cx.notify(); })
+        .child(div().w(12).flex_none())
+        .child(typed
+          ? image(g.dir ? folderIcon(g.name, parentName, false, dark) : fileIcon(g.name, parentName, dark)).size(16).flex_none().opacity(0.45)
+          : svg(`mods/files/${g.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(t.dim))
+        .child(div().flex_1().min_w(0).truncate().text_color(t.ansi1).line_through().child(g.name))
+        .child(div().id(`file-gone-mark-${g.rel}`).text_size(11).text_color(t.ansi1).tooltip("Deleted: right-click to restore").child("D")));
+    }
     return out;
+  }
+
+  // Only changed files (the view button): every file git marks under the panel's folder,
+  // one row each with its folder beside it, deleted ones struck through.
+  changedRows(t) {
+    const typed = layoutOptions()?.file_icons !== "plain", dark = Boolean(settings()?.dark);
+    const list = [...this.relMarks().values()].sort((a, b) => a.rel.localeCompare(b.rel)).slice(0, TOTAL);
+    this.visible = list.filter(x => x.mark !== "D").map(x => x.rel);
+    return list.map(({ rel, mark }) => {
+      const gone = mark === "D", name = rel.split("/").pop(), folder = parentOf(rel), abs = this.abs(rel);
+      return h_flex().id(`file-changed-${rel}`).h(28).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
+        .when(rel === this.sel, el => el.bg(t.selected))
+        .hover(s => s.bg(t.hover))
+        .when(!gone, el => el.drag_paths([abs], { on: this.on ?? null }))
+        .on_mouse_down("right", (_e, cx) => this.menu(rel, cx, { deleted: gone, dir: false }))
+        .on_click((_e, cx) => { this.sel = rel; this.handle.focus(); if (!gone) this.show(rel, cx); cx.notify(); })
+        .child(typed
+          ? image(fileIcon(name, folder.split("/").pop() || null, dark)).size(16).flex_none().when(gone, el => el.opacity(0.45))
+          : svg("mods/files/file.svg").size(14).flex_none().text_color(t.muted))
+        .child(div().flex_none().max_w("65%").truncate().text_color(markColor(t, mark)).when(gone, el => el.line_through()).child(name))
+        .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(folder))
+        .child(div().text_size(11).text_color(markColor(t, mark)).child(mark));
+    });
   }
 
   // The open CSV/TSV as a table, parsed again only when its text changes.
@@ -894,6 +1082,9 @@ export default class ProFiles extends Files {
     else this.refreshIfDue(cx);
     this.follow(cx);
     if (this.code && !checking()) this.readHead(cx);
+    if (!checking()) this.scanIgnored(cx);
+    if (this.code && this.wrapped !== pref("wrap")) { this.wrapped = pref("wrap"); this.code.set_soft_wrap(this.wrapped); }
+    const flat = pref("onlyChanged") && Boolean(this.root), filtered = flat || pref("hideIgnored");
     const t = theme();
     const font = this.code ? settings() : null;
     const bare = props()?.bare === true, acts = this.acts(), dirty = this.dirty();
@@ -945,6 +1136,10 @@ export default class ProFiles extends Files {
           .child(tool("pf-new-file", "file-plus", "New file", () => this.ask("newFile", { abs: this.here(), dir: true })))
           .child(tool("pf-new-folder", "folder-plus", "New folder", () => this.ask("newFolder", { abs: this.here(), dir: true }))))
         .when(!this.file && Boolean(this.root), el => el.child(tool("pf-refresh", "refresh", "Refresh", (cx) => this.reload(cx))))
+        .when(!this.file && flat, el => el.child(chip("pf-only-changed", "Changed", true, () => setPref("onlyChanged", false))
+          .tooltip("Only changed files: click to show them all")))
+        .child(tool("pf-view", "view", "View options", () => this.viewMenu())
+          .when(filtered, el => el.bg(t.selected).text_color(t.foreground)))
         .when(markdown || html || csv, el => el
           .child(chip("pf-code", "Code", !preview, (cx) => { this.mode = "code"; cx.notify(); }))
           .child(chip("pf-preview", "Preview", preview, (cx) => {
@@ -974,8 +1169,11 @@ export default class ProFiles extends Files {
       .when(!this.file, el => el.child(v_flex().id("files-tree").track_focus(this.handle)
         .on_key_down((e, cx) => this.key(e, cx))
         .on_mouse_down("right", (_e, cx) => this.menu(null, cx))
-        .flex_1().min_h(0).overflow_y_scrollbar().p(6).children(this.rows("", 0, [], t))
-        .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
+        .on_drop((e, cx) => this.dropped(e.paths, null, cx))
+        .flex_1().min_h(0).overflow_y_scrollbar().p(6).children(flat ? this.changedRows(t) : this.rows("", 0, [], t))
+        .when(flat && !this.error && this.relMarks().size === 0, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.loading ? "Loading files…" : "No changed files")))
+        .when(!flat && (Boolean(this.error) || !this.entries.get("")?.length), el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
+        .when(flat && Boolean(this.error), el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error)))
         .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
       .when(Boolean(this.file), el => el.child(this.picture
         ? h_flex().flex_1().min_h(0).p(12).items_center().justify_center().child(image(this.picture).size_full())

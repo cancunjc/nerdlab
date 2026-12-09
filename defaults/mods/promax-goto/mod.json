@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Go to file", "overlay": { "kind": "dialog", "width": 600, "height": 440 },
+  "palette": [{ "title": "Go to file", "command": "mod.open", "args": { "name": "promax-goto" }, "words": "file archivo buscar find quick open ir abrir ctrl p" }] }

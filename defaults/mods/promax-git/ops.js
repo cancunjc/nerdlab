@@ -21,6 +21,7 @@
 //   { op: "discard", path }                      the file's changes, staged ones too, kept as a stash
 //   { op: "discard-all", includeUntracked }      both tracked groups, optionally untracked, kept as one stash
 //   { op: "commit", message, all }               all: stage everything first
+//   { op: "revert", sha, subject }               HerdrProMax: undone and staged, not committed
 //   { op: "copy", text }   { op: "url", url }   { op: "edit", path }   { op: "show", sha }
 //   { op: "failure", run }                        opens the failed run's read-only inspector
 //   { op: "repo", to }   { op: "writer", id }    the panel's own (main.js): no program is run,
@@ -220,6 +221,16 @@ export async function perform(r) {
           if (staged.code !== 0) return { error: complaint(staged, "The changes could not be staged") };
         }
         return done(await write(["commit", "-m", r.message]), "The commit failed");
+      }
+      // HerdrProMax: staged, not committed: the panel writes its message in the box (main.js act).
+      case "revert": {
+        const staged = await git(["diff", "--cached", "--quiet"]);
+        if (staged.code !== 0) return { error: "Something is staged: commit or unstage it first, so the revert gets a commit of its own" };
+        const result = await write(["revert", "--no-commit", r.sha]);
+        if (result.code !== 0 && /conflict/i.test(`${result.stderr}\n${result.stdout}`)) {
+          return { error: "It conflicts with later changes: resolve the files in conflict, or run git revert --abort" };
+        }
+        return done(result, "It could not be reverted", "Reverted and staged: check the message, then commit");
       }
       default: return { error: `Unknown request “${r.op}”` };
     }
