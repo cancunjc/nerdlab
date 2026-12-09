@@ -37,7 +37,7 @@ de herdr-core propios, en `%TEMP%\herdrpromax-home`):
 Agrega «Abrir con HerdrProMax» al clic derecho en carpetas, en el fondo de una
 carpeta y en unidades (solo `HKCU`; en Windows 11, dentro de «Mostrar más
 opciones») y un acceso «HerdrProMax» al menú Inicio. No toca la app oficial. HerdrProMax guarda sus datos en
-`%APPDATA%\herdrpromax` y usa el mismo herdr-core que la oficial. La copia
+`%APPDATA%\herdrpromax` y su propia sesión de herdr-core (`HC_SESSION=herdrpromax`), así que no comparte terminales con la oficial. La copia
 instalada nunca se auto-actualiza (no lleva `herdr-app.svg` junto al exe).
 
 Para que Claude Code controle HerdrProMax por MCP:

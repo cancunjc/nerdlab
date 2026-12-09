@@ -9,7 +9,7 @@
 #       .\promax\install.ps1 -Uninstall  # quita los menus y la carpeta instalada
 #
 # Compila antes con .\promax\build.ps1. HerdrProMax guarda sus datos en
-# %APPDATA%\herdrpromax y usa el mismo herdr-core que la app oficial.
+# %APPDATA%\herdrpromax y su propia sesion de herdr-core (HC_SESSION=herdrpromax): no comparte terminales con la oficial.
 # No se copia herdr-app.svg junto al exe: sin el, la app nunca se auto-actualiza
 # (una actualizacion instalaria la app oficial encima de HerdrProMax).
 
