@@ -26,17 +26,17 @@ de herdr-core propios, en `%TEMP%\herdrpromax-home`):
 .\promax\run-isolated.ps1 -Fresh    # empezando de cero
 ```
 
-## Instalar (menú del Explorador)
+## Instalar (menú Inicio y menú del Explorador)
 
 ```powershell
 .\promax\install.ps1             # copia el build de desarrollo a %LOCALAPPDATA%\Programs\herdrpromax
 .\promax\install.ps1 -Release    # el build optimizado
-.\promax\install.ps1 -Uninstall  # quita el menú y la carpeta instalada
+.\promax\install.ps1 -Uninstall  # quita los menús y la carpeta instalada
 ```
 
 Agrega «Abrir con HerdrProMax» al clic derecho en carpetas, en el fondo de una
 carpeta y en unidades (solo `HKCU`; en Windows 11, dentro de «Mostrar más
-opciones»). No toca la app oficial. HerdrProMax guarda sus datos en
+opciones») y un acceso «HerdrProMax» al menú Inicio. No toca la app oficial. HerdrProMax guarda sus datos en
 `%APPDATA%\herdrpromax` y usa el mismo herdr-core que la oficial. La copia
 instalada nunca se auto-actualiza (no lleva `herdr-app.svg` junto al exe).
 
