@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Claude Code usage", "overlay": { "kind": "dialog", "width": 640, "height": 500 },
+  "palette": [{ "title": "Claude Code usage", "command": "mod.open", "args": { "name": "promax-usage" }, "words": "tokens cost consumo costo claude" }] }

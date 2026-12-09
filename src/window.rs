@@ -1685,6 +1685,7 @@ impl AppWindow {
         let eligible = self.runtime.is_some() && self.layout_file_ok && !shipped_layouts().contains(&self.layout_name.as_str());
         self.folders.iter().filter(move |(id, found)| {
             eligible && !found.link_rules.is_empty()
+                && !id.starts_with("promax-") // PROMAX: ProMax's own mods come in through the layouts that name them, not into every personal layout
                 && !self.failed_link_enrollments.contains(*id)
                 && !self.seen.contains(&format!("links:{id}"))
         }).map(|(id, _)| id)
@@ -2628,6 +2629,7 @@ impl AppWindow {
             "action": { "name": "agent.focus", "args": { "terminal": addr } },
         });
         self.open_overlay(mods::new_overlay_id(), json!({ "kind": "toast", "notification": notification }), window, cx);
+        crate::promax::notify::alert(&title, place.as_deref(), self.window_active, window); // PROMAX: Windows notice when the window isn't in front
     }
 
     /// Keeps the model true to core, on every listing: drops panes whose terminal

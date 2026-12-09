@@ -8,7 +8,9 @@ main.json de upstream y correr esto). upstream escribe el archivo con
 json.dumps(indent=2), así que reescribirlo entero no cambia sus líneas.
 
 Qué hace:
-1. El bloque `files` usa el mod `promax-files` (panel de archivos ProMax).
+1. El bloque `files` usa el mod `promax-files` (panel de archivos ProMax) y el
+   bloque `changes`, `promax-changes` (aceptar/revertir por archivo). La raíz
+   declara `link_handlers: ["promax-files"]`: Ctrl+clic en una ruta la abre ahí.
 2. Agrega `main-right`: copia de `main` (las terminales) a la derecha del panel,
    oculta. La opción "Files panel: Left" oculta `main` y la muestra, así el panel
    queda a la izquierda sin mover bloques (los layouts no pueden reordenarse).
@@ -156,6 +158,9 @@ def main():
     # 1. Panel de archivos ProMax.
     files, _ = find(layout, "files")
     files["content"]["mod"] = "promax-files"
+    changes, _ = find(layout, "changes")
+    changes["content"]["mod"] = "promax-changes"
+    layout["link_handlers"] = ["promax-files"]
 
     # 2. main-right, oculto, justo después del panel.
     main_node, sheet = find(layout, "main")

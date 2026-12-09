@@ -4,7 +4,8 @@
 #
 # pages.ps1 -Pdf <file>  -Out <folder> -Stamp <name>
 # pages.ps1 -Html <file> -Out <folder> -Stamp <name>
-param([string] $Pdf, [string] $Html, [string] $Out, [string] $Stamp, [int] $Max = 40, [int] $Width = 1400)
+# pages.ps1 -Office <file> -Out <folder> -Stamp <name>   (Word or PowerPoint, through a PDF: office.ps1)
+param([string] $Pdf, [string] $Html, [string] $Office, [string] $Out, [string] $Stamp, [int] $Max = 40, [int] $Width = 1400)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -24,6 +25,12 @@ if ($Html) {
         throw 'Edge took too long to print the page'
     }
     if (-not (Test-Path -LiteralPath $Pdf)) { throw 'Edge did not print the page' }
+}
+
+if ($Office) {
+    . (Join-Path $PSScriptRoot 'office.ps1')
+    $Pdf = Join-Path $Out "$Stamp.pdf"
+    Convert-Document $Office $Pdf 'pdf'
 }
 
 # Windows' own PDF renderer (Windows.Data.Pdf), awaited from Windows PowerShell.

@@ -125,6 +125,7 @@ export class SidebarMenu {
       command("Rename", "square-pen", "space.rename"),
       ...(this.git ? [worktree("New worktree", "new"), worktree("Open worktree", "open")] : []),
       ...(this.git === "linked" ? [worktree("Remove worktree", "remove")] : []),
+      ...(this.git === "linked" ? [{ label: "Merge worktree", icon: "git-branch", action: () => { closeOverlay(props().overlay); openOverlay({ mod: "promax-merge", kind: "dialog", width: 460, height: 260, props: { space: id } }); } }] : []), // PROMAX: merge worktree
       { label: "Color", icon: "circle-check", action: () => { this.colors = !this.colors; this.colorAt = -1; } },
       { ...command("Close", "x", "space.close"), separated: true },
     ];

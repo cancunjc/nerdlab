@@ -1,6 +1,7 @@
 //! HerdrProMax additions that need Rust. Each hook in upstream code is marked `PROMAX:`.
 
 pub mod mcp;
+pub mod notify;
 pub mod open;
 
 use std::path::PathBuf;

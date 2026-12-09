@@ -746,7 +746,7 @@
                           "id": "changes",
                           "type": "block",
                           "content": {
-                            "mod": "changes",
+                            "mod": "promax-changes",
                             "props": {
                               "bare": true
                             }
@@ -817,5 +817,8 @@
         }
       ]
     }
+  ],
+  "link_handlers": [
+    "promax-files"
   ]
 }
