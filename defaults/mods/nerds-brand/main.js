@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, run, props, window, shared, setShared, updates, layout, notify } from "herdr";
+import { theme, run, props, window, shared, setShared, updates, layout } from "herdr";
 
 const MONO = "JetBrains Mono";
 
@@ -59,15 +59,13 @@ export default class WorkspaceChrome extends View {
           .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(3).right(4) : ready)))
         .child(row("machine", "mods/nerds-brand/plus.svg", "Add machine", () => run("mod.open", { name: "machine-add" })));
     }
-    const logo = image("mods/nerds-brand/logo.svg").size(34).flex_none();
+    // NerdLab's own logo (the app icon) and name, in place of the Nerds corgi and "NERDS / ENGINEERING FLOOR".
+    const logo = image("mods/nerds-brand/nerdlab-logo.png").size(34).flex_none();
     return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(10).gap(4).items_center().text_size(13.5)
       .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))
-      .when(!collapsed, el => el.child(h_flex().flex_1().gap(9).items_center().cursor_pointer()
-        .tooltip("Nerds - Click to test pixel notification")
-        .on_click(() => notify({ title: "NERDS", body: "Pixel art toast notification online!", level: "success" }))
+      .when(!collapsed, el => el.child(h_flex().flex_1().gap(9).items_center()
         .child(logo)
-        .child(v_flex().gap(0).child(div().font_family(MONO).font_bold().text_size(13).text_color(t.foreground).child("NERDS"))
-          .child(div().font_family(MONO).font_bold().text_size(9.5).text_color(t.dim).child("ENGINEERING FLOOR")))))
+        .child(div().font_family(MONO).font_bold().text_size(15).text_color(t.foreground).child("NerdLab"))))
       .when(!collapsed, el => el.child(this.button("hotkeys", svg("mods/nerds-brand/keyboard.svg").size(15).text_color(t.muted), () => run("mod.open", { name: "nerds-hotkeys" }))))
       .when(!collapsed, el => el.child(this.button("search", svg("mods/nerds-brand/search.svg").size(15).text_color(t.muted), () => run("mod.open", { name: "picker" }))))
       .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", svg("mods/nerds-brand/sidebar.svg").size(15).text_color(t.muted), toggleSidebar)));
