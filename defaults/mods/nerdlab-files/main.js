@@ -229,6 +229,20 @@ const ops = {
   },
 };
 
+// A folder's entries through cmd's dir: ~70 ms, where upstream's PowerShell takes
+// 1–3 s per folder. The folder is the working directory, so its name never goes
+// through cmd's parser. chcp only applies to a cmd started after it (UTF-8 names),
+// hence the inner cmd. "?" can't be in a file name: it splits folders from files.
+// Folder links count as folders even when their target is gone.
+async function fastDirectory(path) {
+  const r = await exec("cmd", ["/d", "/c", "chcp 65001>nul & cmd /d /c dir /b /a:d ^& echo ? ^& dir /b /a:-d"], { cwd: native(path) });
+  const lines = r.stdout.split(/\r?\n/), split = lines.findIndex(l => l.trim() === "?");
+  if (split < 0) throw new Error(r.stderr || "Cannot list this folder");
+  const entry = (dir) => (name) => ({ name, dir });
+  return [...lines.slice(0, split).filter(n => n && n !== ".git").map(entry(true)),
+    ...lines.slice(split + 1).filter(Boolean).map(entry(false))].slice(0, 501);
+}
+
 // Runs one of this mod's scripts and reads the JSON it prints.
 async function script(name, args) {
   const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
@@ -611,6 +625,19 @@ export default class ProFiles extends Files {
     }
     return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
   }
+  // upstream.js's loadFolder with fastDirectory. cmd can't start in a network
+  // (\\server) folder, so those, other machines and any failure use upstream's.
+  async loadFolder(path, context) {
+    const { on, cwd: root } = context, abs = path ? under(root, path) : root;
+    if (!local(on) || /^[\\/]{2}/.test(abs)) return super.loadFolder(path, context);
+    let entries;
+    try { entries = await fastDirectory(abs); } catch { return super.loadFolder(path, context); }
+    if (!this.current(context) || (path && !this.folders.has(path))) return;
+    const used = [...this.entries.entries()].filter(([p]) => p !== path).reduce((n, [, e]) => n + e.length, 0);
+    this.entries.set(path, entries.slice(0, Math.max(0, Math.min(500, TOTAL - used))).sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
+    if (entries.length > 500 || used + entries.length > TOTAL) this.limited = true;
+  }
+
   reload(cx) {
     if (this.context) this.context.catchUp = true;
     this.refreshIfDue(cx);
