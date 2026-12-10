@@ -3,6 +3,7 @@
 // water cooler, a shelf with the radio and a snake plant; a striped carpet. Props are SVG cut-outs (office/*.svg, written by
 // scripts/build-office.mjs); what changes with the hour or the work (sky, city, clock hands, the sign) is drawn here.
 import { div, image } from "gpui-kit";
+import { ladySpot, LADY_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO and the lady with the water
 
 const U = 4;
 const snap = (v) => Math.round(v / U) * U;
@@ -83,6 +84,21 @@ export function scene(W, H, opts = {}) {
   const bodyWin = wins.find((w) => { if (along <= w.w - 20) return true; along -= w.w - 20; return false; }) ?? wins[wins.length - 1];
   const bodyX = bodyWin.x + 10 + Math.min(along, bodyWin.w - 20), bodyY = bodyWin.y + 14 + (1 - Math.sin(Math.PI * ph.progress)) * bodyWin.h * 0.3;
 
+  // NERDLAB: what crosses the sky (visitors.js): one copy per window, all on the same path in office units, each clipped by its
+  // window, so it passes behind the wall between them. Herdr's transition carries it from one side to the other.
+  const x0w = wins[0].x, x1w = wins[wins.length - 1].x + wins[wins.length - 1].w;
+  const flyers = (opts.visitors ?? []).filter((v) => v.kind !== "lady");
+  const flyer = (v, wn) => {
+    const r2 = v.dir < 0 ? "l" : "r";
+    const body = v.kind === "birds"
+      ? [[0, 2], [7, 4.5], [13, 0]].map(([x, y], i) => pic("bird", x, y, 6, 3).loop("height", { from: 3, to: 1, period: 240 + i * 50, easing: "ease-in-out" }))
+      : v.kind === "plane"
+        ? [pic(`plane-${r2}`, 0, 0, 26, 7), ...(P.sun === "sun" ? [] : [div().absolute().left(v.dir < 0 ? 24 : 1).top(0).size(1.6).rounded_full().bg("#FF5A5A").loop("opacity", { from: 0.1, to: 1, period: 700, easing: "linear" })])]
+        : [div().absolute().left(0).top(0).w(18).h(10).child(pic("ufo", 0, 0, 18, 10)).loop("top", { from: 0, to: -2, period: 900, easing: "ease-in-out" })];
+    return div().id(`${v.id}-${wn.seed}`).absolute().left((v.x === "L" ? x0w - 40 : x1w + 10) - wn.x).top(Math.round(v.y * wn.h)).w(26).h(12)
+      .transition("left", { duration: Math.max(16, v.dur), easing: "linear" }).children(body);
+  };
+
   // Windows onto the city: a cream frame, the sky of the hour with a glow low down, stars and the moon at night, clouds and the sun by day.
   for (const wn of wins) {
     L.push(...paper(wn.x - 5, wn.y - 5, wn.w + 10, wn.h + 10, CREAM, 2));
@@ -92,6 +108,7 @@ export function scene(W, H, opts = {}) {
     if (ph.name === "day") sky.push(div().absolute().left(0).top(8 + wn.seed * 2).w(wn.w).h(14)
       .child(pic("cloud", wn.w * 0.12, 0, 30, 14).loop("left", { from: wn.w * 0.12, to: wn.w * 0.45, period: 24000 + wn.seed * 4000, easing: "ease-in-out" })));
     if (wn === bodyWin) sky.push(P.sun ? pic(P.sun, bodyX - wn.x - 16, bodyY - wn.y - 16, 32, 32) : pic("moon", bodyX - wn.x - 10, bodyY - wn.y - 10, 20, 20));
+    sky.push(...flyers.map((v) => flyer(v, wn))); // NERDLAB
     L.push(div().absolute().left(wn.x).top(wn.y).w(wn.w).h(wn.h).overflow_hidden().bg(P.sky).children(sky));
   }
 
@@ -171,9 +188,27 @@ export function scene(W, H, opts = {}) {
   L.push(r(0, yH, W, 6, "#00000030"));
   // NERDLAB: the light follows the sun (or the moon): it slants away from it (to the right in the morning, straight at midday,
   // to the left in the evening) and reaches further across the floor the lower it is.
-  const x0w = wins[0].x, x1w = wins[wins.length - 1].x + wins[wins.length - 1].w, half = (x1w - x0w) / 2;
+  const half = (x1w - x0w) / 2;
   const slant = Math.round(Math.max(-1, Math.min(1, (x0w + half - bodyX) / half)) * 7), rows = Math.round(5 + (1 - Math.sin(Math.PI * ph.progress)) * 6);
   for (const wn of wins) for (let i = 0; i < rows; i++) L.push(r(wn.x + Math.round(wn.w * 0.075) + i * slant, yH + 8 + i * 8, Math.round(wn.w * 0.85), 8, P.pool));
+
+  // NERDLAB: the lady (visitors.js) walks along the wall on the carpet, behind the desks: a bob and swapping legs while she walks,
+  // a glass of water at the cooler, and drops from her watering can over a plant.
+  for (const v of (opts.visitors ?? []).filter((x) => x.kind === "lady")) {
+    const d = v.dir < 0 ? "l" : "r", walking = v.pose === "walk";
+    const legs = walking
+      ? [pic(`lady-legs-a-${d}`, 0, 0, 64, 84).loop("opacity", { from: 1, to: 0, period: 520, easing: "linear" }), pic(`lady-legs-b-${d}`, 0, 0, 64, 84).loop("opacity", { from: 0, to: 1, period: 520, easing: "linear" })]
+      : [pic(`lady-legs-b-${d}`, 0, 0, 64, 84)];
+    const drops = v.pose === "water"
+      ? [0, 1, 2].map((i) => div().absolute().left((d === "r" ? 62 : 1) + i * 1.5 * (d === "r" ? 1 : -1)).top(42).w(2).h(30)
+        .child(div().absolute().left(0).top(0).size(1.8).rounded_full().bg("#7FC8F8").loop("top", { from: 0, to: 26, period: 520 + i * 130, easing: "ease-in" })))
+      : [];
+    const figure = div().absolute().left(0).top(0).w(64).h(84).children([...legs, pic(`lady-${walking ? "walk" : v.pose}-${d}`, 0, 0, 64, 84)]);
+    L.push(div().id(v.id).absolute().left(ladySpot(v.x, Lo) - 12).top(yH + 6 - LADY_H).w(64).h(84)
+      .transition("left", { duration: Math.max(16, v.dur), easing: "linear" })
+      .child(walking ? figure.loop("top", { from: 0, to: -1.5, period: 260, easing: "ease-in-out" }) : figure)
+      .children(drops));
+  }
 
   return div().absolute().left(0).top(0).w(W).h(H).overflow_hidden().children(L);
 }

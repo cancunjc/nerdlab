@@ -8,6 +8,7 @@ import { figureFor, load } from "./figures.js";
 import { agentOf, speciesOf, duckWidth, duckMood, mood, IDLE_SNOOZE, IDLE_URGE, DUCK_CENTER } from "./duck.js";
 import { castSpecies, loadCast, assignCast, castFurniture } from "./cutout.js"; // Nerds: cut-out cast
 import { scene, sceneLayout, yHorizon } from "./scene.js";
+import { Visitors } from "./visitors.js"; // NERDLAB: birds, a plane, a UFO and the lady with the water
 import { Editor } from "./editor.js";
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
 import { snapshot, clashes, hire, agentTaskArgv } from "./crew.js";
@@ -473,6 +474,9 @@ export default class Agents extends View {
     if (JSON.stringify(shared("nerds.today")) !== JSON.stringify(this.today)) setShared("nerds.today", this.today);
     // The clock on the wall and the sky in the windows: one redraw a minute.
     cx.timer.every(60000, (cx) => cx.notify());
+    // NERDLAB: visitors of the office (visitors.js): a redraw only when one comes, moves on or leaves.
+    this.visitors = new Visitors();
+    cx.timer.every(250, (cx) => { if (this.visitors.tick(Date.now(), () => (this.size ? sceneLayout(this.size.width, this.size.height) : null))) cx.notify(); });
     try { this.seen = JSON.parse(localStorage.getItem("seen") ?? "{}"); } catch { this.seen = {}; }
     try { this.settled = new Set(JSON.parse(localStorage.getItem("settled") ?? "[]")); } catch { this.settled = new Set(); }
     this.watching = null;
@@ -2041,6 +2045,7 @@ export default class Agents extends View {
     const officeLoad = everyone.reduce((n, a) => { const x = activityOf.get(a.address); return n + (x ? x.interns.length + x.jobs : 0); }, 0);
     const sceneOpts = {
       music: Boolean(shared("nerds.music")?.playing),
+      visitors: this.visitors?.view() ?? [], // NERDLAB
       now: new Date(),
       spaces: spaces().map((sp) => ({ id: sp.id, name: sp.name, status: sp.status, active: sp.active })),
       needYou: blockedAll.length,
