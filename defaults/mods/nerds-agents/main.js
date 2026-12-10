@@ -2203,7 +2203,6 @@ export default class Agents extends View {
     ];
     const MAG = [[2, 0, 4, 1], [1, 1, 1, 1], [6, 1, 1, 1], [0, 2, 1, 4], [7, 2, 1, 4], [1, 6, 1, 1], [6, 6, 1, 1], [2, 7, 4, 1], [7, 7, 2, 1], [8, 8, 2, 1], [9, 9, 1, 1]];
     const magnifier = (c) => div().relative().w(15).h(15).flex_none().children(MAG.map(([x, y, w, h]) => div().absolute().left(x * 1.5).top(y * 1.5).w(w * 1.5).h(h * 1.5).bg(c)));
-    const corgi = image("mods/nerds-brand/logo.svg").size(24).flex_none();
     const mono = "JetBrains Mono";
     const allSpacesToggle = (id, iconSize, tip) => {
       const cell = Math.floor((iconSize - 2) / 2);
@@ -2245,7 +2244,7 @@ export default class Agents extends View {
           div().relative().h(30).w_full().child(div().absolute().left(2).right(2).bottom(-2).h(2).bg("#11111b"))
             .children(frame("#45475a", "#181825"))
             .child(h_flex().size_full().px(8).gap(6).items_center().justify_between()
-              .child(h_flex().min_w(0).gap(6).items_center().child(corgi)
+              .child(h_flex().min_w(0).gap(6).items_center()
                 .child(div().min_w(0).truncate().font_family(mono).font_bold().text_size(10).text_color("#89b4fa").child(allSpaces ? `ALL SPACES · ${list.length}` : "ENGINEERING FLOOR")))
               .child(h_flex().gap(7).items_center().flex_none()
                 .when(blockedAll.length > 0, (el) => el.child(div().id("ag-needs-you").relative().w(14).h(14).flex_none().cursor_pointer()
