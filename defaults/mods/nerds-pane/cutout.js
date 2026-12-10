@@ -132,7 +132,7 @@ export function castFurniture(height, width, { color, label, lamp = false, lapto
 // NERDLAB: after "desk", the species may carry flags: "away" (out at the cooler, on legs, without the laptop; "walk" while
 // on the way), "tired" (hours of work: bags under the eyes, slower blinks, a stretch now and then), "night" (the open
 // laptop's screen lights the face), "look-l"/"look-r" (the head turned to a neighbour) and "clap" (it claps for that
-// neighbour, who just finished: whatever it was doing, it stops to clap, smiling).
+// neighbour, who just finished: whatever it was doing, it closes the laptop and claps, smiling).
 export function castFigure(m, height, { species, still = false, pace = 1, width, center }) {
   const [, id0, prog, ...flagList] = String(species).split(":");
   const flags = new Set(flagList);
@@ -204,7 +204,8 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   const legs = !away ? [] : flags.has("walk") && !still
     ? [pic("legs-a.svg").loop("opacity", { from: 1, to: 0, period: 520, easing: "linear" }), pic("legs-b.svg").loop("opacity", { from: 0, to: 1, period: 520, easing: "linear" })]
     : [pic("legs.svg")];
-  const open = ["stab", "angry", "scowl", "happy"].includes(m) && !away;
+  // Clapping, it closes the laptop first.
+  const open = (typing || waving || cheer) && !away;
   // At night the open screen lights the face with a soft blue.
   const glow = flags.has("night") && open ? [div().absolute().left(44 * k).top((40 - VB_Y) * k).w(32 * k).h(17 * k).rounded_full().bg("#B9D2FF30")] : [];
   const body = div().absolute().left(0).top(0).w(W).h(H).children([...legs, ...back, mine("torso"), head, ...glow]);
