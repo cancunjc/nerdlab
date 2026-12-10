@@ -39,6 +39,8 @@ Entorno en Windows (lo que hay que instalar una vez):
 - `vendor/ghostty`: con git, `git submodule update --init --recursive`.
 
 La primera compilación tarda bastante (compila libghostty-vt con zig y GPUI).
+Guía paso a paso para el agente de IA de quien recibe el código:
+[`SETUP-WINDOWS.md`](SETUP-WINDOWS.md).
 
 Para probar sin tocar tu Herdr real (carpeta de datos, config, estado y sesión
 de herdr-core propios, en `%TEMP%\nerdlab-home`):
