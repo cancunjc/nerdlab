@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
-import { nerdlabPanels, nerdlabColorBar } from "./nerdlab.js"; // NERDLAB: Git/Usage panels and tab color
+import { nerdlabPanels, nerdlabColorBar, nerdlabPanelSize } from "./nerdlab.js"; // NERDLAB: Git/Usage panels, tab color, panel width per space
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -230,6 +230,7 @@ export default class Tabs extends View {
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const enabled = nerdlabPanels(shared("workspace.panels") ?? ["files", "changes"], root); // NERDLAB: Git/Usage panels
     this.syncPanel(space, panel, body, enabled);
+    nerdlabPanelSize(this.nerdlabSize ??= {}, space, panel); // NERDLAB: panel width per space
     // NERDLAB: Team moves the office (nerds-agents) from under the spaces to its own panel beside the sidebar.
     const team = find(root, "team"), teamOn = Boolean(team && !team.hidden);
     const toggleTeam = () => {

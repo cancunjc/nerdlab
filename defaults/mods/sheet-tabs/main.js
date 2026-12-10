@@ -2,7 +2,7 @@ import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { Button, h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, checking, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings } from "herdr";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
-import { nerdlabName, nerdlabColorBar, nerdlabPanels } from "./nerdlab.js"; // NERDLAB: folder and color on each tab, Git panel
+import { nerdlabName, nerdlabColorBar, nerdlabPanels, nerdlabPanelSize } from "./nerdlab.js"; // NERDLAB: folder and color on each tab, Git panel, panel width per space
 
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
@@ -335,6 +335,7 @@ export default class Tabs extends View {
       .child(globalThis.window.paint_path(rect, Background.linear_gradient(side === "left" ? 270 : 90, `${t.chrome}00`, t.chrome)).absolute().top(0).left(0).size_full());
     const panel = findNode(root, "panel"), body = findNode(root, "panel-body");
     this.syncPanel(space, panel, body, enabled, cx);
+    nerdlabPanelSize(this.nerdlabSize ??= {}, space, panel); // NERDLAB: panel width per space
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).h(28).px(9).gap(6).flex_none().items_center().rounded(7)

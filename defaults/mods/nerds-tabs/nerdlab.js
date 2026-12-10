@@ -5,7 +5,7 @@
 
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { shared, home, run } from "herdr";
+import { checking, shared, home, layoutOptions, run } from "herdr";
 import { vcsHere } from "./vcs.js";
 
 export const TAB_COLORS = "nerdlab.tab.colors"; // { [tab id]: theme color name }
@@ -44,6 +44,35 @@ export function nerdlabPanels(enabled, root) {
     run("layout.select", { stack: "panel-body", child: "files" });
   }
   return list;
+}
+
+// The side panel's width, remembered per space like the panel itself: switching
+// shows that space's width, dragging the divider records it. A space with none
+// saved keeps the width it finds. `state` is the tab row's own (space, pending).
+const PANEL_SIZES = "nerdlab.panelSizes"; // { [space id]: px }
+export function nerdlabPanelSize(state, space, panel) {
+  const px = panel?.size?.px;
+  if (!space || typeof px !== "number" || checking()) return;
+  let sizes;
+  try { sizes = JSON.parse(localStorage.getItem(PANEL_SIZES) ?? "{}"); } catch {}
+  if (!sizes || typeof sizes !== "object" || Array.isArray(sizes)) sizes = {};
+  if (space.id !== state.space) {
+    state.space = space.id; state.pending = null;
+    const want = sizes[space.id];
+    // Maximized (Settings > Look > Files panel) owns the width: resizing would be refused.
+    if (typeof want === "number" && Math.abs(want - px) >= 1 && layoutOptions().files_dock !== "max") {
+      state.pending = { want, until: Date.now() + 1000 };
+      run("layout.resize", { id: "panel", px: want });
+      return;
+    }
+  }
+  // Until the resize lands, the old width isn't this space's.
+  if (state.pending) {
+    if (Math.abs(state.pending.want - px) >= 1 && Date.now() < state.pending.until) return;
+    state.pending = null;
+  }
+  if (sizes[space.id] === px) return;
+  localStorage.setItem(PANEL_SIZES, JSON.stringify({ ...sizes, [space.id]: px }));
 }
 
 export function nerdlabColorBar(id, t, inset) {
