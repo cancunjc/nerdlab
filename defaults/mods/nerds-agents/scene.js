@@ -1,6 +1,6 @@
 // The Nerds office, seen from the front, in cut paper like the cast: an indigo wall with two windows onto a paper city, a clock
 // and a sign between them, a whiteboard under them (drawn by main.js), a little tree in the left corner and, on the right, the
-// water cooler, a shelf with the radio and a snake plant; a striped carpet. Props are SVG cut-outs (office/*.svg, written by
+// water cooler, a shelf with the radio and a snake plant (a Christmas pine at Christmas); a striped carpet. Props are SVG cut-outs (office/*.svg, written by
 // scripts/build-office.mjs); what changes with the hour or the work (sky, city, clock hands, the sign) is drawn here.
 import { div, image, svg } from "gpui-kit";
 import { ladySpot, LADY_H, catSpot, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO, the lady with the water and the kitten
@@ -216,6 +216,19 @@ export function scene(W, H, opts = {}) {
   // The right corner: the water cooler (a bubble rises in its jug now and then), the shelf with the radio (notes float out while
   // the music plays) and the snake plant.
   const { cooler: c, radio: rd, shelf: sh, plant2: p2 } = Lo;
+  // NERDLAB: at Christmas a big pine stands in the corner instead of the snake plant, half of it past the right edge and behind
+  // the cooler: baubles, gold tinsel, a star and blinking bulbs along the tinsel.
+  if (season === "xmas") {
+    const ph = Math.max(110, Math.min(200, Lo.base - 8)), k = ph / 150, px = W - ph * 0.32, py = Lo.base + 4 - ph;
+    L.push(pic("pine", px, py, 80 * k, ph));
+    // Along each tier's tinsel (pine.svg: a curve from y to y + 7 at the middle and back, half width hw), in tree units.
+    const bulbs = [[106.5, 21.7], [79.2, 17.4], [53.4, 12.2], [29.7, 7.8]].flatMap(([y, hw]) => Array.from({ length: 8 }, (_, i) => {
+      const t = (i + 1) / 9;
+      return [40 - hw + 2 * hw * t, y + 14 * t * (1 - t) + 1.8];
+    }));
+    bulbs.forEach(([x, y], i) => { if (px + x * k < W) L.push(div().absolute().left(px + x * k - 1.4).top(py + y * k - 1.4).size(2.8).rounded_full()
+      .bg(["#FF5A5A", "#FFD23F", "#7FB2FF", "#FFFFFF", "#7CE38B"][i % 5]).loop("opacity", { from: 0.15, to: 1, period: 500 + (i % 7) * 150, easing: "ease-in-out" })); });
+  }
   L.push(pic("cooler", c.x, c.y, c.w, c.h),
     // Loop values are kept small and relative to a normally placed lane: Herdr doesn't scale loop values by the zoom.
     div().absolute().left(c.x + 10).top(c.y + 3).w(2).h(18).child(div().absolute().left(0).top(16).size(2.5).rounded_full().bg("#E6F2FB").loop("top", { from: 16, to: 0, period: 2600, easing: "ease-in" })),
@@ -224,7 +237,7 @@ export function scene(W, H, opts = {}) {
   if (opts.music) L.push(...[0, 1].map((i) => div().absolute().left(rd.x + 18 + i * 7).top(rd.y - 14).w(8).h(12)
     .child(div().absolute().left(0).top(0).text_size(10).text_color("#F9E2AF").child(i ? "♫" : "♪").loop("top", { from: 2, to: -2, period: 900 + i * 300, easing: "ease-in-out" }))
     .loop("opacity", { from: 0.25, to: 1, period: 1100 + i * 400, easing: "ease-in-out" })));
-  L.push(pic("snake", p2.x, p2.y, p2.w, p2.h));
+  if (season !== "xmas") L.push(pic("snake", p2.x, p2.y, p2.w, p2.h));
 
   // A striped carpet, a shadow along the wall, and a pool of window light under each window.
   L.push(r(0, yH, W, H - yH, "#5C4A63"));
