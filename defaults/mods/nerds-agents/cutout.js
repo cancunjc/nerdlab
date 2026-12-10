@@ -104,7 +104,9 @@ const WOOD = "#C8955E", INK = "#2A1A14";
 // The paper chair (behind the character) and desk (in front of it) for an office desk of `height` (the figure's) and `width`.
 // The desk is cut from paper of `color` (the space's; wood without one), and `label` goes on a card taped to its front.
 // `lamp`: a lit desk lamp on its left end (evenings and nights). `laptop`: the closed laptop left on it (its owner is away).
-export function castFurniture(height, width, { color, label, lamp = false, laptop = false } = {}) {
+// NERDLAB: `sheet`, an element `sheetH` px tall, is taped to the front instead of the card; the front goes as deep as it
+// needs, past the box, and `span` (px) widens the desk around its middle.
+export function castFurniture(height, width, { color, label, lamp = false, laptop = false, span = 0, sheet = null, sheetH = 0 } = {}) {
   const { k, W, H, x0, y0 } = canvasBox(height, width, 0.5, DESK_SCALE);
   const chair = image(`${DIR}/chair.svg`).absolute().left(x0).top(y0).w(W).h(H);
   const c = /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : WOOD;
@@ -118,10 +120,17 @@ export function castFurniture(height, width, { color, label, lamp = false, lapto
       div().absolute().left(18 * k).top((93 - VB_Y) * k).w(84 * k).h(15 * k).flex().items_center().justify_center()
         .font_family("Comic Sans MS").font_bold().text_size(fs).text_color(INK).child(div().min_w(0).truncate().child(String(label)))]
     : [box(68, 96, 36, 10, shade(c, -0.12), 1.5), box(83, 100, 6, 2, shade(c, 0.6), 1)];
+  // The top's left end and width, the front's inset from it and its depth (canvas units): 3, 114, 6 and 19 by default.
+  const dw = span ? Math.max(114, span / k) : 114, dx = 60 - dw / 2, fi = span ? 3 : 6, fd = sheet ? 8 + sheetH / k : 19;
+  const taped = sheet
+    ? [box(dx + fi + 3.9, 96.2, dw - 2 * fi - 6, sheetH / k, "#00000066"),
+      div().absolute().left((dx + fi + 3) * k).top((95 - VB_Y) * k).w((dw - 2 * fi - 6) * k).h(sheetH).child(sheet),
+      box(dx + fi, 93, 9, 4, "#FFFFFF99"), box(dx + dw - fi - 9, 93, 9, 4, "#FFFFFF99")]
+    : card;
   const desk = div().absolute().left(x0).top(y0).w(W).h(H).children([
-    ...cut(3, 83, 114, 8, c, 2), box(3, 83, 114, 2.4, shade(c, 0.3)),
-    ...cut(9, 91, 102, 19, shade(c, -0.22)), box(9, 91, 102, 3, "#00000026"),
-    ...card,
+    ...cut(dx, 83, dw, 8, c, 2), box(dx, 83, dw, 2.4, shade(c, 0.3)),
+    ...cut(dx + fi, 91, dw - 2 * fi, fd, shade(c, -0.22)), box(dx + fi, 91, dw - 2 * fi, 3, "#00000026"),
+    ...taped,
     ...(laptop ? [image(`${DIR}/laptop-closed.svg`).absolute().left(0).top(0).w(W).h(H)] : []),
     ...(lamp ? [image(`${DIR}/lamp.svg`).absolute().left(0).top(0).w(W).h(H)] : []),
   ]);

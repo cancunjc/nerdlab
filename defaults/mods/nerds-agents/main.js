@@ -153,7 +153,7 @@ function spaceColor(id, t) {
   const [a, b] = [c, "#cdd6f4"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
 }
-const INK = "#2a1a14"; // NERDLAB: the paper tag's ink, as in the cut-out art
+const INK = "#2a1a14"; // NERDLAB: the desk sheet's ink, as in the cut-out art
 const modelOf = (ctx) => (ctx.model ? [ctx.model, ctx.effort].filter(Boolean).join(" · ") : ctx.effort ? `effort ${ctx.effort}` : "");
 const vitalsTip = (ctx) => [ctx.pct != null ? `Context ${ctx.pct}% used` : null, ctx.quota != null ? `${ctx.quota}% of the quota window left` : null, modelOf(ctx)].filter(Boolean).join(" · ");
 
@@ -1850,10 +1850,12 @@ export default class Agents extends View {
     const fieldTop = Math.max(horizon - 26, wallBoard ? wallBoard.y + wallBoard.h - 8 : -Infinity);
     const nAgents = list.length;
     const paneBy = new Map(panes().map((p) => [p.pane, p]));
-    const withMeta = list.some((a) => { const c = contextOf.get(a.address); return c && (modelOf(c) || c.pct != null); }); // NERDLAB: the tag's model · % line
+    const withMeta = list.some((a) => { const c = contextOf.get(a.address); return c && (modelOf(c) || c.pct != null); }); // NERDLAB: the sheet's model and context lines
+    // NERDLAB: the sheet taped to each desk's front (px): border and padding, the name, then model · effort and the context bar.
+    const sheetH = withMeta ? 44 : 22;
     const plan = (sc) => {
       // NERDLAB: + headroom: the seated character is drawn 1.75x and its head reaches ~0.44 P above its box, over the row above's labels.
-      const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + 28 + (withMeta ? 12 : 0) + Math.round(P * 0.45); // NERDLAB: 28 = the paper tag's name line (14) + padding, border, margin, shadow and room; 12 = its model · % line
+      const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + Math.round(sheetH - 11 * ((P * 1.75) / 116)) + 4 + Math.round(P * 0.45); // NERDLAB: the desk's front reaches below the box to hold the sheet (11 canvas units of it are inside), + shadow and room
       return { sc, P, pw, cw, ch, cols: Math.max(1, Math.floor((sz.width - 8) / cw)), rows: Math.max(1, Math.floor((sz.height - fieldTop - 4) / ch)) };
     };
     const scales = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
@@ -1966,18 +1968,18 @@ export default class Agents extends View {
       const isUrge = isIdle && unseen >= IDLE_URGE;
       const isSnooze = isIdle && unseen >= IDLE_SNOOZE && !isUrge;
       const isNudged = this.nudged.has(a.address);
-      // NERDLAB: a paper tag under the desk, cut like the office: only the name, then model · effort and the context %.
+      // NERDLAB: a paper sheet taped to the desk's front, cut like the office: the name, model · effort, and the context bar with its %.
       // The paper's color is the state (a clash too); waiting time, branch and clash details stay in the tooltip.
       const hinted = this.hint?.addr === a.address;
       const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? ["#f9e2af", INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
       const pct = ctx?.pct ?? null;
-      const tag = div().relative().mt(3).w(Math.max(petW + 20, cellW - 6))
-        .child(div().absolute().left(2).top(2).right(-2).bottom(-2).bg("#00000066"))
-        .child(v_flex().border(1).border_color(INK).bg(paper).px(4).pt(2).pb(3).font_family("Comic Sans MS").text_color(ink)
-          .child(h_flex().h(14).items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(text)))
-          .when(Boolean(modelTxt) || pct != null, (el) => el.child(h_flex().h(12).gap(3).items_center().text_size(8.5)
-            .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(modelTxt))
-            .when(pct != null, (el) => el.child(div().flex_none().font_bold().text_color(pct >= 80 ? "#b3243b" : pct >= 60 ? "#9a6400" : ink).child(`${pct}%`))))));
+      const sheet = v_flex().size_full().border(1).border_color(INK).bg(paper).px(4).pt(3).pb(3).gap(1).font_family("Comic Sans MS").text_color(ink)
+        .child(h_flex().h(13).flex_none().items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(text)))
+        .when(withMeta, (el) => el.child(h_flex().h(11).flex_none().items_center().text_size(8.5)
+          .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(modelTxt || (pct == null ? "no model info" : "")))))
+        .when(pct != null, (el) => el.child(h_flex().h(10).flex_none().gap(3).items_center()
+          .child(div().flex_1().h(5).border(1).border_color(INK).bg("#00000014").child(div().h_full().w(`${Math.max(0, Math.min(100, pct))}%`).bg(pct >= 80 ? "#e5484d" : pct >= 60 ? "#e8a23b" : "#46a758")))
+          .child(div().flex_none().font_bold().text_size(9).text_color(pct >= 80 ? "#b3243b" : pct >= 60 ? "#9a6400" : ink).child(`${pct}%`))));
       // The character sits on a paper chair behind a paper desk (the laptop is part of the character), centred in its box.
       const ctr = petW / 2;
       // NERDLAB: on a break the pet walks on its legs to the water cooler with its mug, stays for a sip and walks back; the
@@ -1988,9 +1990,10 @@ export default class Agents extends View {
       const flags = ["desk", out ? "away" : null, walking ? "walk" : null, a.status === "working" && waited >= TIRED_MS ? "tired" : null,
         evening ? "night" : null, cheerLook.get(a.address) ?? null, cheerLook.has(a.address) ? "clap" : null].filter(Boolean);
       if (!this.sleepyDesk && (isSnooze || isUrge) && !out) this.sleepyDesk = { addr: a.address, x: left + petW / 2 };
-      // NERDLAB: the desk in its space's color (as nerds-spaces frames that space) with the space's name on a card.
-      const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), label: a.space_name, lamp: evening, laptop: Boolean(out) });
+      // NERDLAB: the desk in its space's color (as nerds-spaces frames that space), as wide as the cell, with the sheet on its front.
+      const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), lamp: evening, laptop: Boolean(out), span: Math.max(petW + 22, cellW - 2), sheet, sheetH });
       // The box ends at the desk's feet (the desk's bottom, canvas y 110, lands at ~1.23 of the figure's height): no empty floor below it.
+      const below = Math.round(sheetH - 9.8 * deskK); // NERDLAB: how far the front (and its shadow) reaches below the box
       const seat = div().relative().w(petW).h(Math.round(PET * 1.23))
         // The paper chair behind the character (the desk goes in front, below), both on the character's own canvas.
         .child(furniture.chair)
@@ -2021,7 +2024,7 @@ export default class Agents extends View {
         .when(act.jobs > 0, (el) => {
           // Sized like an intern (13 units tall), walking in front of the desk with its feet on the desk's feet.
           const u = Math.max(1.4, (PET * 0.4) / 13), ru = (v) => Math.round(v * u);
-          const rh = ru(13), floor = Math.round(PET * 1.23) - rh, shown = Math.min(act.jobs, 3), extra = act.jobs - shown;
+          const rh = ru(13), floor = Math.round(PET * 1.23) + below - rh, shown = Math.min(act.jobs, 3), extra = act.jobs - shown; // NERDLAB: the desk's feet are now under the sheet
           const x0 = ctr - ru(4), x1 = petW + kk(4);
           // The runner is the Claude crab in a Superman cape (amber cape once its job has run over a minute).
           // Drawn in crab units (240 tall); the box shows only the crab's body plus a margin, so its desk props stay hidden.
@@ -2087,7 +2090,7 @@ export default class Agents extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openFigures(a.space_name); })
         .tooltip(`${a.program?.name ?? ""} · ${isUrge ? `idle for ${duration(waited)} · click to focus` : isSnooze ? `snoozing (${duration(waited)}) · click to focus` : a.status} · ${text}${allSpaces && a.space_name && text !== a.space_name ? ` [${a.space_name}]` : ""}${branch ? ` · ${branch}` : ""}${clTip ? ` · ${clTip}` : ""}${ctx ? ` · ${vitalsTip(ctx)}` : ""}${act.interns.length ? ` · ${act.interns.length} sub-agent${act.interns.length > 1 ? "s" : ""}` : ""}${act.jobs ? ` · ${act.jobs} shell job${act.jobs > 1 ? "s" : ""}${act.long ? ` (${act.long} over a minute)` : ""}` : ""} · drag to move`)
         .child(seat)
-        .child(tag);
+        .child(div().h(below)); // NERDLAB: the desk's front below the box, so the cell's hit area covers the sheet
     });
     // A dotted line of sparks between two desks that are about to clash.
     const links = [];
