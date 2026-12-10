@@ -118,11 +118,6 @@ function duration(ms) {
   return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
 }
 
-function thinBar(t, pct, color, width) {
-  const fill = pct > 0 ? Math.max(2, Math.round((width * pct) / 100)) : 0;
-  return div().w(width).h(3).flex_none().bg(t.border)
-    .child(div().h_full().bg(color).w(fill));
-}
 // NERDLAB: a space's color as nerds-spaces draws its frame: the stored name (shared "space.colors") as the same strong color,
 // toned 30% toward the layout's pale lavender. Null for a space without one.
 const SPACE_MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
@@ -133,13 +128,9 @@ function spaceColor(id, t) {
   const [a, b] = [c, "#cdd6f4"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
 }
-const hpColor = (t, pct) => (pct >= 80 ? t.ansi1 : pct >= 60 ? t.ansi3 : t.ansi2);
+const INK = "#2a1a14"; // NERDLAB: the paper tag's ink, as in the cut-out art
 const modelOf = (ctx) => (ctx.model ? [ctx.model, ctx.effort].filter(Boolean).join(" · ") : ctx.effort ? `effort ${ctx.effort}` : "");
 const vitalsTip = (ctx) => [ctx.pct != null ? `Context ${ctx.pct}% used` : null, ctx.quota != null ? `${ctx.quota}% of the quota window left` : null, modelOf(ctx)].filter(Boolean).join(" · ");
-function vitalsBars(t, ctx, id, width) {
-  return v_flex().id(id).gap(2)
-    .when(ctx.pct != null, (el) => el.child(thinBar(t, ctx.pct, hpColor(t, ctx.pct), width))); // NERDLAB: no 5-hour quota bar
-}
 
 // Reads the Antigravity transcript for a workspace: the last conversation the CLI logged for it, then the last
 // usage line with token counts. Pure file reads through the mod's own file API, so it behaves the same on every
@@ -1815,17 +1806,14 @@ export default class Agents extends View {
     const fieldTop = Math.max(horizon - 26, wallBoard ? wallBoard.y + wallBoard.h - 8 : -Infinity);
     const nAgents = list.length;
     const paneBy = new Map(panes().map((p) => [p.pane, p]));
-    const withBranch = list.some((a) => paneBy.get(a.pane)?.branch);
-    const withVitals = list.some((a) => contextOf.get(a.address)?.pct != null); // NERDLAB: only the context bar is drawn
-    const withModel = list.some((a) => contextOf.get(a.address) && modelOf(contextOf.get(a.address))); // NERDLAB: the model line needs its row too
-    const plan = (sc, extraVitals) => {
+    const withMeta = list.some((a) => { const c = contextOf.get(a.address); return c && (modelOf(c) || c.pct != null); }); // NERDLAB: the tag's model · % line
+    const plan = (sc) => {
       // NERDLAB: + headroom: the seated character is drawn 1.75x and its head reaches ~0.44 P above its box, over the row above's labels.
-      const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + 22 + (withBranch || withModel ? 16 : 0) + extraVitals + Math.round(P * 0.45); // NERDLAB: model line counted, 16 = its 14px plate + margin; 22 = the name plate (15) + its 2 margin + room
+      const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + 28 + (withMeta ? 12 : 0) + Math.round(P * 0.45); // NERDLAB: 28 = the paper tag's name line (14) + padding, border, margin, shadow and room; 12 = its model · % line
       return { sc, P, pw, cw, ch, cols: Math.max(1, Math.floor((sz.width - 8) / cw)), rows: Math.max(1, Math.floor((sz.height - fieldTop - 4) / ch)) };
     };
     const scales = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
-    const vitalsOn = withVitals; // NERDLAB: the context bar shows at any desk size
-    const P0 = scales.map((s) => plan(s, vitalsOn ? 6 : 0)); // NERDLAB: one bar now
+    const P0 = scales.map((s) => plan(s));
     const pick = P0.find((p) => p.cols * p.rows >= nAgents) ?? P0[P0.length - 1];
     const S = pick.sc, PET = pick.P, petW = pick.pw, cellW = pick.cw, cellH = pick.ch;
     const kk = (v) => Math.round(v * S);
@@ -1910,7 +1898,6 @@ export default class Agents extends View {
     const wallLo = sceneLayout(sz.width, sz.height);
     const deskK = (PET * 1.75) / 116, deskX0 = Math.round(petW / 2 - 60 * deskK);
     this.sleepyDesk = null;
-    const monoF = "JetBrains Mono";
     const pets = seated.map((a, i) => {
       // A pet keeps its desk: cells follow a stable order, not the status sort. The one being dragged follows the pointer.
       const own = this.petpos[a.address];
@@ -1936,6 +1923,22 @@ export default class Agents extends View {
       const isUrge = isIdle && unseen >= IDLE_URGE;
       const isSnooze = isIdle && unseen >= IDLE_SNOOZE && !isUrge;
       const isNudged = this.nudged.has(a.address);
+      // NERDLAB: a paper tag under the desk, cut like the office: name and time, then model · effort and the context %.
+      // The paper's color is the state; the hint and a clash replace the name, as before. No branch and no context bar.
+      const hinted = this.hint?.addr === a.address;
+      const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? ["#f9e2af", INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
+      const tagTime = hinted || cl || !when || cellW < 90 ? "" : isUrge ? `idle ${duration(waited)} ⏰` : isSnooze ? `zzz ${duration(waited)}` : duration(waited);
+      const pct = ctx?.pct ?? null;
+      const tag = div().relative().mt(3).w(Math.max(petW + 20, cellW - 6))
+        .child(div().absolute().left(2).top(2).right(-2).bottom(-2).bg("#00000066"))
+        .child(v_flex().border(1).border_color(INK).bg(paper).px(4).pt(2).pb(3).font_family("Comic Sans MS").text_color(ink)
+          .child(h_flex().h(14).gap(4).items_center()
+            .when(hot && !hinted && !cl, (el) => el.child(div().flex_none().font_bold().text_size(10.5).text_color("#b3243b").child("¡!")))
+            .child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(hinted ? this.hint.text : cl ? clText : text))
+            .when(Boolean(tagTime), (el) => el.child(div().flex_none().text_size(8.5).text_color("#7a6a5a").child(tagTime))))
+          .when(Boolean(modelTxt) || pct != null, (el) => el.child(h_flex().h(12).gap(3).items_center().text_size(8.5)
+            .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(modelTxt))
+            .when(pct != null, (el) => el.child(div().flex_none().font_bold().text_color(pct >= 80 ? "#b3243b" : pct >= 60 ? "#9a6400" : ink).child(`${pct}%`))))));
       // The character sits on a paper chair behind a paper desk (the laptop is part of the character), centred in its box.
       const ctr = petW / 2;
       // NERDLAB: on a break the pet walks on its legs to the water cooler with its mug, stays for a sip and walks back; the
@@ -2045,16 +2048,7 @@ export default class Agents extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openFigures(a.space_name); })
         .tooltip(`${a.program?.name ?? ""} · ${isUrge ? `idle for ${duration(waited)} · click to focus` : isSnooze ? `snoozing (${duration(waited)}) · click to focus` : a.status} · ${text}${allSpaces && a.space_name && text !== a.space_name ? ` [${a.space_name}]` : ""}${branch ? ` · ${branch}` : ""}${clTip ? ` · ${clTip}` : ""}${ctx ? ` · ${vitalsTip(ctx)}` : ""}${act.interns.length ? ` · ${act.interns.length} sub-agent${act.interns.length > 1 ? "s" : ""}` : ""}${act.jobs ? ` · ${act.jobs} shell job${act.jobs > 1 ? "s" : ""}${act.long ? ` (${act.long} over a minute)` : ""}` : ""} · drag to move`)
         .child(seat)
-        .child(div().mt(2).max_w(Math.max(petW + 22, cellW - 4)).px(5).h(15).flex().items_center() // NERDLAB: the name sits right under the desk
-          .bg(this.hint?.addr === a.address ? "#cba6f7" : cl ? (cl.kind === "file" ? "#ff5370" : "#f9b84a") : a.focused || (q && hitOf(a)) ? "#f9e2af" : hot ? "#f38ba8" : isUrge ? "#fab387" : isSnooze ? "#45475a" : "#0f111acc")
-          .text_size(10.5).text_color(this.hint?.addr === a.address ? "#1e1233" : cl ? "#2a0f16" : a.focused || (q && hitOf(a)) ? "#2a1a14" : isUrge ? "#1e1e2e" : isSnooze ? "#cdd6f4" : "#ffffff").truncate()
-          .child(this.hint?.addr === a.address ? this.hint.text : cl ? clText : `${text}${when && cellW >= 90 ? (isUrge ? ` · idle ${duration(waited)} ⏰` : isSnooze ? ` · zzz ${duration(waited)}` : ` · ${duration(waited)}`) : ""}`))
-        .when(Boolean(branch) || Boolean(modelTxt), (el) => el.child(h_flex().mt(2).px(4).h(14).bg("#0f111acc").gap(3).items_center().max_w(Math.max(petW + 22, cellW - 4)).text_size(9.5) // NERDLAB: dark plate, readable on the carpet
-          .when(Boolean(branch), (el) => el
-            .child(div().relative().w(8).h(10).flex_none().children([[0, 0, 2, 2], [0, 8, 2, 2], [5, 2, 2, 2], [0, 2, 1, 6], [1, 4, 5, 1]].map(([x, y, w, h]) => div().absolute().left(x).top(y).w(w).h(h).bg("#89b4fa"))))
-            .child(div().min_w(0).truncate().font_family(monoF).text_color("#89b4fa").child(branch)))
-          .when(Boolean(modelTxt), (el) => el.child(div().min_w(0).truncate().text_color("#bac2de").child(branch ? `· ${modelTxt}` : modelTxt))))) // NERDLAB: was t.dim
-        .when(ctx?.pct != null, (el) => el.child(div().mt(2).max_w(Math.max(petW + 22, cellW - 4)).child(vitalsBars(t, ctx, `farm-vitals-${a.address}`, Math.max(petW + 22, cellW - 4)))));
+        .child(tag);
     });
     // A dotted line of sparks between two desks that are about to clash.
     const links = [];
