@@ -1913,7 +1913,6 @@ export default class Agents extends View {
       // The desk's branch (its own worktree, ideally) and whether another desk is about to step on it.
       const branch = paneBy.get(a.pane)?.branch ?? null;
       const cl = this.clash.get(a.address) ?? null;
-      const clText = cl ? (cl.kind === "file" ? `clash: ${String(cl.files[0] ?? "").split("/").pop()}${cl.files.length > 1 ? ` +${cl.files.length - 1}` : ""}` : "same folder") : "";
       const clTip = cl ? (cl.kind === "file" ? `Another desk also changed ${cl.files.join(", ")}` : "Another desk is working in this same folder") : "";
       const when = this.since(a);
       const waited = now - when;
@@ -1923,19 +1922,15 @@ export default class Agents extends View {
       const isUrge = isIdle && unseen >= IDLE_URGE;
       const isSnooze = isIdle && unseen >= IDLE_SNOOZE && !isUrge;
       const isNudged = this.nudged.has(a.address);
-      // NERDLAB: a paper tag under the desk, cut like the office: name and time, then model · effort and the context %.
-      // The paper's color is the state; the hint and a clash replace the name, as before. No branch and no context bar.
+      // NERDLAB: a paper tag under the desk, cut like the office: only the name, then model · effort and the context %.
+      // The paper's color is the state (a clash too); waiting time, branch and clash details stay in the tooltip.
       const hinted = this.hint?.addr === a.address;
       const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? ["#f9e2af", INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
-      const tagTime = hinted || cl || !when || cellW < 90 ? "" : isUrge ? `idle ${duration(waited)} ⏰` : isSnooze ? `zzz ${duration(waited)}` : duration(waited);
       const pct = ctx?.pct ?? null;
       const tag = div().relative().mt(3).w(Math.max(petW + 20, cellW - 6))
         .child(div().absolute().left(2).top(2).right(-2).bottom(-2).bg("#00000066"))
         .child(v_flex().border(1).border_color(INK).bg(paper).px(4).pt(2).pb(3).font_family("Comic Sans MS").text_color(ink)
-          .child(h_flex().h(14).gap(4).items_center()
-            .when(hot && !hinted && !cl, (el) => el.child(div().flex_none().font_bold().text_size(10.5).text_color("#b3243b").child("¡!")))
-            .child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(hinted ? this.hint.text : cl ? clText : text))
-            .when(Boolean(tagTime), (el) => el.child(div().flex_none().text_size(8.5).text_color("#7a6a5a").child(tagTime))))
+          .child(h_flex().h(14).items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(text)))
           .when(Boolean(modelTxt) || pct != null, (el) => el.child(h_flex().h(12).gap(3).items_center().text_size(8.5)
             .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(modelTxt))
             .when(pct != null, (el) => el.child(div().flex_none().font_bold().text_color(pct >= 80 ? "#b3243b" : pct >= 60 ? "#9a6400" : ink).child(`${pct}%`))))));
