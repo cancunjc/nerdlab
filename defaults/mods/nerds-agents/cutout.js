@@ -94,11 +94,35 @@ function canvasBox(height, width, center, scale) {
   return { k, W: VB_W * k, H: VB_H * k, x0: Math.round(width * center - MID * k), y0: Math.round(height * DESK - (LAP - VB_Y) * k) };
 }
 
+// A "#rrggbb" color mixed toward white (k > 0) or black (k < 0).
+const shade = (c, k) => "#" + [1, 3, 5].map((i) => {
+  const v = parseInt(c.slice(i, i + 2), 16);
+  return Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)).toString(16).padStart(2, "0");
+}).join("");
+const WOOD = "#C8955E", INK = "#2A1A14";
+
 // The paper chair (behind the character) and desk (in front of it) for an office desk of `height` (the figure's) and `width`.
-export function castFurniture(height, width) {
-  const { W, H, x0, y0 } = canvasBox(height, width, 0.5, DESK_SCALE);
-  const piece = (name) => image(`${DIR}/${name}.svg`).absolute().left(x0).top(y0).w(W).h(H);
-  return { chair: piece("chair"), desk: piece("desk") };
+// The desk is cut from paper of `color` (the space's; wood without one), and `label` goes on a card taped to its front.
+export function castFurniture(height, width, { color, label } = {}) {
+  const { k, W, H, x0, y0 } = canvasBox(height, width, 0.5, DESK_SCALE);
+  const chair = image(`${DIR}/chair.svg`).absolute().left(x0).top(y0).w(W).h(H);
+  const c = /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : WOOD;
+  // A piece at canvas units (x, y, w, h), and the same with the paper's drop shadow under it.
+  const box = (x, y, w, h, bg, rad = 0) => div().absolute().left(x * k).top((y - VB_Y) * k).w(w * k).h(h * k).rounded(rad * k).bg(bg);
+  const cut = (x, y, w, h, bg, rad = 0) => [box(x + 0.9, y + 1.2, w, h, "#00000066", rad), box(x, y, w, h, bg, rad)];
+  // The card: pale yellow, two strips of tape, the name in marker. Too small to read (a tiny desk): the drawer instead.
+  const fs = Math.min(11, 15 * k * 0.62);
+  const card = label && fs >= 5.5
+    ? [...cut(16, 93, 88, 15, "#FFF1B8", 1), box(14, 91.5, 9, 4, "#FFFFFF99"), box(97, 91.5, 9, 4, "#FFFFFF99"),
+      div().absolute().left(18 * k).top((93 - VB_Y) * k).w(84 * k).h(15 * k).flex().items_center().justify_center()
+        .font_family("Comic Sans MS").font_bold().text_size(fs).text_color(INK).child(div().min_w(0).truncate().child(String(label)))]
+    : [box(68, 96, 36, 10, shade(c, -0.12), 1.5), box(83, 100, 6, 2, shade(c, 0.6), 1)];
+  const desk = div().absolute().left(x0).top(y0).w(W).h(H).children([
+    ...cut(3, 83, 114, 8, c, 2), box(3, 83, 114, 2.4, shade(c, 0.3)),
+    ...cut(9, 91, 102, 19, shade(c, -0.22)), box(9, 91, 102, 3, "#00000026"),
+    ...card,
+  ]);
+  return { chair, desk };
 }
 
 // One mood (duck.js names) of a character, `height` px tall, inside a box `width` wide whose body centre sits at `center` (0..1).

@@ -568,7 +568,7 @@ export default class Spaces extends View {
     // Moves are small pixel offsets inside a normally placed box: Herdr doesn't scale loop values by the zoom.
     const MOVE = { working: [-0.8, 260], blocked: [-1.5, 380], done: [-2, 340] };
     const seat = (k) => {
-      const a = crew[k], { chair, desk } = castFurniture(P, SLOT);
+      const a = crew[k], { chair, desk } = castFurniture(P, SLOT, { color: soften(fill) }); // NERDLAB: desks in the space's color, like its frame
       let who = null;
       if (a) {
         who = div().absolute().left(0).top(0).w(SLOT).h(P)

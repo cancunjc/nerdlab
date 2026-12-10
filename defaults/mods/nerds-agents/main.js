@@ -120,6 +120,16 @@ function thinBar(t, pct, color, width) {
   return div().w(width).h(3).flex_none().bg(t.border)
     .child(div().h_full().bg(color).w(fill));
 }
+// NERDLAB: a space's color as nerds-spaces draws its frame: the stored name (shared "space.colors") as the same strong color,
+// toned 30% toward the layout's pale lavender. Null for a space without one.
+const SPACE_MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+function spaceColor(id, t) {
+  const name = (shared("space.colors") ?? {})[id];
+  const c = !name ? null : name.startsWith("#") ? name : (SPACE_MARK[name] ?? t[name]);
+  if (!/^#[0-9a-f]{6}$/i.test(c ?? "")) return null;
+  const [a, b] = [c, "#cdd6f4"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
+}
 const hpColor = (t, pct) => (pct >= 80 ? t.ansi1 : pct >= 60 ? t.ansi3 : t.ansi2);
 const modelOf = (ctx) => (ctx.model ? [ctx.model, ctx.effort].filter(Boolean).join(" · ") : ctx.effort ? `effort ${ctx.effort}` : "");
 const vitalsTip = (ctx) => [ctx.pct != null ? `Context ${ctx.pct}% used` : null, ctx.quota != null ? `${ctx.quota}% of the quota window left` : null, modelOf(ctx)].filter(Boolean).join(" · ");
@@ -1787,7 +1797,9 @@ export default class Agents extends View {
     const sz = this.size ?? { width: 268, height: 640 };
     // Every agent gets a desk. The more agents, the smaller the desks (never below 0.42x), so all of them stay visible.
     const horizon = yHorizon(sz.height);
-    const fieldTop = horizon + 20;
+    // NERDLAB: the first row sits against the wall (heads ~12 below fieldTop reach over the skirting), never over the whiteboard.
+    const wallBoard = sceneLayout(sz.width, sz.height).board;
+    const fieldTop = Math.max(horizon - 26, wallBoard ? wallBoard.y + wallBoard.h - 8 : -Infinity);
     const nAgents = list.length;
     const paneBy = new Map(panes().map((p) => [p.pane, p]));
     const withBranch = list.some((a) => paneBy.get(a.pane)?.branch);
@@ -1795,7 +1807,7 @@ export default class Agents extends View {
     const withModel = list.some((a) => contextOf.get(a.address) && modelOf(contextOf.get(a.address))); // NERDLAB: the model line needs its row too
     const plan = (sc, extraVitals) => {
       // NERDLAB: + headroom: the seated character is drawn 1.75x and its head reaches ~0.44 P above its box, over the row above's labels.
-      const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + 26 + (withBranch || withModel ? 16 : 0) + extraVitals + Math.round(P * 0.45); // NERDLAB: model line counted, 16 = its 14px plate + margin
+      const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + 22 + (withBranch || withModel ? 16 : 0) + extraVitals + Math.round(P * 0.45); // NERDLAB: model line counted, 16 = its 14px plate + margin; 22 = the name plate (15) + its 2 margin + room
       return { sc, P, pw, cw, ch, cols: Math.max(1, Math.floor((sz.width - 8) / cw)), rows: Math.max(1, Math.floor((sz.height - fieldTop - 4) / ch)) };
     };
     const scales = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
@@ -1897,14 +1909,15 @@ export default class Agents extends View {
       const isNudged = this.nudged.has(a.address);
       // The character sits on a paper chair behind a paper desk (the laptop is part of the character), centred in its box.
       const ctr = petW / 2;
-      const furniture = castFurniture(PET, petW);
+      // NERDLAB: the desk in its space's color (as nerds-spaces frames that space) with the space's name on a card.
+      const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), label: a.space_name });
       // On a break the pet steps out beside its desk for a moment and comes right back, over and over:
       // toward the panel's middle when that side is free, else the other side, else it stays seated.
       const step = petW + kk(30), dy = Math.round(PET * 0.42), pref = left + petW / 2 < sz.width / 2 ? 1 : -1;
       const dir = [pref, -pref].find((d) => freeAt(a, left + d * step, top + dy)) ?? 0;
       const away = dir !== 0 && this.out?.addr === a.address && breakers.includes(a.address);
       const dx = dir * step;
-      // The box ends at the desk's feet (desk.svg's bottom lands at ~1.23 of the figure's height): no empty floor below it.
+      // The box ends at the desk's feet (the desk's bottom, canvas y 110, lands at ~1.23 of the figure's height): no empty floor below it.
       const seat = div().relative().w(petW).h(Math.round(PET * 1.23))
         // The paper chair behind the character (the desk goes in front, below), both on the character's own canvas.
         .child(furniture.chair)
@@ -1961,7 +1974,7 @@ export default class Agents extends View {
         // Interns on top of the desk, one tiny pet per running sub-agent (three at most, then "+N").
         .when(act.interns.length > 0, (el) => {
           const ih = Math.max(12, Math.round(PET * 0.38)), iw = duckWidth(ih), step = Math.round(iw * 0.62);
-          // Feet on the desktop: desk.svg's top edge (y 83 of its canvas) lands at about 0.82 of the figure's height.
+          // Feet on the desktop: the desk's top edge (y 83 of its canvas) lands at about 0.82 of the figure's height.
           const top = Math.round(PET * 0.82) - ih, shown = act.interns.slice(0, 3), extra = act.interns.length - shown.length;
           // A yellow glow behind each crab: three translucent discs on its body, gently pulsing.
           const glow = (d, c) => div().absolute().left(Math.round(iw * DUCK_CENTER - d / 2)).top(Math.round(ih * 0.5 - d / 2)).size(d).rounded_full().bg(c);
@@ -2001,7 +2014,7 @@ export default class Agents extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openFigures(a.space_name); })
         .tooltip(`${a.program?.name ?? ""} · ${isUrge ? `idle for ${duration(waited)} · click to focus` : isSnooze ? `snoozing (${duration(waited)}) · click to focus` : a.status} · ${text}${allSpaces && a.space_name && text !== a.space_name ? ` [${a.space_name}]` : ""}${branch ? ` · ${branch}` : ""}${clTip ? ` · ${clTip}` : ""}${ctx ? ` · ${vitalsTip(ctx)}` : ""}${act.interns.length ? ` · ${act.interns.length} sub-agent${act.interns.length > 1 ? "s" : ""}` : ""}${act.jobs ? ` · ${act.jobs} shell job${act.jobs > 1 ? "s" : ""}${act.long ? ` (${act.long} over a minute)` : ""}` : ""} · drag to move`)
         .child(seat)
-        .child(div().mt(6).max_w(Math.max(petW + 22, cellW - 4)).px(5).h(15).flex().items_center()
+        .child(div().mt(2).max_w(Math.max(petW + 22, cellW - 4)).px(5).h(15).flex().items_center() // NERDLAB: the name sits right under the desk
           .bg(this.hint?.addr === a.address ? "#cba6f7" : cl ? (cl.kind === "file" ? "#ff5370" : "#f9b84a") : a.focused || (q && hitOf(a)) ? "#f9e2af" : hot ? "#f38ba8" : isUrge ? "#fab387" : isSnooze ? "#45475a" : "#0f111acc")
           .text_size(10.5).text_color(this.hint?.addr === a.address ? "#1e1233" : cl ? "#2a0f16" : a.focused || (q && hitOf(a)) ? "#2a1a14" : isUrge ? "#1e1e2e" : isSnooze ? "#cdd6f4" : "#ffffff").truncate()
           .child(this.hint?.addr === a.address ? this.hint.text : cl ? clText : `${text}${when && cellW >= 90 ? (isUrge ? ` · idle ${duration(waited)} ⏰` : isSnooze ? ` · zzz ${duration(waited)}` : ` · ${duration(waited)}`) : ""}`))

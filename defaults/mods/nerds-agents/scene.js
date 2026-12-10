@@ -169,7 +169,11 @@ export function scene(W, H, opts = {}) {
   L.push(r(0, yH, W, H - yH, "#5C4A63"));
   for (let y = yH + 18; y < H; y += 26) L.push(r(0, y, W, 2, "#00000018"));
   L.push(r(0, yH, W, 6, "#00000030"));
-  for (const wn of wins) for (let i = 0; i < 9; i++) L.push(r(wn.x + i * 6, yH + 8 + i * 8, Math.round(wn.w * 0.85), 8, P.pool));
+  // NERDLAB: the light follows the sun (or the moon): it slants away from it (to the right in the morning, straight at midday,
+  // to the left in the evening) and reaches further across the floor the lower it is.
+  const x0w = wins[0].x, x1w = wins[wins.length - 1].x + wins[wins.length - 1].w, half = (x1w - x0w) / 2;
+  const slant = Math.round(Math.max(-1, Math.min(1, (x0w + half - bodyX) / half)) * 7), rows = Math.round(5 + (1 - Math.sin(Math.PI * ph.progress)) * 6);
+  for (const wn of wins) for (let i = 0; i < rows; i++) L.push(r(wn.x + Math.round(wn.w * 0.075) + i * slant, yH + 8 + i * 8, Math.round(wn.w * 0.85), 8, P.pool));
 
   return div().absolute().left(0).top(0).w(W).h(H).overflow_hidden().children(L);
 }
