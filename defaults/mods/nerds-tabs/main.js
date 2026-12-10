@@ -206,7 +206,7 @@ export default class Tabs extends View {
       return h_flex().id(`tab-${c.id}`).relative().left(dragged ? 0 : shift(c, i) / z).h(32).pl(9).pr(11).pt(4).pb(6).gap(7).items_center().flex_none()
         .children([...box(c.active ? t.muted : t.raised, c.active ? t.raised : t.chrome, t.surface), ...(c.active ? [div().absolute().left(8).right(10).bottom(4).h(2).bg(t.accent)] : [])])
         // A rename or status dot on this or an earlier tab can push the active one out.
-        .on_size_change((size, cx) => { this.widths[c.id] = size.width; if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); } })
+        .on_size_change((size, cx) => { const was = this.widths[c.id]; this.widths[c.id] = size.width; if (i <= active) { this.scroll.scroll_to_item(active); cx.notify(); } else if (was !== size.width) cx.notify(); /* the + follows the tabs' width */ })
         .when(d?.moved ? !dragged : this.settle?.id === c.id, el => el.transition("left", { duration: 180, easing: "ease-out" }))
         .when(Boolean(d?.moved), el => el.cursor_grabbing())
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.drag = { i, id: c.id, ids: shown.map(x => x.id), sx: e.position.x, dx: 0, t: i, slot: 0, moved: false }; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
@@ -246,15 +246,20 @@ export default class Tabs extends View {
       .on_window_mouse_move((e, cx) => this.dragMove(e, cx))
       .on_window_mouse_up("left", (_e, cx) => this.dragEnd(cx))
       .on_scroll_wheel(e => this.wheel(e))
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
+      // The + rides right after the last tab: the scroll area always fills its parent, so the
+      // parent is as wide as the tabs (shrinking when they overflow) and the free space, still a
+      // window drag area, sits after the +.
+      .child(div().flex_initial().min_w(0).h_full().w(shown.reduce((a, c) => a + (this.widths[c.id] ?? 120 * z) / z, 0) + 3 * Math.max(0, shown.length - 1))
+        .child(h_flex().id("tab-scroll").size_full().min_w(0).items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .relative()
         // No z-index here: the held tab leaves a gap in its slot and is drawn last, so it rides over the others.
         .children(shown.map((c, i) => d?.moved && c.id === d.id ? div().flex_none().w((this.widths[c.id] ?? 0) / z).h(32) : item(c, i)))
         .when(Boolean(d?.moved && shown[d.i]?.id === d.id), el => el.child(div().absolute().top(0).bottom(0)
           .left((d.ids.slice(0, d.i).reduce((a, id) => a + (this.widths[id] ?? 0) + 3 * z, 0) + d.dx) / z)
-          .flex().items_center().child(item(shown[d.i], d.i)))))
+          .flex().items_center().child(item(shown[d.i], d.i))))))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      .child(div().flex_1().h_full())
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes")))
       .when(enabled.includes("git"), el => el.child(panelButton("git", "Git"))) // NERDLAB: Git panel
