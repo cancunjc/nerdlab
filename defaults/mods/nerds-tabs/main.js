@@ -244,6 +244,7 @@ export default class Tabs extends View {
         if (px) setShared("nerds.spacesPx", px);
         run("layout.hide", { id: "agents" });
         run("layout.resize", { id: "spaces", weight: 1 });
+        run("layout.resize", { id: "team", px: team.min ?? 268 }); // it opens at its narrowest; drag to widen
         run("layout.show", { id: "team" });
       }
     };

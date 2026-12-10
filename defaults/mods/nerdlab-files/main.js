@@ -22,6 +22,7 @@
 // - The header's dock buttons put the panel on the right, on the left, or
 //   maximized over the work area: the layout's files_dock option, saved in
 //   settings.json like Settings > Look does (nerdlab/layout/generate.py).
+//   ← from a file back to the list returns the panel to its narrowest width.
 // - Ideas from herdr-powertools: icons by file type (icons.js; Settings > Look >
 //   File icons), a dot on folders with changes inside, drag a row onto a
 //   terminal to paste its path, and in the editor a strip of the lines changed
@@ -38,8 +39,16 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input, TextView, Scrollbar, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, writeTextFile, theme, settings, window, props,
-  openOverlay, closeOverlay, notify, shared, setShared, appHome, checking, layoutOptions, run } from "herdr";
+  openOverlay, closeOverlay, notify, shared, setShared, appHome, checking, layoutOptions, run, layout } from "herdr";
 import Files from "./upstream.js";
+
+// Back from a file to the list, the panel goes back to its narrowest width: the file was what it got widened for.
+// Only a panel sized in px (not maximized) and only in layouts whose side panel is the "panel" node.
+function narrowPanel() {
+  const find = (n) => (n?.id === "panel" ? n : (n?.children ?? []).reduce((f, c) => f ?? find(c), null));
+  const panel = find(layout());
+  if (panel?.size?.px != null && panel.min != null && panel.size.px > panel.min) run("layout.resize", { id: "panel", px: panel.min });
+}
 import { fileIcon, folderIcon } from "./icons.js";
 import * as diff from "./diff.js";
 
@@ -1155,7 +1164,7 @@ export default class ProFiles extends Files {
       .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
         .when(bare, el => el.text_size(12.5))
         .when(!bare, el => el.border_b(1).border_color(t.border))
-        .when(Boolean(this.file), el => el.child(div().id("files-back").tooltip("Back to the file list").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); cx.notify(); }).child("←")))
+        .when(Boolean(this.file), el => el.child(div().id("files-back").tooltip("Back to the file list").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); narrowPanel(); cx.notify(); }).child("←")))
         .child((bare ? div().font_medium() : div().font_semibold()).child("Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(bare ? 12.5 : 12).text_color(t.dim)
           .child((dirty ? "● " : "") + (this.file && absolute(this.file) ? baseName(this.file) : this.file ?? this.root?.split(/[\\/]/).pop() ?? "")))
