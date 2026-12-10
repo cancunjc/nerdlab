@@ -2,8 +2,8 @@
 // and a sign between them, a whiteboard under them (drawn by main.js), a little tree in the left corner and, on the right, the
 // water cooler, a shelf with the radio and a snake plant; a striped carpet. Props are SVG cut-outs (office/*.svg, written by
 // scripts/build-office.mjs); what changes with the hour or the work (sky, city, clock hands, the sign) is drawn here.
-import { div, image } from "gpui-kit";
-import { ladySpot, LADY_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO and the lady with the water
+import { div, image, svg } from "gpui-kit";
+import { ladySpot, LADY_H, catSpot, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO, the lady with the water and the kitten
 
 const U = 4;
 const snap = (v) => Math.round(v / U) * U;
@@ -87,7 +87,12 @@ export function scene(W, H, opts = {}) {
   // NERDLAB: what crosses the sky (visitors.js): one copy per window, all on the same path in office units, each clipped by its
   // window, so it passes behind the wall between them. Herdr's transition carries it from one side to the other.
   const x0w = wins[0].x, x1w = wins[wins.length - 1].x + wins[wins.length - 1].w;
-  const flyers = (opts.visitors ?? []).filter((v) => v.kind !== "lady");
+  const flyers = (opts.visitors ?? []).filter((v) => ["birds", "plane", "ufo"].includes(v.kind));
+  // NERDLAB: the weather (visitors.js): a gray cloud drifts over the sun, rain or snow while the spell lasts.
+  const weather = (opts.visitors ?? []).find((v) => v.kind === "weather") ?? null;
+  const covered = Boolean(weather) && weather.x === "sun", wet = covered && weather.weather !== "cloudy";
+  const flurries = (opts.visitors ?? []).filter((v) => v.kind === "snow");
+  const span2 = x1w - x0w;
   const flyer = (v, wn) => {
     const r2 = v.dir < 0 ? "l" : "r";
     const body = v.kind === "birds"
@@ -109,6 +114,16 @@ export function scene(W, H, opts = {}) {
       .child(pic("cloud", wn.w * 0.12, 0, 30, 14).loop("left", { from: wn.w * 0.12, to: wn.w * 0.45, period: 24000 + wn.seed * 4000, easing: "ease-in-out" })));
     if (wn === bodyWin) sky.push(P.sun ? pic(P.sun, bodyX - wn.x - 16, bodyY - wn.y - 16, 32, 32) : pic("moon", bodyX - wn.x - 10, bodyY - wn.y - 10, 20, 20));
     sky.push(...flyers.map((v) => flyer(v, wn))); // NERDLAB
+    // NERDLAB: the weather in this window: a grayer sky in rain or snow, the cloud over the sun, rain flickering, falling snow.
+    if (wet) sky.push(r(0, 0, wn.w, wn.h, "#5E6A8066"));
+    if (weather) sky.push(div().id(`${weather.id}-${wn.seed}`).absolute()
+      .left((weather.x === "L" ? x0w - 80 : weather.x === "R" ? x1w + 10 : bodyX - 36) - wn.x).top(Math.round(bodyY - 19 - wn.y)).w(72).h(36)
+      .transition("left", { duration: Math.max(16, weather.dur), easing: "ease-in-out" }).child(pic("cloud-gray", 0, 0, 72, 36)));
+    if (wet && weather.weather === "rain") for (let i = 0; i < 14; i++) sky.push(r(Math.floor(rnd(i * 3 + wn.seed) * (wn.w - 2)), Math.floor(rnd(i * 7 + wn.seed) * (wn.h - 8)), 0.8, 7, "#D5E0F2")
+      .loop("opacity", { from: 0, to: 0.9, period: 260 + (i % 5) * 110, easing: "linear" }));
+    for (const v of flurries) v.flakes.forEach((fl, i) => sky.push(div().id(`${v.id}-${i}-${wn.seed}`).absolute()
+      .left(x0w + fl.f * span2 - wn.x + (v.y === "bottom" ? fl.drift : 0)).top(v.y === "bottom" ? wn.h + 4 : -4).size(fl.size).rounded_full().bg("#FFFFFF")
+      .transition("left", { duration: Math.max(16, v.dur), easing: "linear" }).transition("top", { duration: Math.max(16, v.dur), easing: "linear" })));
     L.push(div().absolute().left(wn.x).top(wn.y).w(wn.w).h(wn.h).overflow_hidden().bg(P.sky).children(sky));
   }
 
@@ -163,11 +178,40 @@ export function scene(W, H, opts = {}) {
       div().absolute().left(bx).top(by).w(12).h(10).flex().items_center().justify_center().font_family(PAPER_FONT).font_bold().text_size(7.5).text_color("#FFFFFF").child(n > 9 ? "9+" : String(n)));
   }
 
+  // NERDLAB: the season on the wall, under the ceiling (away from the clock): Christmas (Dec 1 to Jan 6) a garland with blinking
+  // bulbs, lights on the tree and snow some days; Día de Muertos (Oct 28 to Nov 2) papel picado and an ofrenda with a candle;
+  // fiestas patrias (Sep 1 to 16) tricolor pennants.
+  const mo = now.getMonth(), dd = now.getDate();
+  const season = mo === 11 || (mo === 0 && dd <= 6) ? "xmas" : (mo === 9 && dd >= 28) || (mo === 10 && dd <= 2) ? "muertos" : mo === 8 && dd <= 16 ? "patrias" : null;
+  const clear = (x, w) => x + w < cx - rr - 3 || x > cx + rr + 3;
+  if (season === "xmas") {
+    L.push(r(0, 8, W, 1.5, "#2F7A45"));
+    for (let x = 2; x < W; x += 8) L.push(div().absolute().left(x).top(4.5).w(9).h(7).rounded_full().bg(x % 16 ? "#3E9B55" : "#2F7A45"));
+    for (let x = 22; x < W; x += 56) L.push(div().absolute().left(x).top(6).w(6).h(5).rounded(1.5).bg("#D62839"), div().absolute().left(x + 2).top(10).w(2).h(4).bg("#B01E2E"));
+    ["#E5484D", "#F2C94C", "#5B8DEF", "#46A758"].forEach((c, j) => { for (let x = 6 + j * 11; x < W; x += 44) if (clear(x, 3)) L.push(div().absolute().left(x).top(12).size(3).rounded_full().bg(c)
+      .loop("opacity", { from: 0.25, to: 1, period: 700 + j * 260, easing: "ease-in-out" })); });
+  } else if (season === "muertos" || season === "patrias") {
+    const colors = season === "muertos" ? ["#E5487A", "#F28C1E", "#8B5CF6", "#46A758", "#3B82F6", "#F2C94C"] : ["#1F8A4C", "#F4F1EA", "#D62839"];
+    L.push(r(0, 7, W, 1, "#E8D6B5"));
+    for (let x = 3, i = 0; x < W - 6; x += season === "muertos" ? 14 : 11, i++) if (clear(x, 12))
+      L.push(svg(`mods/nerds-agents/office/${season === "muertos" ? "picado" : "pennant"}.svg`).absolute().left(x).top(8).w(season === "muertos" ? 12 : 10).h(season === "muertos" ? 14 : 12)
+        .text_color(colors[i % colors.length]).loop("top", { from: 8, to: 9.5, period: 1800 + (i % 4) * 300, easing: "ease-in-out" }));
+  }
+  if (season === "muertos") {
+    // On the first window's sill, where the agents' heads don't hide it.
+    const ox = wins[0].x + 4, oy = wins[0].y + wins[0].h + 4 - 30;
+    L.push(pic("ofrenda", ox, oy, 34, 30), div().absolute().left(ox + 5).top(oy + 7).w(3).h(6).rounded_full().bg("#FFC23D")
+      .loop("opacity", { from: 0.65, to: 1, period: 340, easing: "linear" }));
+  }
+
   // The little tree in the left corner grows with the work shipped today: a new branch at 1, 4, 8, 13, 19 and 26 tasks, blossoms
   // from 30. While someone has waited on you for a long time it droops: the branches sag and the leaves yellow.
   const shipped = Math.max(0, opts.shipped ?? 0), droop = Boolean(opts.droop);
   const stage = 1 + [1, 4, 8, 13, 19, 26].filter((n) => shipped >= n).length;
   L.push(pic(`tree-${stage}${droop ? "-droop" : stage === 7 && shipped >= 30 ? "-bloom" : ""}`, Lo.plant.x + 2, Lo.plant.y, Lo.plant.w, Lo.plant.h));
+  if (season === "xmas") [[11, 30], [15, 39], [22, 41], [27, 33], [19, 27], [24, 28], [13, 35]].forEach(([x, y], i) => L.push(div().absolute()
+    .left(Lo.plant.x + 2 + x - 1.2).top(Lo.plant.y + y - 1.2).size(2.4).rounded_full().bg(["#E5484D", "#F2C94C", "#5B8DEF", "#FFFFFF"][i % 4])
+    .loop("opacity", { from: 0.2, to: 1, period: 600 + i * 170, easing: "ease-in-out" }))); // NERDLAB: Christmas lights
 
   // The right corner: the water cooler (a bubble rises in its jug now and then), the shelf with the radio (notes float out while
   // the music plays) and the snake plant.
@@ -190,7 +234,9 @@ export function scene(W, H, opts = {}) {
   // to the left in the evening) and reaches further across the floor the lower it is.
   const half = (x1w - x0w) / 2;
   const slant = Math.round(Math.max(-1, Math.min(1, (x0w + half - bodyX) / half)) * 7), rows = Math.round(5 + (1 - Math.sin(Math.PI * ph.progress)) * 6);
-  for (const wn of wins) for (let i = 0; i < rows; i++) L.push(r(wn.x + Math.round(wn.w * 0.075) + i * slant, yH + 8 + i * 8, Math.round(wn.w * 0.85), 8, P.pool));
+  // NERDLAB: a cloud over the sun takes the light off the floor, slowly.
+  L.push(div().id("nerds-pools").absolute().left(0).top(0).w(W).h(H).opacity(covered ? 0.12 : 1).transition("opacity", { duration: 4000, easing: "ease-in-out" })
+    .children(wins.flatMap((wn) => Array.from({ length: rows }, (_, i) => r(wn.x + Math.round(wn.w * 0.075) + i * slant, yH + 8 + i * 8, Math.round(wn.w * 0.85), 8, P.pool)))));
 
   // NERDLAB: the lady (visitors.js) walks along the wall on the carpet, behind the desks: a bob and swapping legs while she walks,
   // a glass of water at the cooler, and drops from her watering can over a plant.
@@ -209,6 +255,41 @@ export function scene(W, H, opts = {}) {
       .child(walking ? figure.loop("top", { from: 0, to: -1.5, period: 260, easing: "ease-in-out" }) : figure)
       .children(drops));
   }
+
+  // NERDLAB: the kitten (visitors.js) plays along the back of the office: trotting legs while it moves, a leap at the
+  // butterfly fluttering ahead of it (which flies up out of reach), paws at its ball of yarn, a sit, or a nap with its z's.
+  for (const v of (opts.visitors ?? []).filter((x) => x.kind === "cat" && x.pose !== "desknap")) {
+    const d = v.dir < 0 ? "l" : "r", moving = v.pose === "run" || v.pose === "walk", beat = v.pose === "run" ? 300 : 480;
+    const cat = (p) => pic(`cat-${p}-${d}`, 0, 0, CAT_W, CAT_H);
+    const figure = div().absolute().left(0).top(0).w(CAT_W).h(CAT_H).children(moving
+      ? [cat("walk-a").loop("opacity", { from: 1, to: 0, period: beat, easing: "linear" }), cat("walk-b").loop("opacity", { from: 0, to: 1, period: beat, easing: "linear" })]
+      : [cat(v.pose)]);
+    const ahead = (w) => (v.dir < 0 ? -w - 2 : CAT_W + 2);
+    const extra = [];
+    if (v.play === "yarn") {
+      const ball = div().absolute().left(0).top(0).w(8).h(8).child(pic("yarn", 0, 0, 8, 8));
+      extra.push(div().absolute().left(ahead(8) - (v.pose === "bat" ? 6 * Math.sign(v.dir) : 0)).top(CAT_H - 8).w(8).h(8)
+        .child(v.pose === "bat" ? ball.loop("top", { from: 0, to: -5, period: 380, easing: "ease-out" }).loop("left", { from: 0, to: 5 * Math.sign(v.dir), period: 760, easing: "ease-in-out" }) : ball));
+    }
+    if (v.play === "butterfly") {
+      const wings = pic("butterfly", 0, 0, 8, 6).loop("height", { from: 6, to: 2, period: 170, easing: "ease-in-out" });
+      extra.push(div().id(`${v.id}-fly`).absolute().left(ahead(8)).top(v.pose === "leap" ? -30 : -12).w(8).h(6).transition("top", { duration: 500, easing: "ease-out" })
+        .child(div().absolute().left(0).top(0).w(8).h(6).child(wings).loop("top", { from: 0, to: -5, period: 900, easing: "ease-in-out" }).loop("left", { from: 0, to: 3, period: 1300, easing: "ease-in-out" })));
+    }
+    if (v.pose === "sleep") extra.push(...[0, 1, 2].map((i) => div().absolute().left((v.dir < 0 ? 2 : 22) + i * 3).top(6 - i * 5).text_size(5 + i).font_bold().text_color("#CDD6F4").child("z")
+      .loop("opacity", { from: 0.1, to: 1, period: 1400 + i * 400, easing: "ease-in-out" })));
+    const move = v.pose === "leap" ? { from: 0, to: -9, period: 800, easing: "ease-in-out" } : v.pose === "bat" ? { from: 0, to: -1, period: 380, easing: "ease-in-out" }
+      : moving ? { from: 0, to: v.pose === "run" ? -2 : -1, period: beat, easing: "ease-in-out" } : null;
+    const x = catSpot(v.x, Lo), sillOf = wins.find((wn) => x + CAT_W / 2 >= wn.x - 8 && x + CAT_W / 2 <= wn.x + wn.w + 8) ?? wins[0];
+    const y = v.y === "sill" ? sillOf.y + sillOf.h + 5 - CAT_H : v.y === "radio" ? rd.y + 5 - CAT_H : yH + 9 - CAT_H;
+    L.push(div().id(v.id).absolute().left(x).top(y).w(CAT_W).h(CAT_H)
+      .transition("left", { duration: Math.max(16, v.dur), easing: "linear" }).transition("top", { duration: 450, easing: "ease-out" })
+      .child(move ? figure.loop("top", move) : figure)
+      .children(extra));
+  }
+
+  // NERDLAB: at dusk and night the room is dim; the desks (main.js, drawn over this) have their lamps on.
+  if (ph.name === "night" || ph.name === "dusk") L.push(r(0, 0, W, H, ph.name === "night" ? "#060A2070" : "#0A0F2A38"));
 
   return div().absolute().left(0).top(0).w(W).h(H).overflow_hidden().children(L);
 }

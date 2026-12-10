@@ -103,7 +103,8 @@ const WOOD = "#C8955E", INK = "#2A1A14";
 
 // The paper chair (behind the character) and desk (in front of it) for an office desk of `height` (the figure's) and `width`.
 // The desk is cut from paper of `color` (the space's; wood without one), and `label` goes on a card taped to its front.
-export function castFurniture(height, width, { color, label } = {}) {
+// `lamp`: a lit desk lamp on its left end (evenings and nights). `laptop`: the closed laptop left on it (its owner is away).
+export function castFurniture(height, width, { color, label, lamp = false, laptop = false } = {}) {
   const { k, W, H, x0, y0 } = canvasBox(height, width, 0.5, DESK_SCALE);
   const chair = image(`${DIR}/chair.svg`).absolute().left(x0).top(y0).w(W).h(H);
   const c = /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : WOOD;
@@ -121,15 +122,21 @@ export function castFurniture(height, width, { color, label } = {}) {
     ...cut(3, 83, 114, 8, c, 2), box(3, 83, 114, 2.4, shade(c, 0.3)),
     ...cut(9, 91, 102, 19, shade(c, -0.22)), box(9, 91, 102, 3, "#00000026"),
     ...card,
+    ...(laptop ? [image(`${DIR}/laptop-closed.svg`).absolute().left(0).top(0).w(W).h(H)] : []),
+    ...(lamp ? [image(`${DIR}/lamp.svg`).absolute().left(0).top(0).w(W).h(H)] : []),
   ]);
   return { chair, desk };
 }
 
 // One mood (duck.js names) of a character, `height` px tall, inside a box `width` wide whose body centre sits at `center` (0..1).
+// NERDLAB: after "desk", the species may carry flags: "away" (out at the cooler, on legs, without the laptop; "walk" while
+// on the way), "tired" (hours of work: bags under the eyes, slower blinks, a stretch now and then), "night" (the open
+// laptop's screen lights the face) and "look-l"/"look-r" (the head turned to a neighbour).
 export function castFigure(m, height, { species, still = false, pace = 1, width, center }) {
-  const [, id0, prog, place] = String(species).split(":");
+  const [, id0, prog, ...flagList] = String(species).split(":");
+  const flags = new Set(flagList);
   const id = CAST_IDS.includes(id0) ? id0 : CAST_IDS[0];
-  const atDesk = place === "desk";
+  const atDesk = flags.has("desk"), away = flags.has("away"), tired = flags.has("tired") && !still;
   const { k, W, H, x0, y0 } = canvasBox(height, width, atDesk ? 0.5 : center, atDesk ? DESK_SCALE : SCALE);
   const fast = (ms) => Math.max(100, Math.round(ms / Math.max(1, Math.min(2, pace))));
   const pic = (path) => image(`${DIR}/${path}`).absolute().left(0).top(0).w(W).h(H);
@@ -148,8 +155,17 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
 
   const face = typing ? "work" : waving ? "ask" : cheer ? "joy" : asleep ? "sleep" : "rest";
   const back = [], front = [], over = [];
+  // A spike of opacity: Herdr clamps it to 0..1, so a swing from far below 0 to 2 shows the layer only for about `ms`
+  // around the top of each `period`; `hide` is the opposite (shown except then).
+  const spike = (el, period, ms, hide = false) => (still ? (hide ? el : null)
+    : el.loop("opacity", hide ? { from: (2 * period) / ms - 1, to: -1, period, easing: "linear" } : { from: 2 - (2 * period) / ms, to: 2, period, easing: "linear" }));
   if (typing) {
-    front.push(bob(mine("arm-work-l"), 2.6, fast(300)), bob(mine("arm-work-r"), 2.6, fast(300), true));
+    const arms = [bob(mine("arm-work-l"), 2.6, fast(300)), bob(mine("arm-work-r"), 2.6, fast(300), true)];
+    // Tired: every 26 s it stops typing for a stretch, arms up, for about 1.6 s.
+    if (tired) {
+      front.push(...arms.map((a) => spike(a, 26000, 1600, true)));
+      back.push(...[spike(mine("arm-cheer-l"), 26000, 1600), spike(mine("arm-cheer-r"), 26000, 1600)].filter(Boolean));
+    } else front.push(...arms);
   } else if (waving) {
     back.push(bob(mine("arm-wave"), urgent ? 5 : 3.5, urgent ? 260 : 520));
     front.push(mine("arm-rest-l"));
@@ -167,17 +183,40 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
 
   // The head nods while typing, tilts while asking, breathes when resting.
   const headMove = typing ? [1.2, fast(1400)] : waving ? [1.6, urgent ? 400 : 900] : asleep || face === "rest" ? [1, 2600] : [0, 0];
-  let head = bob(mine(`head-${face}`), ...headMove);
+  // NERDLAB: open eyes blink now and then. The closed-eyes head lies over the open one, its opacity swung from far below 0
+  // to 2: Herdr clamps it to 0..1, so it shows for ~200 ms at the top of each swing. Each character has its own period
+  // (3.9 to 8.3 s), so a room never blinks together.
+  // Tired eyes blink slower and stay shut longer (~450 ms).
+  const blinkMs = (3900 + CAST_IDS.indexOf(id) * 230) * (tired ? 1.5 : 1);
+  const lids = !still && ["work", "ask", "rest"].includes(face) ? [spike(mine(`head-${face}-blink`), blinkMs, tired ? 450 : 200)] : [];
+  const look = flags.has("look-l") ? -2.5 : flags.has("look-r") ? 2.5 : 0;
+  let head = bob(div().absolute().left(look * k).top(0).w(W).h(H).children([mine(`head-${face}`), ...(tired ? [pic("bags.svg")] : []), ...lids]), ...headMove);
   if (m === "urge" && !still) head = div().absolute().left(0).top(0).w(W).h(H).child(head.left(0)).loop("left", { from: -1.2 * k, to: 1.2 * k, period: 140 });
 
   // The body: arms behind, torso, head. It hops as a whole when cheering.
-  const body = div().absolute().left(0).top(0).w(W).h(H).children([...back, mine("torso"), head]);
-  const laptop = typing || waving || cheer ? [pic("laptop.svg"), logo] : [pic("laptop-closed.svg")];
+  // Away at the cooler it stands on its legs (striding on the way); the laptop stays on the desk.
+  const legs = !away ? [] : flags.has("walk") && !still
+    ? [pic("legs-a.svg").loop("opacity", { from: 1, to: 0, period: 520, easing: "linear" }), pic("legs-b.svg").loop("opacity", { from: 0, to: 1, period: 520, easing: "linear" })]
+    : [pic("legs.svg")];
+  const open = (typing || waving || cheer) && !away;
+  // At night the open screen lights the face with a soft blue.
+  const glow = flags.has("night") && open ? [div().absolute().left(44 * k).top((40 - VB_Y) * k).w(32 * k).h(17 * k).rounded_full().bg("#B9D2FF30")] : [];
+  const body = div().absolute().left(0).top(0).w(W).h(H).children([...legs, ...back, mine("torso"), head, ...glow]);
+  // NERDLAB: while typing, the screen shows lines of code in the program's color scrolling (up and back: loops ping-pong)
+  // and a blinking cursor, instead of the logo.
+  const ink = LOGO[prog] ?? LOGO.crab, inks = [ink, "#89B4FA", "#A6E3A1", ink, "#F9E2AF", "#CBA6F7"];
+  const code = [70, 45, 85, 30, 60, 75, 40, 55, 90, 35, 65, 50, 80, 45];
+  const screen = typing && !away ? [div().absolute().left(45 * k).top((63 - VB_Y) * k).w(30 * k).h(18.5 * k).rounded(1.5 * k).overflow_hidden().bg("#1B1E33")
+    .child(div().absolute().left(2 * k).top(0).w(26 * k).h(code.length * 3 * k)
+      .children(code.map((w, i) => div().absolute().left(((i % 3) * 2.5) * k).top((1.5 + i * 3) * k).w((w / 100) * 20 * k).h(1.5 * k).rounded(0.75 * k).bg(inks[i % inks.length])))
+      .when(!still, (el) => el.loop("top", { from: 0, to: -(code.length * 3 - 18) * k, period: fast(4200), easing: "linear" })))
+    .child(div().absolute().left(25 * k).top(14.5 * k).w(1.6 * k).h(2.4 * k).bg("#F4F1EA").when(!still, (el) => el.loop("opacity", { from: -1, to: 2, period: 1000, easing: "linear" })))] : [];
+  const laptop = away ? [] : open ? [pic("laptop.svg"), ...(screen.length ? screen : [logo])] : [pic("laptop-closed.svg")];
 
   return div().relative().flex_none().w(width).h(height)
     .child(div().absolute().left(x0).top(y0).w(W).h(H)
       .child(cheer && !still ? body.loop("top", { from: 0, to: -4.5 * k, period: 360 }) : body)
       .children(laptop)
-      .children(front)
+      .children(front.filter(Boolean))
       .children(over));
 }
