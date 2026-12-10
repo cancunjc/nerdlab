@@ -131,7 +131,8 @@ export function castFurniture(height, width, { color, label, lamp = false, lapto
 // One mood (duck.js names) of a character, `height` px tall, inside a box `width` wide whose body centre sits at `center` (0..1).
 // NERDLAB: after "desk", the species may carry flags: "away" (out at the cooler, on legs, without the laptop; "walk" while
 // on the way), "tired" (hours of work: bags under the eyes, slower blinks, a stretch now and then), "night" (the open
-// laptop's screen lights the face) and "look-l"/"look-r" (the head turned to a neighbour).
+// laptop's screen lights the face), "look-l"/"look-r" (the head turned to a neighbour) and "clap" (it claps for that
+// neighbour, who just finished: whatever it was doing, it stops to clap, smiling).
 export function castFigure(m, height, { species, still = false, pace = 1, width, center }) {
   const [, id0, prog, ...flagList] = String(species).split(":");
   const flags = new Set(flagList);
@@ -146,20 +147,25 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   const blink = (el, period) => (still ? el : el.loop("opacity", { from: 0.25, to: 1, period }));
   const logo = div().absolute().left(56.8 * k).top((68.8 - VB_Y) * k).size(Math.max(2, 6.4 * k)).rounded_full().bg(LOGO[prog] ?? LOGO.crab);
 
-  const typing = m === "stab";
-  const waving = m === "angry" || m === "scowl";
+  const clap = flags.has("clap") && !away;
+  const typing = m === "stab" && !clap;
+  const waving = (m === "angry" || m === "scowl") && !clap;
   const urgent = m === "scowl";
-  const cheer = m === "happy";
+  const cheer = m === "happy" && !clap;
   // Idle 5 min or more ("urge") just keeps sleeping, like "snooze": no alarm.
-  const asleep = m === "snooze" || m === "urge";
+  const asleep = (m === "snooze" || m === "urge") && !clap;
 
-  const face = typing ? "work" : waving ? "ask" : cheer ? "joy" : asleep ? "sleep" : "rest";
+  const face = typing ? "work" : waving ? "ask" : cheer || clap ? "joy" : asleep ? "sleep" : "rest";
   const back = [], front = [], over = [];
   // A spike of opacity: Herdr clamps it to 0..1, so a swing from far below 0 to 2 shows the layer only for about `ms`
   // around the top of each `period`; `hide` is the opposite (shown except then).
   const spike = (el, period, ms, hide = false) => (still ? (hide ? el : null)
     : el.loop("opacity", hide ? { from: (2 * period) / ms - 1, to: -1, period, easing: "linear" } : { from: 2 - (2 * period) / ms, to: 2, period, easing: "linear" }));
-  if (typing) {
+  if (clap) {
+    // Hands apart and together, swapped sharply (opacity swung past 0..1, which Herdr clamps), about three claps a second.
+    front.push(...(still ? [mine("arm-clap-shut")] : [mine("arm-clap-open").loop("opacity", { from: 2, to: -1, period: 170, easing: "linear" }),
+      mine("arm-clap-shut").loop("opacity", { from: -1, to: 2, period: 170, easing: "linear" })]));
+  } else if (typing) {
     const arms = [bob(mine("arm-work-l"), 2.6, fast(300)), bob(mine("arm-work-r"), 2.6, fast(300), true)];
     // Tired: every 26 s it stops typing for a stretch, arms up, for about 1.6 s.
     if (tired) {
@@ -182,7 +188,7 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   }
 
   // The head nods while typing, tilts while asking, breathes when resting.
-  const headMove = typing ? [1.2, fast(1400)] : waving ? [1.6, urgent ? 400 : 900] : asleep || face === "rest" ? [1, 2600] : [0, 0];
+  const headMove = clap ? [0.8, 340] : typing ? [1.2, fast(1400)] : waving ? [1.6, urgent ? 400 : 900] : asleep || face === "rest" ? [1, 2600] : [0, 0];
   // NERDLAB: open eyes blink now and then. The closed-eyes head lies over the open one, its opacity swung from far below 0
   // to 2: Herdr clamps it to 0..1, so it shows for ~200 ms at the top of each swing. Each character has its own period
   // (3.9 to 8.3 s), so a room never blinks together.
@@ -198,7 +204,7 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   const legs = !away ? [] : flags.has("walk") && !still
     ? [pic("legs-a.svg").loop("opacity", { from: 1, to: 0, period: 520, easing: "linear" }), pic("legs-b.svg").loop("opacity", { from: 0, to: 1, period: 520, easing: "linear" })]
     : [pic("legs.svg")];
-  const open = (typing || waving || cheer) && !away;
+  const open = ["stab", "angry", "scowl", "happy"].includes(m) && !away;
   // At night the open screen lights the face with a soft blue.
   const glow = flags.has("night") && open ? [div().absolute().left(44 * k).top((40 - VB_Y) * k).w(32 * k).h(17 * k).rounded_full().bg("#B9D2FF30")] : [];
   const body = div().absolute().left(0).top(0).w(W).h(H).children([...legs, ...back, mine("torso"), head, ...glow]);

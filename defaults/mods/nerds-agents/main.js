@@ -1892,7 +1892,7 @@ export default class Agents extends View {
     const posOf = new Map();
     // Every seated desk's spot (NERDLAB: for the neighbours who cheer a finished desk).
     const deskAt = seated.map((x) => { const o = this.petpos[x.address]; return x.address === dragging && o ? [o[0] * sz.width, o[1] * sz.height] : cellXY(cellOf.get(x.address)); });
-    // NERDLAB: when a desk finishes, its neighbours in the row turn to it and cheer for a few seconds.
+    // NERDLAB: when a desk finishes, its neighbours in the row turn to it and clap for a few seconds.
     const cheerLook = new Map();
     this.cheerEnd = 0;
     seated.forEach((d, i) => {
@@ -1944,7 +1944,7 @@ export default class Agents extends View {
       const away = Boolean(out) && now < out.until, walking = Boolean(out) && (now < out.at + BREAK_WALK || now >= out.until);
       const dx = Math.round(wallLo.cooler.x - petW * 0.78 - left), dy = Math.round(horizon + 2 - PET * 1.12 - top);
       const flags = ["desk", out ? "away" : null, walking ? "walk" : null, a.status === "working" && waited >= TIRED_MS ? "tired" : null,
-        evening ? "night" : null, cheerLook.get(a.address) ?? null].filter(Boolean);
+        evening ? "night" : null, cheerLook.get(a.address) ?? null, cheerLook.has(a.address) ? "clap" : null].filter(Boolean);
       if (!this.sleepyDesk && (isSnooze || isUrge) && !out) this.sleepyDesk = { addr: a.address, x: left + petW / 2 };
       // NERDLAB: the desk in its space's color (as nerds-spaces frames that space) with the space's name on a card.
       const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), label: a.space_name, lamp: evening, laptop: Boolean(out) });
@@ -1959,7 +1959,7 @@ export default class Agents extends View {
           .left(away ? dx : 0).top(away ? dy : 0)
           // Glide out and back, but not while it is being dragged, so it follows the pointer exactly.
           .when(this.drag?.addr !== a.address, (el) => el.transition("left", BREAK_WALK).transition("top", BREAK_WALK))
-          .child(figureFor(a.space_name, out ? "idle" : isNudged || cheerLook.has(a.address) ? "done" : a.status, PET, unseen, `${castSpecies(a, speciesOf(progOf(a)))}:${flags.join(":")}`, pace)))
+          .child(figureFor(a.space_name, out ? "idle" : isNudged ? "done" : a.status, PET, unseen, `${castSpecies(a, speciesOf(progOf(a)))}:${flags.join(":")}`, pace)))
         // Shipped: pixel confetti rains over the desk until someone looks at it.
         .when(a.status === "done", (el) => el.children([["#f9e2af", 0.10, 900], ["#f38ba8", 0.22, 1300], ["#a6e3a1", 0.34, 1000], ["#89b4fa", 0.46, 1500], ["#cba6f7", 0.58, 1100], ["#fab387", 0.70, 1400], ["#94e2d5", 0.82, 950]]
           .map(([c, fx0, p], j) => div().absolute().left(petW * fx0).top(-20).w(4).h(4).bg(c).loop("top", { from: -22 - (j % 3) * 6, to: PET * 0.55, period: p, easing: "linear" }))))
