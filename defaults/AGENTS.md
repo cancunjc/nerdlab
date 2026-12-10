@@ -212,7 +212,9 @@ open. Other agent groups fold for the current session.
 Herdr also ships `terminals` ("Terminals", with tabs in the title bar and
 a space picker), `win98` ("Herdr 98", a desktop in the `win98` mod) and
 `nerds` (NerdLab: a paper-cutout office of agents; the first-run layout, with the
-`claude_subagents` option that adds Claude Code hooks so sub-agents show as interns).
+`claude_subagents` option that adds Claude Code hooks so sub-agents show as interns;
+its TEAM button in the tab bar moves the office from under the spaces to its own
+resizable `team` panel beside the sidebar, and back).
 Add a layout by writing a new file. The Files panel supports Windows folder paths with spaces,
 parentheses and apostrophes, and preserves Unicode file and folder names
 (including Chinese). Directory links expand as folders; their contents load

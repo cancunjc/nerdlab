@@ -102,7 +102,10 @@
               "id": "agents",
               "type": "block",
               "content": {
-                "mod": "nerds-agents"
+                "mod": "nerds-agents",
+                "props": {
+                  "dock": "sidebar"
+                }
               },
               "size": {
                 "weight": 1
@@ -137,6 +140,37 @@
       },
       "radius": 0,
       "resizable": false
+    },
+    {
+      "id": "team",
+      "type": "column",
+      "children": [
+        {
+          "id": "team-agents",
+          "type": "block",
+          "content": {
+            "mod": "nerds-agents",
+            "props": {
+              "dock": "team"
+            }
+          },
+          "size": {
+            "weight": 1
+          }
+        }
+      ],
+      "size": {
+        "px": 380
+      },
+      "min": 268,
+      "max": 900,
+      "background": "#181825",
+      "border": {
+        "width": 1,
+        "color": "#313244"
+      },
+      "radius": 0,
+      "hidden": true
     },
     {
       "id": "work",

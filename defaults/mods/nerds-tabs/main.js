@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
 import { nerdlabPanels, nerdlabColorBar } from "./nerdlab.js"; // NERDLAB: Git/Usage panels and tab color
 
 function find(node, id) {
@@ -230,14 +230,31 @@ export default class Tabs extends View {
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const enabled = nerdlabPanels(shared("workspace.panels") ?? ["files", "changes"], root); // NERDLAB: Git/Usage panels
     this.syncPanel(space, panel, body, enabled);
+    // NERDLAB: Team moves the office (nerds-agents) from under the spaces to its own panel beside the sidebar.
+    const team = find(root, "team"), teamOn = Boolean(team && !team.hidden);
+    const toggleTeam = () => {
+      if (teamOn) {
+        run("layout.hide", { id: "team" });
+        run("layout.show", { id: "agents" });
+        run("layout.resize", { id: "spaces", px: shared("nerds.spacesPx") ?? 104 });
+      } else {
+        // The spaces take the sidebar's free height; remember their height for the way back.
+        const px = find(root, "spaces")?.size?.px;
+        if (px) setShared("nerds.spacesPx", px);
+        run("layout.hide", { id: "agents" });
+        run("layout.resize", { id: "spaces", weight: 1 });
+        run("layout.show", { id: "team" });
+      }
+    };
     const panelButton = (id, text) => {
-      const on = panel && !panel.hidden && body?.active === id;
+      const on = id === "team" ? teamOn : panel && !panel.hidden && body?.active === id;
       return h_flex().id(`panel-${id}`).relative().h(28).pl(9).pr(11).pt(4).pb(6).flex_none().items_center()
         .children([...box(on ? t.muted : t.raised, on ? t.raised : t.chrome, t.surface), ...(on ? [div().absolute().left(8).right(10).bottom(4).h(2).bg(t.accent)] : [])])
         .font_family(MONO).font_bold().text_size(10).text_color(on ? t.foreground : t.muted).hover(s => s.text_color(t.foreground))
         .on_mouse_down("left", stop)
         .on_click(() => {
-          if (on) run("layout.hide", { id: "panel" });
+          if (id === "team") toggleTeam();
+          else if (on) run("layout.hide", { id: "panel" });
           else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
         })
         .child(text.toUpperCase());
@@ -260,6 +277,7 @@ export default class Tabs extends View {
           .flex().items_center().child(item(shown[d.i], d.i))))))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
       .child(div().flex_1().h_full())
+      .when(Boolean(team), el => el.child(panelButton("team", "Team"))) // NERDLAB: Team panel
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes")))
       .when(enabled.includes("git"), el => el.child(panelButton("git", "Git"))) // NERDLAB: Git panel

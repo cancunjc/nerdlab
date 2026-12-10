@@ -40,6 +40,31 @@ const box = (frame, fill, shadow) => [
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
+// NERDLAB: the office sits under the spaces (dock "sidebar") or in the Team panel (dock "team", node "team").
+// Hidden copies stay alive, so only the docked one on screen works; a copy without a dock always works.
+const awakeIn = (dock) => { const team = find(layout(), "team"); return (dock === "team") === Boolean(team && !team.hidden); };
+
+// A cx whose timers and tasks (and theirs, all the way down) land in `tasks`, to cancel them at once.
+// Timer ticks also skip while `awake()` is false, so two copies never overlap during a switch.
+function tracked(cx, tasks, awake) {
+  const keep = (task) => {
+    if (tasks.length > 200) tasks.splice(0, tasks.length, ...tasks.filter((x) => !x.is_done()));
+    tasks.push(task);
+    return task;
+  };
+  const wrap = (body) => (c) => body(tracked(c, tasks, awake));
+  const tick = (body) => (c) => { if (awake()) return body(tracked(c, tasks, awake)); };
+  const timer = {
+    every: (ms, body, opts) => keep(cx.timer.every(ms, tick(body), opts)),
+    after: (ms, body, opts) => keep(cx.timer.after(ms, tick(body), opts)),
+  };
+  return new Proxy(cx, {
+    get: (target, key) => key === "timer" ? timer
+      : key === "spawn" ? (body, opts) => keep(target.spawn(wrap(body), opts))
+      : typeof target[key] === "function" ? target[key].bind(target) : target[key],
+  });
+}
+
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
 function toggleSidebar() {
   const width = find(layout(), "sidebar")?.size?.px;
@@ -343,6 +368,24 @@ export default class Agents extends View {
     if (props()?.needsYou || props()?.workload || props()?.today) return;
     if (props()?.sortMenu) return;
     if (props()?.figures) { this.editor = new Editor(cx); return; }
+    // NERDLAB: a docked copy starts when it comes on screen and stops when it leaves (see awakeIn).
+    const dock = props()?.dock;
+    if (!dock) return this.start(cx);
+    this.awake = false;
+    this.tasks = [];
+    const check = (cx) => {
+      const on = awakeIn(dock);
+      if (on === this.awake) return;
+      this.awake = on;
+      if (on) this.start(tracked(cx, this.tasks, () => awakeIn(dock)));
+      else for (const task of this.tasks.splice(0)) task.cancel();
+      cx.notify();
+    };
+    check(cx);
+    cx.timer.every(300, check);
+  }
+
+  start(cx) {
     // Figure sets come from ~/.config/herdr-app/pond-agents.json; hand edits show within seconds.
     this.file = {};
     const reload = (cx) => cx.spawn(async (cx) => {
@@ -368,7 +411,7 @@ export default class Agents extends View {
       if (!linked) return;
       this.linkedSessions = new linked.SessionHistory();
       cx.timer.every(5000, (cx) => {
-        if (!narrow()) this.linkedSessions.refresh(cx, true);
+        if (props()?.dock === "team" || !narrow()) this.linkedSessions.refresh(cx, true);
       });
       cx.notify();
       await linked.setupGeminiSessionHook?.();
@@ -1549,7 +1592,8 @@ export default class Agents extends View {
     if (props()?.workload) return this.workloadView(t);
     if (props()?.today) return this.todayView(t);
     if (this.editor) return this.editor.render(cx);
-    const collapsed = narrow();
+    if (props()?.dock && !this.awake) return div(); // NERDLAB: the office's other, hidden copy idles
+    const collapsed = props()?.dock !== "team" && narrow(); // NERDLAB: the Team panel is never the rail
     const sort = sortOf();
     let list = agents();
     const everyone = list;
