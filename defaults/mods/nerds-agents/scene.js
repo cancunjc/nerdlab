@@ -1,6 +1,6 @@
 // The Nerds office, seen from the front, in cut paper like the cast: an indigo wall with two windows onto a paper city, a clock
 // and a sign between them, a whiteboard under them (drawn by main.js), a little tree in the left corner and, on the right, the
-// water cooler, a shelf with the radio and a snake plant (a Christmas pine at Christmas); a striped carpet. Props are SVG cut-outs (office/*.svg, written by
+// water cooler, a shelf with the radio and a snake plant (Christmas pines in both corners at Christmas); a striped carpet. Props are SVG cut-outs (office/*.svg, written by
 // scripts/build-office.mjs); what changes with the hour or the work (sky, city, clock hands, the sign) is drawn here.
 import { div, image, svg } from "gpui-kit";
 import { ladySpot, LADY_H, catSpot, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO, the lady with the water and the kitten
@@ -179,7 +179,7 @@ export function scene(W, H, opts = {}) {
   }
 
   // NERDLAB: the season on the wall, under the ceiling (away from the clock): Christmas (Dec 1 to Jan 6) a garland with blinking
-  // bulbs, lights on the tree and snow some days; Día de Muertos (Oct 28 to Nov 2) papel picado and an ofrenda with a candle;
+  // bulbs, Christmas pines in both corners and snow some days; Día de Muertos (Oct 28 to Nov 2) papel picado and an ofrenda with a candle;
   // fiestas patrias (Sep 1 to 16) tricolor pennants.
   const mo = now.getMonth(), dd = now.getDate();
   const season = mo === 11 || (mo === 0 && dd <= 6) ? "xmas" : (mo === 9 && dd >= 28) || (mo === 10 && dd <= 2) ? "muertos" : mo === 8 && dd <= 16 ? "patrias" : null;
@@ -208,27 +208,31 @@ export function scene(W, H, opts = {}) {
   // from 30. While someone has waited on you for a long time it droops: the branches sag and the leaves yellow.
   const shipped = Math.max(0, opts.shipped ?? 0), droop = Boolean(opts.droop);
   const stage = 1 + [1, 4, 8, 13, 19, 26].filter((n) => shipped >= n).length;
-  L.push(pic(`tree-${stage}${droop ? "-droop" : stage === 7 && shipped >= 30 ? "-bloom" : ""}`, Lo.plant.x + 2, Lo.plant.y, Lo.plant.w, Lo.plant.h));
-  if (season === "xmas") [[11, 30], [15, 39], [22, 41], [27, 33], [19, 27], [24, 28], [13, 35]].forEach(([x, y], i) => L.push(div().absolute()
-    .left(Lo.plant.x + 2 + x - 1.2).top(Lo.plant.y + y - 1.2).size(2.4).rounded_full().bg(["#E5484D", "#F2C94C", "#5B8DEF", "#FFFFFF"][i % 4])
-    .loop("opacity", { from: 0.2, to: 1, period: 600 + i * 170, easing: "ease-in-out" }))); // NERDLAB: Christmas lights
+  // NERDLAB: a big Christmas pine (office/pine.svg, 80 x 150 units, its trunk at x 40) with its left edge at `px`, standing on the
+  // floor: baubles, gold tinsel, a star and blinking bulbs along the tinsel. At Christmas one stands in each corner, half of it
+  // past the edge.
+  const pineH = Math.max(110, Math.min(200, Lo.base - 8)), pk = pineH / 150;
+  const pine = (px) => {
+    const py = Lo.base + 4 - pineH;
+    L.push(pic("pine", px, py, 80 * pk, pineH));
+    // Along each tier's tinsel (a curve from y to y + 7 at the middle and back, half width hw), in tree units.
+    const bulbs = [[106.5, 21.7], [79.2, 17.4], [53.4, 12.2], [29.7, 7.8]].flatMap(([y, hw]) => Array.from({ length: 8 }, (_, i) => {
+      const t = (i + 1) / 9;
+      return [40 - hw + 2 * hw * t, y + 14 * t * (1 - t) + 1.8];
+    }));
+    bulbs.forEach(([x, y], i) => { const bx = px + x * pk; if (bx > 0 && bx < W) L.push(div().absolute().left(bx - 1.4).top(py + y * pk - 1.4).size(2.8).rounded_full()
+      .bg(["#FF5A5A", "#FFD23F", "#7FB2FF", "#FFFFFF", "#7CE38B"][i % 5]).loop("opacity", { from: 0.15, to: 1, period: 500 + (i % 7) * 150, easing: "ease-in-out" })); });
+  };
+  // NERDLAB: at Christmas the pine takes the little tree's place (the clock still has today's count).
+  if (season === "xmas") pine(pineH * 0.32 - 80 * pk);
+  else L.push(pic(`tree-${stage}${droop ? "-droop" : stage === 7 && shipped >= 30 ? "-bloom" : ""}`, Lo.plant.x + 2, Lo.plant.y, Lo.plant.w, Lo.plant.h));
 
   // The right corner: the water cooler (a bubble rises in its jug now and then), the shelf with the radio (notes float out while
   // the music plays) and the snake plant.
   const { cooler: c, radio: rd, shelf: sh, plant2: p2 } = Lo;
   // NERDLAB: at Christmas a big pine stands in the corner instead of the snake plant, half of it past the right edge and behind
-  // the cooler: baubles, gold tinsel, a star and blinking bulbs along the tinsel.
-  if (season === "xmas") {
-    const ph = Math.max(110, Math.min(200, Lo.base - 8)), k = ph / 150, px = W - ph * 0.32, py = Lo.base + 4 - ph;
-    L.push(pic("pine", px, py, 80 * k, ph));
-    // Along each tier's tinsel (pine.svg: a curve from y to y + 7 at the middle and back, half width hw), in tree units.
-    const bulbs = [[106.5, 21.7], [79.2, 17.4], [53.4, 12.2], [29.7, 7.8]].flatMap(([y, hw]) => Array.from({ length: 8 }, (_, i) => {
-      const t = (i + 1) / 9;
-      return [40 - hw + 2 * hw * t, y + 14 * t * (1 - t) + 1.8];
-    }));
-    bulbs.forEach(([x, y], i) => { if (px + x * k < W) L.push(div().absolute().left(px + x * k - 1.4).top(py + y * k - 1.4).size(2.8).rounded_full()
-      .bg(["#FF5A5A", "#FFD23F", "#7FB2FF", "#FFFFFF", "#7CE38B"][i % 5]).loop("opacity", { from: 0.15, to: 1, period: 500 + (i % 7) * 150, easing: "ease-in-out" })); });
-  }
+  // the cooler.
+  if (season === "xmas") pine(W - pineH * 0.32);
   L.push(pic("cooler", c.x, c.y, c.w, c.h),
     // Loop values are kept small and relative to a normally placed lane: Herdr doesn't scale loop values by the zoom.
     div().absolute().left(c.x + 10).top(c.y + 3).w(2).h(18).child(div().absolute().left(0).top(16).size(2.5).rounded_full().bg("#E6F2FB").loop("top", { from: 16, to: 0, period: 2600, easing: "ease-in" })),
