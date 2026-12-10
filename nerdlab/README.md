@@ -24,6 +24,22 @@ arranque NerdLab copia `%APPDATA%\herdrpromax` a `%APPDATA%\nerdlab` con los nom
 Requiere Rust 1.95.0 (fijado en `rust-toolchain.toml`), zig 0.16.0 y el
 submódulo `vendor/ghostty`, y libclang (`LIBCLANG_PATH`) para `bindgen`.
 
+Entorno en Windows (lo que hay que instalar una vez):
+
+- **Rust** con [rustup](https://rustup.rs) (target msvc). La versión 1.95.0 se
+  instala sola al compilar, por `rust-toolchain.toml`.
+- **VS Build Tools** con «Desarrollo para el escritorio con C++» (herramientas
+  x64 y Windows SDK). `build.ps1` carga solo el entorno x64 de la instalación
+  que lo tenga completo; si `link.exe` falla con LNK1104 `libcmt.lib`, a esa
+  instalación le faltan las librerías x64.
+- **zig 0.16.0** en el `PATH` (o la ruta del exe en `$env:ZIG`).
+- **libclang** (18.x funciona; p. ej. `pip install libclang` trae
+  `clang\native\libclang.dll`) y la variable de usuario `LIBCLANG_PATH`
+  apuntando a la carpeta del dll. Sin ella falla con «Unable to find libclang».
+- `vendor/ghostty`: con git, `git submodule update --init --recursive`.
+
+La primera compilación tarda bastante (compila libghostty-vt con zig y GPUI).
+
 Para probar sin tocar tu Herdr real (carpeta de datos, config, estado y sesión
 de herdr-core propios, en `%TEMP%\nerdlab-home`):
 
