@@ -13,8 +13,9 @@
 //   first pages as soon as they're drawn, the rest follow; a file opened again
 //   unchanged shows the pages drawn before. HTML Preview (web.ps1): Microsoft
 //   Edge shows the editor's text in a window the preview's size, so the page's
-//   responsive rules apply, and it's drawn again when the panel's width changes;
-//   the header's arrow opens it in the default browser.
+//   responsive rules apply, and it's drawn again when the panel's width changes:
+//   web.ps1 stays up as a small local server with Edge open, so the part in
+//   sight shows in a moment; the header's arrow opens it in the default browser.
 // - Word and PowerPoint files show as pages too: Microsoft Office (or
 //   LibreOffice) turns them into a PDF first, read-only and with macros off.
 //   Excel files (sheets.ps1, no Office needed for .xlsx) and CSV/TSV show as
@@ -235,12 +236,29 @@ const ops = {
       pdf: out.pdf, modified: out.modified, stamp };
   },
   // An HTML page (the editor's text) as a browser `width` × `height` shows it, in strips.
-  async web(abs, text, width, height) {
-    const stamp = String(Date.now()), dir = native(previewDir()), file = `${dir}\\${stamp}.html`;
-    await ps(`New-Item -ItemType Directory -Force -Path ${q(dir)} | Out-Null`);
-    await writeTextFile(file, pageCopy(text, abs), null);
-    const out = await script("web.ps1", ["-Html", file, "-Out", dir, "-Stamp", stamp, "-Width", String(width), "-Height", String(height)]);
-    return { list: out.pages.map((name) => `mods/${SELF}/.preview/${name}`), ratios: out.ratios, total: out.pages.length, stamp };
+  // The same text keeps its copy, so Edge (which stays open) only lays it out again.
+  // `from`, `max` and `stamp` as for pages: the strips in sight first, then the rest.
+  async web(abs, text, width, height, { from = 0, max = MOST_PAGES, stamp = String(Date.now()) } = {}) {
+    const dir = native(previewDir());
+    let file = bus.webPage?.abs === abs && bus.webPage.text === text ? bus.webPage.file : null;
+    if (!file) {
+      file = `${dir}\\${stamp}.html`;
+      await webServer(false); // it makes the folder
+      await writeTextFile(file, pageCopy(text, abs), null);
+      bus.webPage = { abs, text, file };
+    }
+    const ask = async (fresh) => {
+      const { port, token } = await webServer(fresh);
+      const query = Object.entries({ token, html: file, width, height, from, max, stamp })
+        .map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("&");
+      return exec("curl.exe", ["-s", "-S", "--max-time", "90", `http://127.0.0.1:${port}/?${query}`], { timeout: 100000 });
+    };
+    let r = await ask(false);
+    if ([7, 52, 56].includes(r.code)) r = await ask(true); // the server is gone (idle, or the app restarted): start it again
+    if (r.code !== 0) throw new Error((r.stderr || r.stdout || "curl failed").trim().split(/\r?\n/)[0]);
+    const out = JSON.parse(r.stdout.trim());
+    if (out.error) throw new Error(out.error);
+    return { list: out.pages.map((name) => `mods/${SELF}/.preview/${name}`), ratios: out.ratios, total: out.total, stamp };
   },
   // A spreadsheet's sheets as rows of text: { sheets: [{ name, rows, more }] }.
   async sheets(abs) {
@@ -260,6 +278,12 @@ async function fastDirectory(path) {
   const entry = (dir) => (name) => ({ name, dir });
   return [...lines.slice(0, split).filter(n => n && n !== ".git").map(entry(true)),
     ...lines.slice(split + 1).filter(Boolean).map(entry(false))].slice(0, 501);
+}
+
+// The HTML preview's server (web.ps1): started once per app run, asked with curl after.
+function webServer(fresh) {
+  if (fresh) bus.web = null;
+  return bus.web ??= script("web.ps1", ["-Start", "-Out", native(previewDir())]).catch((e) => { bus.web = null; throw e; });
 }
 
 // Runs one of this mod's scripts and reads the JSON it prints.
@@ -405,6 +429,7 @@ export default class ProFiles extends Files {
     });
     if (!checking() && local(null)) {
       bus.pages = new Map(); // native absolute path → { width, text, modified, pages }: previews drawn whole
+      bus.webPage = null; // { abs, text, file }: the HTML copy Edge has open
       ps(`Remove-Item -Path ${q(native(previewDir()) + "\\*")} -Force -Recurse -ErrorAction SilentlyContinue`).catch(() => {});
     }
     if (!checking() && local(null) && bus.editors === undefined) {
@@ -921,14 +946,18 @@ export default class ProFiles extends Files {
     this.pagesError = null;
     cx.spawn(async cx => {
       try {
+        const height = Math.max(300, Math.round((this.panelHeight ?? 900) - 42));
         const first = html
-          ? await ops.web(abs, text, width, Math.max(300, Math.round((this.panelHeight ?? 900) - 42)))
+          ? await ops.web(abs, text, width, height, { max: FIRST_PAGES })
           : await ops.pages(kind, abs, width, { max: FIRST_PAGES, since: fits ? kept.modified : null });
         if (!live()) return;
         if (first.same) { this.pages = kept.pages; return; }
         this.pages = { ...first, width }; this.pagesFor = text; cx.notify();
-        for (let from = first.list.length; from < Math.min(first.total, MOST_PAGES); from += PAGE_BATCH) {
-          const more = await ops.pages(kind, abs, width, { from, max: Math.min(PAGE_BATCH, MOST_PAGES - from), pdf: first.pdf, stamp: first.stamp });
+        // HTML's rest in one go: its server answers at once; a PDF's in batches.
+        const batch = html ? MOST_PAGES : PAGE_BATCH;
+        for (let from = first.list.length; from < Math.min(first.total, MOST_PAGES); from += batch) {
+          const rest = { from, max: Math.min(batch, MOST_PAGES - from), stamp: first.stamp };
+          const more = html ? await ops.web(abs, text, width, height, rest) : await ops.pages(kind, abs, width, { ...rest, pdf: first.pdf });
           if (!live()) return;
           this.pages = { ...this.pages, list: [...this.pages.list, ...more.list], ratios: [...this.pages.ratios, ...more.ratios] };
           cx.notify();
@@ -1167,13 +1196,15 @@ export default class ProFiles extends Files {
     const sheet = SHEETS.has(ext) && !this.fileError;
     const preview = (markdown || html || csv) && this.mode === "preview";
     // HTML is laid out for the width it was shown at: a resized panel shows it again.
-    if (html && preview && this.pages && !this.pageJob?.running && local(this.on) && !checking()
-      && this.pagesWidth && Math.abs(this.pagesWidth - this.pages.width) > 4 && !this.reflowing) {
+    const drawnAt = this.pageJob?.running ? this.pageJob.width : this.pages?.width;
+    if (html && preview && drawnAt && local(this.on) && !checking()
+      && this.pagesWidth && Math.abs(this.pagesWidth - drawnAt) > 4 && !this.reflowing) {
       this.reflowing = true;
-      cx.timer.after(400, (cx) => { this.reflowing = false; if (this.mode === "preview" && HTML.test(this.file ?? "")) this.renderPages(cx, "html"); });
+      cx.timer.after(150, (cx) => { this.reflowing = false; if (this.mode === "preview" && HTML.test(this.file ?? "")) this.renderPages(cx, "html"); });
     }
     // An image only takes the size it's given, so each page gets the measured width and its own height.
-    const pad = html ? 0 : 12, width = Math.max(0, (this.pagesWidth ?? 0) - 2 * pad);
+    // HTML keeps the width it was laid out at until it's shown again at the new one.
+    const pad = html ? 0 : 12, width = html && this.pages?.width ? this.pages.width : Math.max(0, (this.pagesWidth ?? 0) - 2 * pad);
     const pages = () => this.pages
       ? v_flex().id("pf-pages").flex_1().min_h(0).overflow_y_scrollbar().when(!html, el => el.p(pad).gap(10))
         .on_size_change((size, cx) => { if (size.width !== this.pagesWidth) { this.pagesWidth = size.width; cx.notify(); } })
