@@ -1850,9 +1850,9 @@ export default class Agents extends View {
     const fieldTop = Math.max(horizon - 26, wallBoard ? wallBoard.y + wallBoard.h - 8 : -Infinity);
     const nAgents = list.length;
     const paneBy = new Map(panes().map((p) => [p.pane, p]));
-    const withMeta = list.some((a) => { const c = contextOf.get(a.address); return c && (modelOf(c) || c.pct != null); }); // NERDLAB: the sheet's model and context lines
-    // NERDLAB: the sheet taped to each desk's front (px): border and padding, the name, then model · effort and the context bar.
-    const sheetH = withMeta ? 44 : 22;
+    const withMeta = list.some((a) => { const c = contextOf.get(a.address); return c && modelOf(c); }); // NERDLAB: the sheet's model line
+    // NERDLAB: the sheet taped to each desk's front (px): border and padding, the space, the name, then model · effort.
+    const sheetH = withMeta ? 45 : 33;
     const plan = (sc) => {
       // NERDLAB: + headroom: the seated character is drawn 1.75x and its head reaches ~0.44 P above its box, over the row above's labels.
       const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + Math.round(sheetH - 11 * ((P * 1.75) / 116)) + 4 + Math.round(P * 0.45); // NERDLAB: the desk's front reaches below the box to hold the sheet (11 canvas units of it are inside), + shadow and room
@@ -1968,18 +1968,19 @@ export default class Agents extends View {
       const isUrge = isIdle && unseen >= IDLE_URGE;
       const isSnooze = isIdle && unseen >= IDLE_SNOOZE && !isUrge;
       const isNudged = this.nudged.has(a.address);
-      // NERDLAB: a paper sheet taped to the desk's front, cut like the office: the name, model · effort, and the context bar with its %.
-      // The paper's color is the state (a clash too); waiting time, branch and clash details stay in the tooltip.
+      // NERDLAB: a paper sheet taped to the desk's front, cut like the office: the space on top, the name, then model · effort.
+      // The paper's color is the state (a clash too); waiting time, branch, context and clash details stay in the tooltip.
+      // A desk named after its space shows its program under the space instead of the same name twice.
+      const space = a.space_name ?? "";
+      const named = text === space ? a.program?.name || label(a) : text;
       const hinted = this.hint?.addr === a.address;
       const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? ["#f9e2af", INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
-      const pct = ctx?.pct ?? null;
       const sheet = v_flex().size_full().border(1).border_color(INK).bg(paper).px(4).pt(3).pb(3).gap(1).font_family("Comic Sans MS").text_color(ink)
-        .child(h_flex().h(13).flex_none().items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(text)))
+        .child(h_flex().h(11).flex_none().items_center().text_size(8.5).font_bold()
+          .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(space.toUpperCase())))
+        .child(h_flex().h(13).flex_none().items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(named)))
         .when(withMeta, (el) => el.child(h_flex().h(11).flex_none().items_center().text_size(8.5)
-          .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(modelTxt || (pct == null ? "no model info" : "")))))
-        .when(pct != null, (el) => el.child(h_flex().h(10).flex_none().gap(3).items_center()
-          .child(div().flex_1().h(5).border(1).border_color(INK).bg("#00000014").child(div().h_full().w(`${Math.max(0, Math.min(100, pct))}%`).bg(pct >= 80 ? "#e5484d" : pct >= 60 ? "#e8a23b" : "#46a758")))
-          .child(div().flex_none().font_bold().text_size(9).text_color(pct >= 80 ? "#b3243b" : pct >= 60 ? "#9a6400" : ink).child(`${pct}%`))));
+          .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(modelTxt || "no model info"))));
       // The character sits on a paper chair behind a paper desk (the laptop is part of the character), centred in its box.
       const ctr = petW / 2;
       // NERDLAB: on a break the pet walks on its legs to the water cooler with its mug, stays for a sip and walks back; the

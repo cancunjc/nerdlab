@@ -215,8 +215,8 @@ a space picker), `win98` ("Herdr 98", a desktop in the `win98` mod) and
 `claude_subagents` option that adds Claude Code hooks so sub-agents show as interns;
 its TEAM button in the tab bar moves the office from under the spaces to its own
 resizable `team` panel beside the sidebar, opening at its narrowest, and back;
-each desk carries a paper sheet with the terminal's name, model · effort and a
-context bar).
+each desk carries a paper sheet with its space's name on top, then the terminal's
+name and model · effort).
 Add a layout by writing a new file. In the Files panel, ← from a file back to the list returns the
 panel to its narrowest width. The Files panel supports Windows folder paths with spaces,
 parentheses and apostrophes, and preserves Unicode file and folder names
