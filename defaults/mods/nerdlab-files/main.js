@@ -7,10 +7,13 @@
 //   ↑/↓ move, →/← open and close folders, Enter opens, F2 renames, Delete
 //   moves to the Recycle Bin, Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste files.
 // - Text files open editable; Ctrl+S saves. Unsaved edits stay per file while
-//   the app runs (● marks them). Markdown has a Preview; images show.
+//   the app runs (● marks them). Markdown and HTML open in Preview (Code shows
+//   the text); images show.
 // - PDFs show as page images (Windows' own PDF renderer, in pages.ps1). HTML
-//   has a Preview too: Microsoft Edge prints the editor's text, as shown in
-//   a browser, to pages; the header's arrow opens it in the default browser.
+//   Preview: Microsoft Edge prints the editor's text, as shown in a browser,
+//   to pages; the header's arrow opens it in the default browser. The first
+//   pages show as soon as they're drawn, the rest follow; a file opened again
+//   unchanged shows the pages drawn before.
 // - Word and PowerPoint files show as pages too: Microsoft Office (or
 //   LibreOffice) turns them into a PDF first, read-only and with macros off.
 //   Excel files (sheets.ps1, no Office needed for .xlsx) and CSV/TSV show as
@@ -31,8 +34,7 @@
 //   dimmed, deleted files struck through with a Restore in their menu, files
 //   dropped from Explorer copied into a folder (rows of the tree are moved), Open
 //   in VS Code / Cursor / Windsurf / Zed, a folder in a new tab, and the header's
-//   view button: hide git-ignored files, only changed files, word wrap, Markdown
-//   opens in Preview, Go to file. Ctrl+P in the tree (Ctrl+Alt+P anywhere) is nerdlab-goto.
+//   view button: hide git-ignored files, only changed files, word wrap, Go to file. Ctrl+P in the tree (Ctrl+Alt+P anywhere) is nerdlab-goto.
 // Actions, editing and image previews work on this computer on Windows. On
 // another machine, or with WSL, the panel stays read-only like Herdr's.
 
@@ -73,7 +75,7 @@ const SHEETS = new Set(["xlsx", "xlsm", "xls", "ods"]); // a table, through shee
 const DELIMITED = { csv: ",", tsv: "\t" }; // a table, read here
 const OPEN = "nerdlab-files.open"; // { path, line, column, at }: link.js asks the panel to show a file
 const BAD_NAME = /[\\/:*?"<>|]/;
-const PREFS = "nerdlab-files.prefs"; // { hideIgnored, onlyChanged, wrap, mdPreview }: the view button's choices
+const PREFS = "nerdlab-files.prefs"; // { hideIgnored, onlyChanged, wrap }: the view button's choices
 const pref = (name) => Boolean(shared(PREFS)?.[name]);
 const setPref = (name, value) => setShared(PREFS, { ...(shared(PREFS) ?? {}), [name]: value });
 // Programs that open a file or a folder, looked for once on this computer (findEditors).
@@ -84,6 +86,8 @@ const NO_MARKS = { marks: [], lines: 1 };
 const MARK_AFTER = 200, HEAD_EVERY = 3000;
 // One VM runs every copy of this mod: the panel and its popups share this.
 const bus = globalThis[Symbol.for("nerdlab.files")] ??= { seq: 0, events: [], jobs: [], waiters: new Set() };
+// Page previews: the first pages, then the rest in batches of this many, up to the most shown.
+const FIRST_PAGES = 2, PAGE_BATCH = 8, MOST_PAGES = 40;
 
 const local = (on) => !on && window()?.platform === "windows" && !settings()?.wsl;
 const native = (p) => (/^([A-Za-z]:|\\\\)/.test(p) ? p.replace(/\//g, "\\") : p);
@@ -218,19 +222,24 @@ const ops = {
       + `Copy-Item -LiteralPath $src -Destination ${q(native(`${previewDir()}/${name}`))} -Force`);
     return `mods/${SELF}/.preview/${name}`;
   },
-  // A PDF's pages, or an HTML page's (from its text), as images in the preview folder.
+  // A PDF's pages, or an HTML page's (from its text), as images in the preview folder:
+  // `max` of them from page `from`. Later batches pass the `pdf` and `stamp` the first returned.
   // `width`: the panel's, in logical pixels; pages are drawn at twice that, for sharp text.
-  async pages(kind, abs, text, width) {
-    const stamp = String(Date.now()), dir = native(previewDir());
-    let file = trimmed(abs);
-    if (kind === "html") {
+  // `since`: the source's write time when last drawn; { same: true } if it's still that.
+  async pages(kind, abs, text, width, { from = 0, max = MOST_PAGES, pdf = null, stamp = String(Date.now()), since = null } = {}) {
+    const dir = native(previewDir());
+    let flag = { html: "-Html", pdf: "-Pdf", office: "-Office" }[kind], file = trimmed(abs);
+    if (pdf) { flag = "-Pdf"; file = pdf; }
+    else if (kind === "html") {
       await ps(`New-Item -ItemType Directory -Force -Path ${q(dir)} | Out-Null`);
       file = `${dir}\\${stamp}.html`;
       await writeTextFile(file, printable(text, abs, width), null);
     }
-    const flag = { html: "-Html", pdf: "-Pdf", office: "-Office" }[kind];
-    const out = await script("pages.ps1", [flag, file, "-Out", dir, "-Stamp", stamp, "-Width", String(Math.min(3200, width * 2))]);
-    return { list: out.pages.map((name) => `mods/${SELF}/.preview/${name}`), ratios: out.ratios, total: out.total };
+    const out = await script("pages.ps1", [flag, file, "-Out", dir, "-Stamp", stamp, "-From", String(from), "-Max", String(max),
+      "-Width", String(Math.min(3200, width * 2)), ...(since ? ["-Since", since] : [])]);
+    if (out.same) return out;
+    return { list: out.pages.map((name) => `mods/${SELF}/.preview/${name}`), ratios: out.ratios, total: out.total,
+      pdf: out.pdf, modified: out.modified, stamp };
   },
   // A spreadsheet's sheets as rows of text: { sheets: [{ name, rows, more }] }.
   async sheets(abs) {
@@ -329,7 +338,7 @@ function viewItems() {
   const toggle = (name, label) => ({ label, check: pref(name), run: () => setPref(name, !pref(name)) });
   return [
     [toggle("hideIgnored", "Hide git-ignored files"), toggle("onlyChanged", "Only changed files")],
-    [toggle("wrap", "Word wrap"), toggle("mdPreview", "Markdown opens in Preview")],
+    [toggle("wrap", "Word wrap")],
     [{ label: "Go to file…", keys: "Ctrl+Alt+P", run: () => run("mod.open", { name: "nerdlab-goto" }) }],
   ];
 }
@@ -393,7 +402,10 @@ export default class ProFiles extends Files {
         await new Promise(resolve => bus.waiters.add(resolve));
       }
     });
-    if (!checking() && local(null)) ps(`Remove-Item -Path ${q(native(previewDir()) + "\\*")} -Force -Recurse -ErrorAction SilentlyContinue`).catch(() => {});
+    if (!checking() && local(null)) {
+      bus.pages = new Map(); // native absolute path → { width, text, modified, pages }: previews drawn whole
+      ps(`Remove-Item -Path ${q(native(previewDir()) + "\\*")} -Force -Recurse -ErrorAction SilentlyContinue`).catch(() => {});
+    }
     if (!checking() && local(null) && bus.editors === undefined) {
       bus.editors = null;
       findEditors().then(list => { bus.editors = list; }, () => { bus.editors = []; });
@@ -740,7 +752,7 @@ export default class ProFiles extends Files {
     this.fileAbs = outside ? native(path) : path && this.root ? this.abs(path) : null;
     this.picture = null; this.conflict = null; this.mode = "code"; this.original = null; this.editable = false;
     this.diff = NO_MARKS; this.head = null;
-    this.pages = null; this.pagesFor = null; this.pagesError = null; this.table = null; this.tableFor = null;
+    this.pages = null; this.pagesFor = null; this.pagesError = null; this.pageJob = null; this.table = null; this.tableFor = null;
     if (!path || !cx) return;
     const context = this.context, abs = this.fileAbs, on = outside ? null : this.on;
     const ext = extOf(path) || "txt";
@@ -788,7 +800,7 @@ export default class ProFiles extends Files {
         if (this.editable) this.code.on("change", (_e, cx) => { this.track(); this.remark(cx); cx.notify(); });
         // The next render reads HEAD's copy (readHead); a truncated file never matches it.
         this.head = null; this.headOid = undefined; this.headAt = big ? Infinity : 0; this.diff = NO_MARKS;
-        if (DELIMITED[ext] || (pref("mdPreview") && (ext === "md" || ext === "markdown"))) this.mode = "preview";
+        if (DELIMITED[ext] || ext === "md" || ext === "markdown" || HTML.test(path)) this.mode = "preview";
         const goto = this.goto;
         if (goto && same(goto.abs, abs) && goto.line) {
           this.goto = null;
@@ -797,6 +809,7 @@ export default class ProFiles extends Files {
           this.mode = "code";
           this.code.focus();
         }
+        if (this.mode === "preview" && HTML.test(path) && local(on)) this.renderPages(cx, "html");
       } catch { if (this.fileAbs === abs && this.current(context)) this.fileError = "Cannot preview this file (binary, too large, or unreadable)"; }
       finally { cx.notify(); }
     });
@@ -891,18 +904,35 @@ export default class ProFiles extends Files {
         })));
   }
 
-  // Turns the open PDF, or the HTML in the editor, into page images.
+  // Turns the open PDF, or the HTML in the editor, into page images: the first
+  // FIRST_PAGES show at once, the rest follow in batches. Pages drawn whole before, at
+  // least this wide, show again when the file (or the HTML's text) hasn't changed.
   renderPages(cx, kind) {
     const abs = this.fileAbs, context = this.context, text = kind === "html" ? this.code.value() : null;
-    if (this.rendering === abs || (kind === "html" && this.pagesFor === text)) return;
-    this.rendering = abs; this.pagesError = null;
+    const busy = this.pageJob;
+    if ((busy?.running && busy.text === text) || (kind === "html" && this.pages && this.pagesFor === text)) return;
+    const width = Math.max(480, Math.round(this.panelWidth ?? 1280));
+    const kept = bus.pages?.get(abs), fits = kept && kept.width >= width;
+    if (kind === "html" && fits && kept.text === text) { this.pages = kept.pages; this.pagesFor = text; return; }
+    const job = this.pageJob = { running: true, text };
+    const live = () => this.pageJob === job && this.fileAbs === abs && this.current(context);
+    this.pagesError = null;
     cx.spawn(async cx => {
       try {
-        const pages = await ops.pages(kind, abs, text, Math.max(480, Math.round(this.panelWidth ?? 1280)));
-        if (this.fileAbs === abs && this.current(context)) { this.pages = pages; this.pagesFor = text; }
+        const first = await ops.pages(kind, abs, text, width, { max: FIRST_PAGES, since: kind !== "html" && fits ? kept.modified : null });
+        if (!live()) return;
+        if (first.same) { this.pages = kept.pages; return; }
+        this.pages = first; this.pagesFor = text; cx.notify();
+        for (let from = FIRST_PAGES; from < Math.min(first.total, MOST_PAGES); from += PAGE_BATCH) {
+          const more = await ops.pages(kind, abs, text, width, { from, max: Math.min(PAGE_BATCH, MOST_PAGES - from), pdf: first.pdf, stamp: first.stamp });
+          if (!live()) return;
+          this.pages = { ...this.pages, list: [...this.pages.list, ...more.list], ratios: [...this.pages.ratios, ...more.ratios] };
+          cx.notify();
+        }
+        bus.pages?.set(abs, { width, text, modified: first.modified, pages: this.pages });
       } catch (e) {
-        if (this.fileAbs === abs) this.pagesError = `Cannot preview this ${{ pdf: "PDF", office: "document" }[kind] ?? "page"}: ${message(e)}`;
-      } finally { if (this.rendering === abs) this.rendering = null; cx.notify(); }
+        if (live()) this.pagesError = `Cannot preview this ${{ pdf: "PDF", office: "document" }[kind] ?? "page"}: ${message(e)}`;
+      } finally { job.running = false; cx.notify(); }
     });
   }
 
@@ -1139,7 +1169,9 @@ export default class ProFiles extends Files {
         .on_size_change((size, cx) => { if (size.width !== this.pagesWidth) { this.pagesWidth = size.width; cx.notify(); } })
         .children(this.pages.list.map((page, i) => image(page).w(width).h(width * (this.pages.ratios[i] ?? 1.4)).flex_none()))
         .when(this.pages.total > this.pages.list.length, el => el.child(div().p(8).text_size(11).text_color(t.dim)
-          .child(`Showing the first ${this.pages.list.length} of ${this.pages.total} pages`)))
+          .child(this.pageJob?.running && !this.pagesError
+            ? `Drawing pages ${this.pages.list.length + 1}–${Math.min(this.pages.total, MOST_PAGES)} of ${this.pages.total}…`
+            : this.pagesError || `Showing the first ${this.pages.list.length} of ${this.pages.total} pages`)))
       : div().p(12).text_color(t.dim).child(this.pagesError || "Rendering…");
     const tool = (id, icon, tip, action) => h_flex().id(id).tooltip(tip).size(22).flex_none().items_center().justify_center().rounded(6)
       .cursor_pointer().text_color(t.muted).hover(s => s.bg(t.hover))
