@@ -9,11 +9,12 @@
 // - Text files open editable; Ctrl+S saves. Unsaved edits stay per file while
 //   the app runs (● marks them). Markdown and HTML open in Preview (Code shows
 //   the text); images show.
-// - PDFs show as page images (Windows' own PDF renderer, in pages.ps1). HTML
-//   Preview: Microsoft Edge prints the editor's text, as shown in a browser,
-//   to pages; the header's arrow opens it in the default browser. The first
-//   pages show as soon as they're drawn, the rest follow; a file opened again
-//   unchanged shows the pages drawn before.
+// - PDFs show as page images (Windows' own PDF renderer, in pages.ps1): the
+//   first pages as soon as they're drawn, the rest follow; a file opened again
+//   unchanged shows the pages drawn before. HTML Preview (web.ps1): Microsoft
+//   Edge shows the editor's text in a window the preview's size, so the page's
+//   responsive rules apply, and it's drawn again when the panel's width changes;
+//   the header's arrow opens it in the default browser.
 // - Word and PowerPoint files show as pages too: Microsoft Office (or
 //   LibreOffice) turns them into a PDF first, read-only and with macros off.
 //   Excel files (sheets.ps1, no Office needed for .xlsx) and CSV/TSV show as
@@ -144,12 +145,10 @@ const folderUrl = (abs) => {
   if (abs.startsWith("\\\\")) return `file://${parts.slice(2).map(encodeURIComponent).join("/")}/`;
   return `file:///${parts.map((part, i) => (i === 0 ? part : encodeURIComponent(part))).join("/")}/`;
 };
-// The page as Edge should print it: sheets as wide as the panel, one after
-// another, no margins, backgrounds kept, links and images relative to the real
-// file. The byte order mark makes Edge read it as the UTF-8 the editor holds.
-function printable(text, abs, width) {
-  const add = `<base href="${folderUrl(abs)}"><style>@page{size:${width}px ${Math.round(width * 1.4)}px;margin:0}`
-    + `html{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style>`;
+// The page as Edge should show it: links and images relative to the real file.
+// The byte order mark makes Edge read it as the UTF-8 the editor holds.
+function pageCopy(text, abs) {
+  const add = `<base href="${folderUrl(abs)}">`;
   const head = /<head(\s[^>]*)?>/i, doctype = /^\s*<!doctype[^>]*>/i;
   const page = head.test(text) ? text.replace(head, (m) => m + add) : doctype.test(text) ? text.replace(doctype, (m) => m + add) : add + text;
   return "﻿" + page;
@@ -222,24 +221,26 @@ const ops = {
       + `Copy-Item -LiteralPath $src -Destination ${q(native(`${previewDir()}/${name}`))} -Force`);
     return `mods/${SELF}/.preview/${name}`;
   },
-  // A PDF's pages, or an HTML page's (from its text), as images in the preview folder:
-  // `max` of them from page `from`. Later batches pass the `pdf` and `stamp` the first returned.
+  // A PDF's pages as images in the preview folder: `max` of them from page `from`.
+  // Later batches pass the `pdf` and `stamp` the first returned.
   // `width`: the panel's, in logical pixels; pages are drawn at twice that, for sharp text.
   // `since`: the source's write time when last drawn; { same: true } if it's still that.
-  async pages(kind, abs, text, width, { from = 0, max = MOST_PAGES, pdf = null, stamp = String(Date.now()), since = null } = {}) {
+  async pages(kind, abs, width, { from = 0, max = MOST_PAGES, pdf = null, stamp = String(Date.now()), since = null } = {}) {
     const dir = native(previewDir());
-    let flag = { html: "-Html", pdf: "-Pdf", office: "-Office" }[kind], file = trimmed(abs);
-    if (pdf) { flag = "-Pdf"; file = pdf; }
-    else if (kind === "html") {
-      await ps(`New-Item -ItemType Directory -Force -Path ${q(dir)} | Out-Null`);
-      file = `${dir}\\${stamp}.html`;
-      await writeTextFile(file, printable(text, abs, width), null);
-    }
+    const flag = pdf || kind === "pdf" ? "-Pdf" : "-Office", file = pdf ?? trimmed(abs);
     const out = await script("pages.ps1", [flag, file, "-Out", dir, "-Stamp", stamp, "-From", String(from), "-Max", String(max),
       "-Width", String(Math.min(3200, width * 2)), ...(since ? ["-Since", since] : [])]);
     if (out.same) return out;
     return { list: out.pages.map((name) => `mods/${SELF}/.preview/${name}`), ratios: out.ratios, total: out.total,
       pdf: out.pdf, modified: out.modified, stamp };
+  },
+  // An HTML page (the editor's text) as a browser `width` × `height` shows it, in strips.
+  async web(abs, text, width, height) {
+    const stamp = String(Date.now()), dir = native(previewDir()), file = `${dir}\\${stamp}.html`;
+    await ps(`New-Item -ItemType Directory -Force -Path ${q(dir)} | Out-Null`);
+    await writeTextFile(file, pageCopy(text, abs), null);
+    const out = await script("web.ps1", ["-Html", file, "-Out", dir, "-Stamp", stamp, "-Width", String(width), "-Height", String(height)]);
+    return { list: out.pages.map((name) => `mods/${SELF}/.preview/${name}`), ratios: out.ratios, total: out.pages.length, stamp };
   },
   // A spreadsheet's sheets as rows of text: { sheets: [{ name, rows, more }] }.
   async sheets(abs) {
@@ -904,27 +905,30 @@ export default class ProFiles extends Files {
         })));
   }
 
-  // Turns the open PDF, or the HTML in the editor, into page images: the first
-  // FIRST_PAGES show at once, the rest follow in batches. Pages drawn whole before, at
-  // least this wide, show again when the file (or the HTML's text) hasn't changed.
+  // Turns the open PDF, or the HTML in the editor, into page images. A PDF: the first
+  // FIRST_PAGES show at once, the rest follow in batches; pages drawn whole before, at
+  // least this wide, show again when the file hasn't changed. HTML: the page at the
+  // preview's width (responsive), again only when the text or the width changed.
   renderPages(cx, kind) {
-    const abs = this.fileAbs, context = this.context, text = kind === "html" ? this.code.value() : null;
+    const abs = this.fileAbs, context = this.context, html = kind === "html", text = html ? this.code.value() : null;
+    const width = html ? Math.max(240, Math.round(this.pagesWidth ?? this.panelWidth ?? 800)) : Math.max(480, Math.round(this.panelWidth ?? 1280));
     const busy = this.pageJob;
-    if ((busy?.running && busy.text === text) || (kind === "html" && this.pages && this.pagesFor === text)) return;
-    const width = Math.max(480, Math.round(this.panelWidth ?? 1280));
-    const kept = bus.pages?.get(abs), fits = kept && kept.width >= width;
-    if (kind === "html" && fits && kept.text === text) { this.pages = kept.pages; this.pagesFor = text; return; }
-    const job = this.pageJob = { running: true, text };
+    if ((busy?.running && busy.text === text && busy.width === width) || (html && this.pages?.width === width && this.pagesFor === text)) return;
+    const kept = bus.pages?.get(abs), fits = kept && (html ? kept.width === width : kept.width >= width);
+    if (html && fits && kept.text === text) { this.pages = kept.pages; this.pagesFor = text; return; }
+    const job = this.pageJob = { running: true, text, width };
     const live = () => this.pageJob === job && this.fileAbs === abs && this.current(context);
     this.pagesError = null;
     cx.spawn(async cx => {
       try {
-        const first = await ops.pages(kind, abs, text, width, { max: FIRST_PAGES, since: kind !== "html" && fits ? kept.modified : null });
+        const first = html
+          ? await ops.web(abs, text, width, Math.max(300, Math.round((this.panelHeight ?? 900) - 42)))
+          : await ops.pages(kind, abs, width, { max: FIRST_PAGES, since: fits ? kept.modified : null });
         if (!live()) return;
         if (first.same) { this.pages = kept.pages; return; }
-        this.pages = first; this.pagesFor = text; cx.notify();
-        for (let from = FIRST_PAGES; from < Math.min(first.total, MOST_PAGES); from += PAGE_BATCH) {
-          const more = await ops.pages(kind, abs, text, width, { from, max: Math.min(PAGE_BATCH, MOST_PAGES - from), pdf: first.pdf, stamp: first.stamp });
+        this.pages = { ...first, width }; this.pagesFor = text; cx.notify();
+        for (let from = first.list.length; from < Math.min(first.total, MOST_PAGES); from += PAGE_BATCH) {
+          const more = await ops.pages(kind, abs, width, { from, max: Math.min(PAGE_BATCH, MOST_PAGES - from), pdf: first.pdf, stamp: first.stamp });
           if (!live()) return;
           this.pages = { ...this.pages, list: [...this.pages.list, ...more.list], ratios: [...this.pages.ratios, ...more.ratios] };
           cx.notify();
@@ -1162,6 +1166,12 @@ export default class ProFiles extends Files {
     const sep = this.code ? DELIMITED[ext] : undefined, csv = Boolean(sep);
     const sheet = SHEETS.has(ext) && !this.fileError;
     const preview = (markdown || html || csv) && this.mode === "preview";
+    // HTML is laid out for the width it was shown at: a resized panel shows it again.
+    if (html && preview && this.pages && !this.pageJob?.running && local(this.on) && !checking()
+      && this.pagesWidth && Math.abs(this.pagesWidth - this.pages.width) > 4 && !this.reflowing) {
+      this.reflowing = true;
+      cx.timer.after(400, (cx) => { this.reflowing = false; if (this.mode === "preview" && HTML.test(this.file ?? "")) this.renderPages(cx, "html"); });
+    }
     // An image only takes the size it's given, so each page gets the measured width and its own height.
     const pad = html ? 0 : 12, width = Math.max(0, (this.pagesWidth ?? 0) - 2 * pad);
     const pages = () => this.pages
@@ -1191,7 +1201,7 @@ export default class ProFiles extends Files {
       })
       .child(svg(`mods/${SELF}/${icon}.svg`).size(14));
     return v_flex().id("files").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
-      .on_size_change((size) => { this.panelWidth = size.width; })
+      .on_size_change((size) => { this.panelWidth = size.width; this.panelHeight = size.height; })
       .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
       .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
         .when(bare, el => el.text_size(12.5))

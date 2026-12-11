@@ -1,14 +1,13 @@
-# NerdLab files panel: renders a PDF, or an HTML page printed by Microsoft
-# Edge, to PNG pages for the preview (gpui shows images, not PDFs or web pages).
+# NerdLab files panel: renders a PDF, or a Word or PowerPoint file through a
+# PDF, to PNG pages for the preview (gpui shows images, not PDFs). HTML: web.ps1.
 # Prints {"pages": [png names in Out], "ratios": [height / width], "total": page count,
 # "pdf": the PDF it read, "modified": the source's write time} as JSON.
 #
 # pages.ps1 -Pdf <file>  -Out <folder> -Stamp <name>
-# pages.ps1 -Html <file> -Out <folder> -Stamp <name>
 # pages.ps1 -Office <file> -Out <folder> -Stamp <name>   (Word or PowerPoint, through a PDF: office.ps1)
 # -From and -Max pick the pages (the panel draws the first ones, then the rest in batches,
 # from the returned "pdf"). -Since: when the source's write time is still that, prints {"same": true}.
-param([string] $Pdf, [string] $Html, [string] $Office, [string] $Out, [string] $Stamp, [int] $From = 0, [int] $Max = 40, [int] $Width = 1400, [string] $Since)
+param([string] $Pdf, [string] $Office, [string] $Out, [string] $Stamp, [int] $From = 0, [int] $Max = 40, [int] $Width = 1400, [string] $Since)
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -17,22 +16,6 @@ New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $source = @($Pdf, $Office) | Where-Object { $_ } | Select-Object -First 1
 $modified = if ($source) { [string] (Get-Item -LiteralPath $source).LastWriteTimeUtc.Ticks } else { '' }
 if ($Since -and $Since -eq $modified) { '{"same":true}'; exit }
-
-if ($Html) {
-    $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
-        Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-    if (-not $edge) { throw 'Previewing HTML needs Microsoft Edge' }
-    $Pdf = Join-Path $Out "$Stamp.pdf"
-    # Its own profile: with the person's, a running Edge would take the job and return at once.
-    $edgeProfile = Join-Path $env:TEMP 'nerdlab-edge'
-    $line = '--headless --disable-gpu --no-first-run --no-default-browser-check --no-pdf-header-footer --disable-extensions --disable-component-update --disable-background-networking --disable-sync --user-data-dir="{0}" --print-to-pdf="{1}" "{2}"' -f $edgeProfile, $Pdf, ([Uri] $Html).AbsoluteUri
-    $edgeProcess = Start-Process -FilePath $edge -ArgumentList $line -PassThru -WindowStyle Hidden
-    if (-not $edgeProcess.WaitForExit(60000)) {
-        try { $edgeProcess.Kill() } catch {}
-        throw 'Edge took too long to print the page'
-    }
-    if (-not (Test-Path -LiteralPath $Pdf)) { throw 'Edge did not print the page' }
-}
 
 if ($Office) {
     . (Join-Path $PSScriptRoot 'office.ps1')
