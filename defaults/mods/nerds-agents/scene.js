@@ -4,6 +4,7 @@
 // scripts/build-office.mjs); what changes with the hour or the work (sky, city, clock hands, the sign) is drawn here.
 import { div, image, svg } from "gpui-kit";
 import { ladySpot, LADY_H, catSpot, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO, the lady with the water and the kitten
+import { sunTimes } from "./sun.js"; // NERDLAB: the day's real sunrise and sunset
 
 const U = 4;
 const snap = (v) => Math.round(v / U) * U;
@@ -26,10 +27,15 @@ const PHASES = {
 };
 export function phaseOf(date) {
   const h = date.getHours() + date.getMinutes() / 60;
-  const name = h >= 5 && h < 7.5 ? "dawn" : h >= 7.5 && h < 17.5 ? "day" : h >= 17.5 && h < 20.5 ? "dusk" : "night";
-  // How far the sun (5:00 to 20:30) or the moon (20:30 to 5:00) has crossed the sky, 0 to 1.
-  const progress = name === "night" ? (((h - 20.5) + 24) % 24) / 8.5 : (h - 5) / 15.5;
-  return { name, h, progress: Math.max(0, Math.min(1, progress)) };
+  // NERDLAB: the phases follow the day's sunrise and sunset (sun.js), not fixed hours: dawn from half an hour before sunrise to
+  // an hour after, dusk from an hour before sunset to half an hour after. `up`: the sun is above the horizon.
+  const { rise, set } = sunTimes(date);
+  const dawn0 = rise - 0.5, day0 = rise + 1, dusk0 = set - 1, night0 = set + 0.5;
+  const name = h >= dawn0 && h < day0 ? "dawn" : h >= day0 && h < dusk0 ? "day" : h >= dusk0 && h < night0 ? "dusk" : "night";
+  // How far the sun (dawn to the end of dusk) or the moon (the rest) has crossed the sky, 0 to 1.
+  const lit = night0 - dawn0;
+  const progress = name === "night" ? (((h - night0) + 24) % 24) / (24 - lit) : (h - dawn0) / lit;
+  return { name, h, up: h >= rise && h < set, progress: Math.max(0, Math.min(1, progress)) };
 }
 
 // Where everything on the wall is, shared by the drawing and by the clickable spots over it (main.js).
@@ -112,7 +118,7 @@ export function scene(W, H, opts = {}) {
       .loop("opacity", { from: 0.35, to: 1, period: 1500 + i * 400, easing: "ease-in-out" }));
     if (ph.name === "day") sky.push(div().absolute().left(0).top(8 + wn.seed * 2).w(wn.w).h(14)
       .child(pic("cloud", wn.w * 0.12, 0, 30, 14).loop("left", { from: wn.w * 0.12, to: wn.w * 0.45, period: 24000 + wn.seed * 4000, easing: "ease-in-out" })));
-    if (wn === bodyWin) sky.push(P.sun ? pic(P.sun, bodyX - wn.x - 16, bodyY - wn.y - 16, 32, 32) : pic("moon", bodyX - wn.x - 10, bodyY - wn.y - 10, 20, 20));
+    if (wn === bodyWin && (!P.sun || ph.up)) sky.push(P.sun ? pic(P.sun, bodyX - wn.x - 16, bodyY - wn.y - 16, 32, 32) : pic("moon", bodyX - wn.x - 10, bodyY - wn.y - 10, 20, 20));
     sky.push(...flyers.map((v) => flyer(v, wn))); // NERDLAB
     // NERDLAB: the weather in this window: a grayer sky in rain or snow, the cloud over the sun, rain flickering, falling snow.
     if (wet) sky.push(r(0, 0, wn.w, wn.h, "#5E6A8066"));

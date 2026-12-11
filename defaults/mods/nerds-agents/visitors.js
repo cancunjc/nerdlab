@@ -8,6 +8,8 @@
 // layout, so a resize mid-walk stays right) and its pose. scene.js draws the current step's spot, and Herdr's native
 // transition (left, `dur` ms, linear) moves it there; tick() only has to notice when a step starts or a visitor leaves.
 
+import { sunTimes } from "./sun.js"; // NERDLAB: the day's real sunrise and sunset
+
 const MIN = 60000;
 export const LADY_W = 40, LADY_H = 84, LADY_SPEED = 0.03; // units per ms
 export const CAT_W = 32, CAT_H = 24;
@@ -110,7 +112,7 @@ export class Visitors {
   tick(now, layout, sleepy = () => null) {
     let changed = false;
     const start = (v) => { v.t0 = now; v.k = 0; this.list.push(v); changed = true; };
-    const date = new Date(now), h = date.getHours() + date.getMinutes() / 60, day = h >= 6 && h < 20;
+    const date = new Date(now), h = date.getHours() + date.getMinutes() / 60, { rise, set } = sunTimes(date), day = h >= rise && h < set; // NERDLAB: birds while the sun is up
     if (now >= this.birdsAt) {
       this.birdsAt = now + 40000 + Math.random() * 80000;
       if (day) start(flight("birds", 15000 + Math.random() * 6000, 0.08 + Math.random() * 0.3));
