@@ -4,7 +4,6 @@
 // switch, right-click for its menu, drag to reorder.
 
 import { View, div, svg } from "gpui-kit";
-import { castFigure, castFurniture, castSpecies } from "./cutout.js"; // Nerds: the cut-out cast in each station
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, agents, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home } from "herdr";
 
@@ -40,8 +39,8 @@ function shortFolder(cwd) {
   const parts = path.split("/").filter(Boolean);
   return parts.length > 3 ? `…/${parts.slice(-2).join("/")}` : path || "/";
 }
-// A space is one floor: a small pixel room, the name, the branch and who is aboard, and a status dot.
-const CARD = 66;
+// A space is one card: its name on a plate in its color, who is aboard, a status dot, and the branch and folder.
+const CARD = 46;
 const rowHeight = ({ tree }) => (tree ? 28 : CARD);
 const RAIL_CELL = 32;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
@@ -397,7 +396,7 @@ export default class Spaces extends View {
       const login = machine?.state === "needs_login" ? `hc machine login ${m}` : null;
       const folded = this.folded.has(m);
       const line = connected ? LINES[n % LINES.length] : t.dim;
-      const draw = (r) => (collapsed ? this.compact(r, t) : this.row(r, t, line));
+      const draw = (r, k) => (collapsed ? this.compact(r, t) : this.row({ ...r, sep: k > 0 && !r.tree }, t, line));
       const bullet = div().relative().w(20).h(20).flex_none().children(pix(line, 20, 20))
         .child(h_flex().absolute().left(0).top(0).size(20).items_center().justify_center().font_family(MONO).font_bold().text_size(10).text_color("#11111b")
           .child([...(m ?? "this computer")][0].toUpperCase()))
@@ -552,56 +551,12 @@ export default class Spaces extends View {
       .when(g.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`\u2193${g.behind}`)));
   }
 
-  // The floor card for a top-level space: a small pixel room (one floor), the name, one dim line, one status dot.
+  // The card for a top-level space: its name on a plate in its color (the color its desks have in the office), who is
+  // aboard, one status dot, and below, the branch and folder. The office beside the list shows the rest.
   card(w, i, g, fill, t) {
     const crew = this.crew?.get(w.id) ?? [];
     const count = (k) => crew.filter((a) => a.status === k).length;
     const blocked = count("blocked"), working = count("working");
-    // One floor of the paper office, cut away like a dollhouse: an indigo wall with a window (the sky of the hour) and a little
-    // whiteboard, and three paper desks with the cast member of each agent there (up to three). The whiteboard gets written on
-    // while someone works, and the characters move with what they do; an empty floor goes dark.
-    const R = (x, y, w, h, c) => div().absolute().left(x).top(y).w(w).h(h).bg(c);
-    const lit = working > 0, any = crew.length > 0;
-    const now = new Date(), hr = now.getHours() + now.getMinutes() / 60, day = hr >= 7.5 && hr < 17.5;
-    const P = 12, SLOT = 18, DESK_Y = 31;
-    const MOOD = { working: "stab", blocked: "angry", done: "happy" };
-    // Moves are small pixel offsets inside a normally placed box: Herdr doesn't scale loop values by the zoom.
-    const MOVE = { working: [-0.8, 260], blocked: [-1.5, 380], done: [-2, 340] };
-    const seat = (k) => {
-      const a = crew[k], { chair, desk } = castFurniture(P, SLOT, { color: soften(fill) }); // NERDLAB: desks in the space's color, like its frame
-      let who = null;
-      if (a) {
-        who = div().absolute().left(0).top(0).w(SLOT).h(P)
-          .child(castFigure(MOOD[a.status] ?? "content", P, { species: `${castSpecies(a)}:desk`, width: SLOT, center: 0.5 }));
-        const mv = MOVE[a.status];
-        if (mv) who = who.loop("top", { from: 0, to: mv[0], period: mv[1], easing: "ease-in-out" });
-      }
-      return div().absolute().left(k * SLOT).top(DESK_Y - Math.round(P * 0.84)).w(SLOT).h(P).child(chair).when(Boolean(who), (el) => el.child(who)).child(desk);
-    };
-    const marks = [0, 1, 2].flatMap((k) => {
-      const a = crew[k], x = k * SLOT;
-      return a?.status === "blocked" ? [R(x + 14, 16, 2, 5, "#E5484D").loop("opacity", { from: 0.2, to: 1, period: 700, easing: "linear" }), R(x + 14, 22, 2, 2, "#E5484D")]
-        : a?.status === "done" ? [R(x + 14, 17, 2, 2, "#46A758"), R(x + 2, 16, 2, 2, "#F9D86A")] : [];
-    });
-    const scribbles = [["#3156C9", 0, 12], ["#E5484D", 3, 8], ["#46A758", 0, 10]].map(([c, x, w], k) => {
-      const line = R(32 + x, 8 + k * 3, w, 1, c);
-      return lit ? line.loop("width", { from: 1, to: w, period: 1200 + k * 500, easing: "ease-in-out" }) : line;
-    });
-    const room = div().relative().w(54).h(40).flex_none().overflow_hidden()
-      .child(R(0, 0, 54, 26, any ? "#3A3F6E" : "#262A4A")).child(R(0, 0, 54, 3, soften(fill))).child(R(0, 19, 54, 2, any ? "#5A61A0" : "#33385E"))
-      // the window: a cream frame and the sky of the hour (dark when nobody is on the floor)
-      .child(R(3, 5, 21, 13, "#EDE3C8")).child(R(4.5, 6.5, 18, 10, !any ? "#161A36" : day ? "#86C3EE" : "#1E2552")).child(R(13, 6.5, 1, 10, "#EDE3C8"))
-      .children(any && !day ? [[7, 8], [17, 9], [10, 12]].map(([x, y]) => R(x, y, 1, 1, "#F5E9B0")) : [])
-      .children(any && day ? [R(6, 9, 6, 2, "#FFFFFF"), R(7.5, 8, 3, 2, "#FFFFFF")] : [])
-      // the whiteboard
-      .child(R(29, 5, 22, 13, "#9AA0B4")).child(R(30, 6, 20, 11, any ? "#F7F5EE" : "#A9ADBD"))
-      .children(any ? scribbles : [])
-      // the carpet, then the desks
-      .child(R(0, 26, 54, 14, any ? "#5C4A63" : "#3F3346")).child(R(0, 26, 54, 2, "#00000030")).child(R(0, 36, 54, 1, "#00000018"))
-      .children([0, 1, 2].map(seat))
-      .children(marks);
-    // The room sits in a notched frame in the space's own color.
-    const tile = div().relative().w(60).h(46).flex_none().children(pix(soften(fill), 60, 46)).child(div().absolute().left(3).top(3).child(room));
     const activeTab = (w.tabs ?? []).find((t) => t.active) ?? w.tabs?.[0];
     const ps = panes();
     const leadPane = ps.find((p) => p.tab === activeTab?.id && p.terminal) ?? ps.find((p) => (w.tabs ?? []).some((t) => t.id === p.tab) && p.terminal);
@@ -611,29 +566,19 @@ export default class Spaces extends View {
     const done = count("done");
     const idle = crew.length - blocked - working - done;
     const dot = blocked > 0 ? "#f38ba8" : working > 0 ? "#89b4fa" : null;
-    const chip = (text, color, pulse) => {
-      const c = h_flex().flex_none().px(5).h(15).items_center().border_1().border_color(color + "77").bg(color + "26")
-        .font_family(MONO).font_bold().text_size(9.5).text_color(color).child(text);
-      return pulse ? c.loop("opacity", { from: 0.55, to: 1, period: 900, easing: "ease-in-out" }) : c;
-    };
-    // Most urgent first, so a narrow card loses the least important chip.
-    const chips = [
-      ...(blocked > 0 ? [chip(`${blocked} needs you`, "#f38ba8", true)] : []),
-      ...(working > 0 ? [chip(`${working} typing`, "#89b4fa")] : []),
-      ...(done > 0 ? [chip(`${done} shipped`, "#a6e3a1")] : []),
-      ...(idle > 0 ? [chip(`${idle} break`, "#9399b2")] : []),
-    ];
-    // NerdLab: who is aboard is a pill at the head of the chips, so the second line has room for the folder.
     const folder = shortFolder(place(w, ps));
     const people = div().relative().w(7).h(8).flex_none().children([[2, 0, 3, 3], [0, 4, 7, 4]].map(([x, y, w2, h2]) => div().absolute().left(x).top(y).w(w2).h(h2).bg(t.muted)));
     const aboard = h_flex().flex_none().h(15).px(6).gap(4).items_center().rounded(8).border_1().border_color("#ffffff1f").bg("#ffffff0d")
       .font_family(MONO).font_bold().text_size(9.5).text_color(t.muted).child(people).child(String(crew.length));
     const glyph = div().relative().w(8).h(10).flex_none().children([[0, 0, 2, 2], [0, 8, 2, 2], [5, 2, 2, 2], [0, 2, 1, 6], [1, 4, 5, 1]].map(([x, y, w2, h2]) => div().absolute().left(x).top(y).w(w2).h(h2).bg("#89b4fa")));
-    return h_flex().size_full().gap(11).items_center().px(4)
-      .child(tile)
-      .child(v_flex().flex_1().min_w(0).gap(3)
-        .child(h_flex().gap(6).items_center()
-          .child(div().min_w(0).truncate().font_semibold().text_size(13.5).text_color(t.foreground).child(w.name))
+    const plate = h_flex().min_w(0).h(20).px(7).items_center().border_1().border_color("#1b1b2b").bg(soften(fill))
+      .child(div().min_w(0).truncate().font_bold().text_size(13).text_color("#1b1b2b").child(w.name));
+    return h_flex().size_full().items_center().px(4)
+      .child(v_flex().flex_1().min_w(0).gap(4)
+        .child(h_flex().id(`space-crew-${w.id}`).gap(6).items_center().min_w(0)
+          .when(crew.length > 0, (el) => el.tooltip(`${crew.length} aboard · ${working} typing · ${blocked} need you · ${done} shipped · ${idle} on break`))
+          .child(plate)
+          .when(crew.length > 0, (el) => el.child(aboard))
           .when(Boolean(dot), (el) => {
             const d = div().flex_none().size(7).bg(dot);
             return el.child(blocked > 0 ? d.loop("opacity", { from: 0.3, to: 1, period: 800, easing: "ease-in-out" }) : d);
@@ -646,13 +591,10 @@ export default class Spaces extends View {
             .when(g?.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`↓${g.behind}`)))
             .when(Boolean(folder), (el) => el.child(div().flex_none().child("·")))
           )
-          .child(div().min_w(0).truncate().text_color(t.muted).child(folder || "no service")))
-        .child(h_flex().gap(4).items_center().min_w(0).overflow_hidden().tooltip(`${crew.length} aboard · ${working} typing · ${blocked} need you · ${done} shipped · ${idle} on break`)
-          .when(crew.length > 0, (el) => el.child(aboard))
-          .children(chips.length ? chips : [div().text_size(10).font_family(MONO).text_color(t.dim).child("dark floor")])));
+          .child(div().min_w(0).truncate().text_color(t.muted).child(folder || "no service"))));
   }
 
-  row({ w, i, g, tree }, t, line) {
+  row({ w, i, g, tree, sep }, t, line) {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
@@ -666,6 +608,8 @@ export default class Spaces extends View {
       .flex_none()
       .justify_center()
       .when(on, (el) => el.bg(t.selected).child(div().absolute().left(0).top(12).bottom(12).w(3).bg(line)))
+      // A faint line between spaces, starting after the rail so the track stays whole.
+      .when(Boolean(sep), (el) => el.child(div().absolute().left(34).right(8).top(0).h(1).bg("#ffffff1a")))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(
