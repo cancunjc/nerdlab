@@ -280,6 +280,18 @@ async function fastDirectory(path) {
     ...lines.slice(split + 1).filter(Boolean).map(entry(false))].slice(0, 501);
 }
 
+// Whether a local folder is gone: its parent lists without it, or is gone too.
+// A parent too big to list whole counts as having it.
+async function missing(abs) {
+  const folder = trimmed(abs), parent = parentAbs(folder);
+  if (!parent || parent === folder) return false;
+  let entries;
+  try { entries = await fastDirectory(/^[A-Za-z]:$/.test(parent) ? parent + "\\" : parent); }
+  catch { return missing(parent); }
+  const name = baseName(folder).toLowerCase();
+  return entries.length <= 500 && !entries.some(e => e.dir && e.name.toLowerCase() === name);
+}
+
 // The HTML preview's server (web.ps1): started once per app run, asked with curl after.
 function webServer(fresh) {
   if (fresh) bus.web = null;
@@ -674,11 +686,26 @@ export default class ProFiles extends Files {
   }
   // upstream.js's loadFolder with fastDirectory. cmd can't start in a network
   // (\\server) folder, so those, other machines and any failure use upstream's.
+  // Its PowerShell errors come with a stack; the panel shows only their first line
+  // (e.g. "Cannot find path '…' because it does not exist" for a deleted folder).
+  // A folder deleted or moved while shown is dropped from the tree with no error
+  // (the panel's own folder shows as empty).
   async loadFolder(path, context) {
     const { on, cwd: root } = context, abs = path ? under(root, path) : root;
-    if (!local(on) || /^[\\/]{2}/.test(abs)) return super.loadFolder(path, context);
+    const upstream = () => super.loadFolder(path, context).catch((e) => {
+      throw new Error(message(e).trim().split(/\r?\n/)[0].replace(/^[\w-]+ : /, ""));
+    });
+    if (!local(on) || /^[\\/]{2}/.test(abs)) return upstream();
+    if (path && !this.folders.has(path)) return;
     let entries;
-    try { entries = await fastDirectory(abs); } catch { return super.loadFolder(path, context); }
+    try { entries = await fastDirectory(abs); }
+    catch {
+      if (!(await missing(abs))) return upstream();
+      if (!this.current(context)) return;
+      if (!path) { this.entries.set("", []); return; }
+      for (const f of [...this.folders]) if (f === path || f.startsWith(path + "/")) { this.folders.delete(f); this.entries.delete(f); }
+      return;
+    }
     if (!this.current(context) || (path && !this.folders.has(path))) return;
     const used = [...this.entries.entries()].filter(([p]) => p !== path).reduce((n, [, e]) => n + e.length, 0);
     this.entries.set(path, entries.slice(0, Math.max(0, Math.min(500, TOTAL - used))).sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
