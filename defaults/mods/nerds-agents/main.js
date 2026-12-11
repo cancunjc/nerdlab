@@ -2176,7 +2176,6 @@ export default class Agents extends View {
       })())
       .when(list.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
       .when(list.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#a6e3a1").child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
-      .when(hidden > 0, (el) => el.child(div().absolute().right(8).top(horizon + 6).px(8).py(3).bg("#11111bdd").border_1().border_color("#45475a").text_size(11).text_color("#cdd6f4").child(`+${hidden} more · narrow the panel to list all`)))
       .children(links)
       .children(this.drag?.moved ? [...pets.filter((_, i) => seated[i].address !== this.drag.addr), ...pets.filter((_, i) => seated[i].address === this.drag.addr)] : pets)
       // NERDLAB: the kitten napping curled up on the right end of a snoozing desk (visitors.js "desk" routine).
@@ -2189,6 +2188,8 @@ export default class Agents extends View {
           .children([0, 1, 2].map((i) => div().absolute().left(cw * 0.6 + i * 3).top(-2 - i * 5).text_size(5 + i).font_bold().text_color("#CDD6F4").child("z")
             .loop("opacity", { from: 0.1, to: 1, period: 1400 + i * 400, easing: "ease-in-out" })))];
       }))
+      // NERDLAB: on the floor under the desks and drawn over them (at the wall the first row of desks hid it).
+      .when(hidden > 0, (el) => el.child(div().absolute().right(8).bottom(6).px(8).py(3).bg("#11111bdd").border_1().border_color("#45475a").text_size(11).text_color("#cdd6f4").child(`+${hidden} more · narrow the panel to list all`)))
       .when(Boolean(this.notice), (el) => {
         const box = v_flex().id("oc-notice").absolute().left(8).right(8).top(horizon + 6).px(8).py(6).gap(6).bg("#11111bee").border_1().border_color("#89b4fa").text_size(11).text_color("#cdd6f4")
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation());
