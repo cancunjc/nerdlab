@@ -5,12 +5,25 @@
 
 const OPTION = /^(?:[❯›>▶]\s*)?(\d{1,2})[.)]\s+(.+)$/;
 const RULE = /^[─━═\-_]{6,}$/;
+// A multiple-choice question's box before the choice ("[ ] Pera", "[✔] Uva").
+const BOX = /^\[([ ✔✓xX×])\]\s+(.+)$/;
 // Box borders a TUI draws around its dialog.
 const unbox = (line) => line.replace(/^\s*[│┃|]\s?/, "").replace(/\s?[│┃|]\s*$/, "").replace(/\s+$/, "");
+
+// A choice: `checked` is true/false in a multiple-choice question (else null);
+// `free` marks Claude Code's "Type something" and "Chat about this", which
+// then wait for typing in the terminal.
+function option(key, text, detail) {
+  const box = BOX.exec(text);
+  const label = box ? box[2].trim() : text;
+  return { key, label, detail, checked: box ? box[1] !== " " : null, free: /^(type something|chat about this)/i.test(label) };
+}
 
 // The question on an agent's screen and its numbered choices, as Claude Code
 // and Codex draw them ("❯ 1. Yes", "2. Yes, and don't ask again…"). A line
 // under a choice that isn't one is its description. null: no choices found.
+// `next`: a "Next" line under the choices (Claude Code's multiple-choice
+// question, unnumbered: the → key gets there too).
 export function parsePrompt(screen) {
   const lines = String(screen ?? "").split(/\r?\n/).map(unbox);
   let last = -1;
@@ -22,7 +35,7 @@ export function parsePrompt(screen) {
   for (let i = last; i >= 0 && last - i <= 40; i--) {
     const m = OPTION.exec(lines[i].trim());
     if (m && Number(m[1]) === want) {
-      options.unshift({ key: m[1], label: m[2].trim(), detail: extra.reverse().join(" ").trim() || null });
+      options.unshift(option(m[1], m[2].trim(), extra.reverse().join(" ").trim() || null));
       extra = [];
       if (want === 1) { first = i; break; }
       want--;
@@ -39,7 +52,8 @@ export function parsePrompt(screen) {
   }
   while (question.length && !question[0]) question.shift();
   while (question.length && !question[question.length - 1]) question.pop();
-  return { question: question.join("\n").replace(/\n{3,}/g, "\n\n"), options };
+  const next = lines.slice(last + 1, last + 6).some((l) => /^next$/i.test(l.trim()));
+  return { question: question.join("\n").replace(/\n{3,}/g, "\n\n"), options, next };
 }
 
 // The screen's last lines with text, for an agent whose question we can't read.

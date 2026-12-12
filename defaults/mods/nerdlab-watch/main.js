@@ -4,10 +4,13 @@
 //   notice says which files its turn changed in its repository (+added
 //   −removed lines). Review focuses it and opens Changes.
 // - Answer without going there: when an agent needs you, a small window
-//   shows its question and its numbered choices (Claude Code's, Codex's);
-//   a click presses that number in its terminal (`hc keys`). Open goes to
-//   it; ✕ hides the window until another agent asks. Agent requests in the
-//   palette opens it again.
+//   shows its nerd at its desk (as the Nerds office draws it), its space,
+//   its terminal, its question and its numbered choices (Claude Code's,
+//   Codex's); a click presses that number in its terminal (`hc keys`) and
+//   the window reads the screen again, so it follows a form of several
+//   questions (Next presses → in a multiple-choice one). "Type something"
+//   also goes to the terminal, to type there. Open goes to it; ✕ hides the
+//   window until another agent asks. Agent requests in the palette opens it again.
 // - Claude Code after a restart: Herdr gets every terminal back after a crash
 //   or a reboot, but as a shell. While Claude Code runs, its session is kept
 //   in the terminal's `nerdlab.claude` label (from ~/.claude/sessions/<pid>.json);
@@ -24,15 +27,17 @@ import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { props, closeOverlay, openOverlay, theme, agents, terminals, panes, run, hc, exec, home,
   readTextFile, notify, nextCommand, checking, layout, shared, setShared } from "herdr";
 import * as L from "./logic.js";
+import { castFigure, castFurniture, castSpecies } from "./cutout.js";
 
 const SELF = "nerdlab-watch";
-const REQUESTS = "nerdlab.watch.requests"; // [{ address, label, since, question, options, tail }]
+const REQUESTS = "nerdlab.watch.requests"; // [{ address, label, since, question, options, next, tail }]
 const HIDDEN = "nerdlab.watch.hidden";     // ["address@since"] the person closed the window on
 const RESUME = "nerdlab.watch.resume";     // [{ address, where, session, cwd, command }]
-const TICK_MS = 1500, SESSIONS_EVERY = 5000, SESSION_FILE_EVERY = 30000;
+// A blocked agent's screen is read again this often: it stays blocked through a form of several questions.
+const TICK_MS = 1500, REREAD_MS = 3000, SESSIONS_EVERY = 5000, SESSION_FILE_EVERY = 30000;
 
 // One watcher for every copy (each layout has its own block); its state outlives a layout switch.
-const bus = { owner: null, turns: new Map(), reading: new Set(), offered: new Set(), resuming: new Map(),
+const bus = { owner: null, turns: new Map(), reading: new Set(), readAt: new Map(), offered: new Set(), resuming: new Map(),
   files: new Map(), sessionsAt: 0, review: null, windows: {} };
 
 const list = (key) => (Array.isArray(shared(key)) ? shared(key) : []);
@@ -41,6 +46,44 @@ const active = (status) => status === "working" || status === "blocked";
 const labelOf = (a) => [a.pane_name || a.program?.name || a.app || "Agent", [a.space_name, a.tab_name].filter(Boolean).join(" / ")].filter(Boolean).join(" · ");
 const hiddenKey = (r) => `${r.address}@${r.since}`;
 const message = (e) => String(e?.message ?? e);
+// The terminal's name: the pane's own name, else its title (what the tab bar shows).
+const terminalOf = (a) => a.pane_name || a.title?.trim() || a.program?.name || a.app || "Agent";
+
+// As the Nerds office: the program's species (duck.js) for the laptop logo,
+// and the desk in its space's color (nerds-agents' spaceColor).
+const SPECIES = [[(k) => k.includes("hermes"), "herald"], [(k) => k.includes("claude"), "crab"], [(k) => k.includes("codex"), "bot"],
+  [(k) => k.includes("opencode"), "penguin"], [(k) => k.includes("antigravity") || k === "agy", "arch"], [(k) => k === "omp" || k.includes("oh my pi"), "pi"]];
+const speciesOf = (a) => {
+  const k = String(a.app || a.program?.name || "").toLowerCase();
+  return SPECIES.find(([match]) => match(k))?.[1] ?? "sheep";
+};
+const SPACE_MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+function spaceColor(id, t) {
+  const name = (shared("space.colors") ?? {})[id];
+  const c = !name ? null : name.startsWith("#") ? name : (SPACE_MARK[name] ?? t[name]);
+  if (!/^#[0-9a-f]{6}$/i.test(c ?? "")) return null;
+  const [a, b] = [c, "#cdd6f4"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
+}
+
+// Reads a blocked agent's screen into its request (in place, so the list keeps its order); unchanged, nothing is written.
+async function readRequest(address) {
+  if (bus.reading.has(address)) return;
+  bus.reading.add(address);
+  let screen = "";
+  try { const r = await hc(["read", address]); if (r.code === 0) screen = r.stdout; } catch {}
+  bus.reading.delete(address);
+  bus.readAt.set(address, Date.now());
+  const still = agents().find((x) => x.address === address);
+  if (still?.status !== "blocked") return;
+  const prompt = L.parsePrompt(screen);
+  const item = { address, label: labelOf(still), since: still.since, question: prompt?.question ?? null,
+    options: prompt?.options ?? [], next: Boolean(prompt?.next), tail: prompt ? null : L.tail(screen) };
+  const known = list(REQUESTS);
+  const at = known.findIndex((r) => r.address === address);
+  if (at >= 0 && JSON.stringify(known[at]) === JSON.stringify(item)) return;
+  setShared(REQUESTS, at >= 0 ? known.map((r, i) => (i === at ? item : r)) : [...known, item]);
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -151,20 +194,12 @@ export default class Watch extends View {
     const known = list(REQUESTS);
     let next = known.filter((r) => blocked.some((a) => a.address === r.address && a.since === r.since));
     for (const a of blocked) {
-      if (next.some((r) => r.address === a.address) || bus.reading.has(a.address)) continue;
-      bus.reading.add(a.address);
-      cx.spawn(async () => {
-        let screen = "";
-        try { const r = await hc(["read", a.address]); if (r.code === 0) screen = r.stdout; } catch {}
-        bus.reading.delete(a.address);
-        const still = agents().find((x) => x.address === a.address);
-        if (still?.status !== "blocked") return;
-        const prompt = L.parsePrompt(screen);
-        const item = { address: a.address, label: labelOf(still), since: still.since,
-          question: prompt?.question ?? null, options: prompt?.options ?? [], tail: prompt ? null : L.tail(screen) };
-        setShared(REQUESTS, [...list(REQUESTS).filter((r) => r.address !== a.address), item]);
-      });
+      // Read when it starts waiting, and again now and then: answering one question of a form leaves it blocked on the next.
+      if (bus.reading.has(a.address)) continue;
+      if (next.some((r) => r.address === a.address) && Date.now() - (bus.readAt.get(a.address) ?? 0) < REREAD_MS) continue;
+      cx.spawn(() => readRequest(a.address));
     }
+    for (const address of bus.readAt.keys()) if (!blocked.some((a) => a.address === address)) bus.readAt.delete(address);
     if (next.length !== known.length) setShared(REQUESTS, next);
     const asking = new Set(next.map(hiddenKey));
     const hidden = list(HIDDEN).filter((k) => asking.has(k));
@@ -238,34 +273,48 @@ export default class Watch extends View {
 
   // ---- the windows ----
 
-  async press(r, key, cx) {
+  // A click's cx ends at its first await: the work runs in a task with its own.
+  press(r, key, cx, then) {
+    if (this.busy) return;
     this.busy = `${r.address}:${key}`; this.error = null; cx.notify();
-    try {
-      const res = await hc(["keys", r.address, key]);
-      if (res.code !== 0) throw new Error((res.stderr || res.stdout).trim() || "hc keys failed");
-    } catch (e) { this.error = message(e); }
-    this.busy = null; cx.notify();
-  }
-
-  async resume(items, cx) {
-    this.error = null;
-    for (const f of items) {
-      bus.resuming.set(f.address, Date.now());
+    cx.spawn(async (cx) => {
       try {
-        const r = await hc(["send", f.address, f.command]);
-        if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || "hc send failed");
-      } catch (e) { bus.resuming.delete(f.address); this.error = `${f.where}: ${message(e)}`; }
-    }
-    setShared(RESUME, list(RESUME).filter((x) => !items.some((f) => f.address === x.address)));
-    if (!this.error) closeOverlay(props().overlay);
-    cx.notify();
+        const res = await hc(["keys", r.address, key]);
+        if (res.code !== 0) throw new Error((res.stderr || res.stdout).trim() || "hc keys failed");
+        then?.();
+        // The agent draws its next question (or gets to work): show what it shows now.
+        await cx.sleep(350);
+        await readRequest(r.address);
+      } catch (e) { this.error = message(e); }
+      this.busy = null; cx.notify();
+    });
   }
 
-  async forget(items, cx) {
-    for (const f of items) await hc(["label", f.address, `${L.LABEL}=`]).catch(() => {});
-    setShared(RESUME, list(RESUME).filter((x) => !items.some((f) => f.address === x.address)));
-    if (!list(RESUME).length) closeOverlay(props().overlay);
-    cx.notify();
+  resume(items, cx) {
+    this.error = null;
+    const overlay = props().overlay;
+    cx.spawn(async (cx) => {
+      for (const f of items) {
+        bus.resuming.set(f.address, Date.now());
+        try {
+          const r = await hc(["send", f.address, f.command]);
+          if (r.code !== 0) throw new Error((r.stderr || r.stdout).trim() || "hc send failed");
+        } catch (e) { bus.resuming.delete(f.address); this.error = `${f.where}: ${message(e)}`; }
+      }
+      setShared(RESUME, list(RESUME).filter((x) => !items.some((f) => f.address === x.address)));
+      if (!this.error) closeOverlay(overlay);
+      cx.notify();
+    });
+  }
+
+  forget(items, cx) {
+    const overlay = props().overlay;
+    cx.spawn(async (cx) => {
+      for (const f of items) await hc(["label", f.address, `${L.LABEL}=`]).catch(() => {});
+      setShared(RESUME, list(RESUME).filter((x) => !items.some((f) => f.address === x.address)));
+      if (!list(RESUME).length) closeOverlay(overlay);
+      cx.notify();
+    });
   }
 
   button(t, id, text, primary, action) {
@@ -285,20 +334,48 @@ export default class Watch extends View {
   renderRequests(t) {
     const focusedOn = new Set(agents().filter((a) => a.focused).map((a) => a.address));
     const shown = list(REQUESTS).filter((r) => !focusedOn.has(r.address));
-    const card = (r) => v_flex().id(`nw-r-${r.address}`).flex_none().p(10).gap(7).rounded(7).bg(t.background)
-      .child(h_flex().gap(6).items_center()
-        .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.blocked).child(`${r.label} needs you`))
-        .child(this.icon(t, `nw-open-${r.address}`, "↗", "Go to this agent", () => run("agent.focus", { terminal: r.address }))))
+    const live = new Map(agents().map((a) => [a.address, a]));
+    const go = (r) => run("agent.focus", { terminal: r.address });
+    // Its nerd at its desk, raising its hand under the "!" (the office's "angry" mood); hair and bubble reach above the desk's box.
+    const NERD = 44, NERD_W = 84, SEAT_H = Math.round(NERD * 1.23), ABOVE = 28;
+    const nerd = (a) => {
+      const furniture = castFurniture(NERD, NERD_W, { color: spaceColor(a.space, t), label: a.space_name });
+      return div().relative().flex_none().w(NERD_W).h(SEAT_H + ABOVE)
+        .child(div().absolute().left(0).top(ABOVE).w(NERD_W).h(SEAT_H)
+          .child(furniture.chair)
+          .child(div().absolute().left(0).top(0).child(castFigure("angry", NERD, { species: `${castSpecies(a, speciesOf(a))}:desk`, width: NERD_W, center: 0.5 })))
+          .child(furniture.desk));
+    };
+    const box = (checked) => div().flex_none().mt(2).size(12).rounded(3).border_1().border_color(checked ? t.solid : t.dim)
+      .when(checked, (el) => el.bg(t.solid).flex().items_center().justify_center().text_size(9).text_color(t.solid_foreground).child("✓"));
+    const card = (r) => {
+      const a = live.get(r.address);
+      return v_flex().id(`nw-r-${r.address}`).flex_none().p(10).gap(7).rounded(7).bg(t.background)
+      .child(h_flex().gap(10).items_end()
+        .when(Boolean(a), (el) => el.child(nerd(a)))
+        .child(v_flex().flex_1().min_w(0).gap(2).pb(4)
+          .child(h_flex().gap(6).items_center()
+            .child(div().flex_1().min_w(0).truncate().text_size(13).font_semibold().text_color(t.foreground).child(a?.space_name || r.label))
+            .child(this.icon(t, `nw-open-${r.address}`, "↗", "Go to this agent", () => go(r))))
+          .when(Boolean(a), (el) => el.child(div().whitespace_normal().text_size(12).text_color(t.foreground).child(terminalOf(a))))
+          .child(div().text_size(11).text_color(t.blocked).child("needs you"))))
       .when(Boolean(r.question || r.tail), (el) => el.child(div().max_h(150).overflow_hidden().whitespace_normal()
         .font_family("JetBrains Mono").text_size(11.5).text_color(t.foreground).child(r.question ?? r.tail)))
       .children(r.options.map((o) => h_flex().id(`nw-o-${r.address}-${o.key}`).gap(8).px(8).py(5).items_start().rounded(6)
         .bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
+        .when(o.free, (el) => el.tooltip("Opens it in the terminal: type your answer there"))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        .on_click((_e, cx) => { cx.stop_propagation(); this.press(r, o.key, cx); })
+        // "Type something" waits for typing: go to the terminal too.
+        .on_click((_e, cx) => { cx.stop_propagation(); this.press(r, o.key, cx, o.free ? () => go(r) : null); })
         .child(div().flex_none().w(14).text_size(12).font_semibold().text_color(t.dim).child(o.key))
+        .when(o.checked != null, (el) => el.child(box(o.checked)))
         .child(v_flex().flex_1().min_w(0)
           .child(div().text_size(12).text_color(t.foreground).child(this.busy === `${r.address}:${o.key}` ? `${o.label} …` : o.label))
-          .when(Boolean(o.detail), (el) => el.child(div().text_size(11).text_color(t.dim).child(o.detail))))));
+          .when(Boolean(o.detail), (el) => el.child(div().text_size(11).text_color(t.dim).child(o.detail))))))
+      // A multiple-choice question: check what applies, then Next (→ in Claude Code).
+      .when(Boolean(r.next), (el) => el.child(h_flex().justify_end()
+        .child(this.button(t, `nw-next-${r.address}`, this.busy === `${r.address}:right` ? "Next …" : "Next →", true, (cx) => this.press(r, "right", cx)))));
+    };
     return v_flex().id("nerdlab-watch-requests").size_full().p(10).gap(8).bg(t.popover).text_color(t.foreground).text_size(12.5)
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().font_semibold().child(`Agents waiting for you (${shown.length})`))

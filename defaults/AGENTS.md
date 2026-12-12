@@ -195,7 +195,9 @@ terminal's folder is, or holds, a git repository or a Subversion working copy
 (shared `"nerdlab.vcs"`). NerdLab's `nerdlab-watch` (a size-0 block in `main`
 and `nerds`) posts which files an agent's turn changed when it finishes
 unseen, shows a window with the question and numbered choices of agents
-that need you (a click presses that number), and keeps a running Claude
+that need you (each with its Nerds desk character, space and terminal; a
+click presses that number and the window follows the next question of a
+form), and keeps a running Claude
 Code's session in its terminal's `nerdlab.claude` label so a terminal that
 comes back after a crash or reboot is offered `claude --resume`. Palette:
 Agent requests, Resume Claude sessions. `nerdlab-explain` (Ctrl+Shift+Y,
