@@ -2638,7 +2638,7 @@ impl AppWindow {
             "action": { "name": "agent.focus", "args": { "terminal": addr } },
         });
         self.open_overlay(mods::new_overlay_id(), json!({ "kind": "toast", "notification": notification }), window, cx);
-        crate::nerdlab::notify::alert(&title, place.as_deref(), self.window_active, window); // NERDLAB: Windows notice when the window isn't in front
+        self.nerdlab_alert(addr, alert, &name, window, cx); // NERDLAB: Windows notice (the desk's nerd, the space, the terminal) when the window isn't in front
     }
 
     /// Keeps the model true to core, on every listing: drops panes whose terminal

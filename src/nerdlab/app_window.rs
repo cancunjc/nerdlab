@@ -105,6 +105,40 @@ impl AppWindow {
         }
     }
 
+    /// The Windows notification for an agent that finished or needs you while
+    /// the window isn't in front (`nerdlab::notify`): its space, the terminal's
+    /// whole title, and its nerd at its desk as the Nerds office draws it (the
+    /// character the office gave that pane, the desk in the space's color).
+    pub(super) fn nerdlab_alert(&self, addr: &str, alert: crate::model::Alert, who: &str, window: &Window, cx: &mut Context<Self>) {
+        use crate::nerdlab::desk_art::{self, Pose};
+        if self.window_active {
+            return;
+        }
+        // A sub-agent lives where its top agent does.
+        let home = self.root_agent(addr);
+        let pane = self.model.pane_of(&home);
+        let at = pane.as_deref().and_then(|p| Some((self.model.space_of(p)?, self.model.tab_of(p)?)));
+        let space = at.map(|(p, _)| self.model.space_name(p, &super::home()));
+        let tab = at.map(|(_, c)| c.name.clone()).filter(|n| !n.trim().is_empty());
+        let terminal = pane.as_ref().and_then(|p| self.terms.get(p)).map(|t| t.view.read(cx).title.clone())
+            .or_else(|| self.live.get(&home).and_then(|r| r.get("title")).and_then(Value::as_str).map(str::to_owned))
+            .map(|t| t.trim().to_owned())
+            .filter(|t| !t.is_empty());
+        let pose = if alert == crate::model::Alert::Blocked { Pose::Blocked } else { Pose::Done };
+        // The office's character for this pane; in the Nerds layout, the one it would give it.
+        let shared = |key: &str| crate::mods::shared(key).unwrap_or(Value::Null);
+        let cast = pane.as_deref().and_then(|p| shared("nerds.cast")[p]["id"].as_str().map(str::to_owned))
+            .or_else(|| (shared("layout").as_str() == Some("nerds")).then(|| desk_art::hash_pick(pane.as_deref().unwrap_or(&home)).to_owned()));
+        let art = cast.and_then(|id| {
+            let color = at.and_then(|(p, _)| shared("space.colors")[p.id.as_str()].as_str().map(str::to_owned));
+            let program = self.model.agents.get(addr).and_then(|a| a.app.clone()).unwrap_or_else(|| who.to_owned());
+            let card = space.as_deref().unwrap_or(who);
+            desk_art::svg(&id, pose, &desk_art::desk_color(color.as_deref()), desk_art::logo_color(&program), card, crate::nerdlab::notify::ART_PX)
+        });
+        let notice = crate::nerdlab::notify::Notice { pose, who: who.to_owned(), space, tab, terminal, art };
+        crate::nerdlab::notify::alert(notice, window, cx.svg_renderer());
+    }
+
     /// NerdLab's own commands (`nerdlab::commands`), before Herdr's.
     pub(super) fn nerdlab_run(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) -> Option<Value> {
         match name {

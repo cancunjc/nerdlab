@@ -2,6 +2,7 @@
 
 pub mod awake;
 pub mod commands;
+pub mod desk_art;
 pub mod hotkey;
 pub mod keys;
 pub mod mcp;
