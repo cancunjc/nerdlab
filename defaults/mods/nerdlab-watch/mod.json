@@ -1,0 +1,3 @@
+{ "place": "none", "title": "Agent watch",
+  "palette": [{ "title": "Agent requests", "command": "nerdlab-watch.requests", "words": "blocked needs you permission approve answer question pendientes aprobar permiso" },
+    { "title": "Resume Claude sessions", "command": "nerdlab-watch.resume", "words": "claude resume restore reboot restart session reanudar sesion reinicio" }] }

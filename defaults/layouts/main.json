@@ -818,6 +818,16 @@
                   "role": "alerts"
                 }
               }
+            },
+            {
+              "id": "nerdlab-watch",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-watch"
+              }
             }
           ]
         },

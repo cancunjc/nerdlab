@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Why did it fail?", "overlay": { "kind": "dialog", "width": 640, "height": 480 },
+  "palette": [{ "title": "Why did it fail?", "command": "mod.open", "args": { "name": "nerdlab-explain" }, "words": "explain error failed fallo por que explicar output salida claude" }] }
