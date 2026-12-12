@@ -90,6 +90,8 @@ const MARK_AFTER = 200, HEAD_EVERY = 3000;
 const bus = globalThis[Symbol.for("nerdlab.files")] ??= { seq: 0, events: [], jobs: [], waiters: new Set() };
 // Page previews: the first pages, then the rest in batches of this many, up to the most shown.
 const FIRST_PAGES = 2, PAGE_BATCH = 8, MOST_PAGES = 40;
+// Folders whose tree the panel keeps after leaving them (refresh), the latest ones.
+const REMEMBERED = 20;
 
 const local = (on) => !on && window()?.platform === "windows" && !settings()?.wsl;
 const native = (p) => (/^([A-Za-z]:|\\\\)/.test(p) ? p.replace(/\//g, "\\") : p);
@@ -710,6 +712,34 @@ export default class ProFiles extends Files {
     const used = [...this.entries.entries()].filter(([p]) => p !== path).reduce((n, [, e]) => n + e.length, 0);
     this.entries.set(path, entries.slice(0, Math.max(0, Math.min(500, TOTAL - used))).sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
     if (entries.length > 500 || used + entries.length > TOTAL) this.limited = true;
+  }
+
+  // Back in a folder shown before (another space, another pane's folder): its tree, git
+  // marks and ignored files show at once from the last visit while upstream's refresh
+  // reads them again (each folder's listing, then the marks, replace what was kept).
+  // A folder new to the panel shows once its listing is in, not after git status
+  // (upstream draws only when its whole refresh ends).
+  refresh(cx) {
+    const leaving = this.context, next = key(), visiting = next !== leaving?.key;
+    this.trees ??= new Map(); // context key → { entries, marks, ignored }, oldest first
+    if (visiting && leaving && this.entries.get("")?.length) {
+      this.trees.delete(leaving.key);
+      this.trees.set(leaving.key, { entries: this.entries, marks: this.marks, ignored: this.ignoredIn === leaving ? this.ignored : null });
+      if (this.trees.size > REMEMBERED) this.trees.delete(this.trees.keys().next().value);
+    }
+    super.refresh(cx);
+    if (!visiting || this.context?.key !== next) return;
+    const tree = this.trees.get(next), context = this.context;
+    if (tree) {
+      for (const [path, entries] of tree.entries) if (!path || this.folders.has(path)) this.entries.set(path, entries);
+      this.marks = tree.marks;
+      if (tree.ignored) { this.ignored = tree.ignored; this.ignoredIn = context; this.ignoredFor = this.marks; }
+      return;
+    }
+    cx.spawn(async cx => {
+      while (this.loading && this.context === context && !this.entries.has("")) await cx.sleep(25);
+      cx.notify();
+    });
   }
 
   reload(cx) {
