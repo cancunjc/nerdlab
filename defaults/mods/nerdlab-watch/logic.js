@@ -22,8 +22,8 @@ function option(key, text, detail) {
 // The question on an agent's screen and its numbered choices, as Claude Code
 // and Codex draw them ("❯ 1. Yes", "2. Yes, and don't ask again…"). A line
 // under a choice that isn't one is its description. null: no choices found.
-// `next`: a "Next" line under the choices (Claude Code's multiple-choice
-// question, unnumbered: the → key gets there too).
+// `next`: "Next" or "Submit", the unnumbered line under the choices of
+// Claude Code's multiple-choice question, or null without one.
 export function parsePrompt(screen) {
   const lines = String(screen ?? "").split(/\r?\n/).map(unbox);
   let last = -1;
@@ -52,9 +52,14 @@ export function parsePrompt(screen) {
   }
   while (question.length && !question[0]) question.shift();
   while (question.length && !question[question.length - 1]) question.pop();
-  const next = lines.slice(last + 1, last + 6).some((l) => /^next$/i.test(l.trim()));
+  const below = lines.slice(last + 1, last + 8).map((l) => /^(?:[❯›>▶]\s*)?(next|submit)$/i.exec(l.trim())).find(Boolean);
+  const next = below ? below[1][0].toUpperCase() + below[1].slice(1).toLowerCase() : null;
   return { question: question.join("\n").replace(/\n{3,}/g, "\n\n"), options, next };
 }
+
+// The keys that press that Next or Submit line: ↓ stops on it (it doesn't wrap
+// around), from any choice; Enter there moves on.
+export const nextKeys = (prompt) => [...prompt.options.map(() => "down"), "down", "enter"];
 
 // The screen's last lines with text, for an agent whose question we can't read.
 export function tail(screen, count = 10) {

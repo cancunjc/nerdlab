@@ -8,9 +8,10 @@
 //   its terminal, its question and its numbered choices (Claude Code's,
 //   Codex's); a click presses that number in its terminal (`hc keys`) and
 //   the window reads the screen again, so it follows a form of several
-//   questions (Next presses → in a multiple-choice one). "Type something"
-//   also goes to the terminal, to type there. Open goes to it; ✕ hides the
-//   window until another agent asks. Agent requests in the palette opens it again.
+//   questions (Next in a multiple-choice one). "Type something" opens a
+//   field in the window whose text goes to the agent (`hc send`). Open goes
+//   to it; ✕ hides the window until another agent asks. Agent requests in
+//   the palette opens it again.
 // - Claude Code after a restart: Herdr gets every terminal back after a crash
 //   or a reboot, but as a shell. While Claude Code runs, its session is kept
 //   in the terminal's `nerdlab.claude` label (from ~/.claude/sessions/<pid>.json);
@@ -23,7 +24,7 @@
 // { role: "resume" } (the windows).
 
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, Scrollbar } from "gpui-base";
+import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
 import { props, closeOverlay, openOverlay, theme, agents, terminals, panes, run, hc, exec, home,
   readTextFile, notify, nextCommand, checking, layout, shared, setShared } from "herdr";
 import * as L from "./logic.js";
@@ -78,7 +79,7 @@ async function readRequest(address) {
   if (still?.status !== "blocked") return;
   const prompt = L.parsePrompt(screen);
   const item = { address, label: labelOf(still), since: still.since, question: prompt?.question ?? null,
-    options: prompt?.options ?? [], next: Boolean(prompt?.next), tail: prompt ? null : L.tail(screen) };
+    options: prompt?.options ?? [], next: prompt?.next ?? null, tail: prompt ? null : L.tail(screen) };
   const known = list(REQUESTS);
   const at = known.findIndex((r) => r.address === address);
   if (at >= 0 && JSON.stringify(known[at]) === JSON.stringify(item)) return;
@@ -273,21 +274,51 @@ export default class Watch extends View {
 
   // ---- the windows ----
 
+  // Runs `hc args` for request r (`what` marks what shows "…" meanwhile), then reads its screen again.
+  // One at a time, in order: an answer typed while its "Type something" key is still on its way waits for it.
   // A click's cx ends at its first await: the work runs in a task with its own.
-  press(r, key, cx, then) {
-    if (this.busy) return;
-    this.busy = `${r.address}:${key}`; this.error = null; cx.notify();
+  answer(r, what, args, cx) {
+    this.busy = `${r.address}:${what}`; this.error = null; cx.notify();
+    const before = this.queue;
+    let done;
+    const mine = (this.queue = new Promise((resolve) => (done = resolve)));
     cx.spawn(async (cx) => {
       try {
-        const res = await hc(["keys", r.address, key]);
-        if (res.code !== 0) throw new Error((res.stderr || res.stdout).trim() || "hc keys failed");
-        then?.();
+        await before;
+        const res = await hc(args);
+        if (res.code !== 0) throw new Error((res.stderr || res.stdout).trim() || `hc ${args[0]} failed`);
         // The agent draws its next question (or gets to work): show what it shows now.
         await cx.sleep(350);
         await readRequest(r.address);
       } catch (e) { this.error = message(e); }
-      this.busy = null; cx.notify();
+      done();
+      if (this.queue === mine) this.busy = null;
+      cx.notify();
     });
+  }
+
+  // Clicks while something is on its way are dropped: the choices may be about to change.
+  press(r, keys, cx) {
+    if (this.busy) return;
+    keys = [keys].flat();
+    this.answer(r, keys.length === 1 ? keys[0] : "next", ["keys", r.address, ...keys], cx);
+  }
+
+  // "Type something": its number opens the agent's own text field; the popup shows one that types into it.
+  // `hc send` refuses a blocked agent unless forced: here the text is the answer to that very question.
+  startTyping(r, o, cx) {
+    if (this.busy) return;
+    const input = InputState.new({ placeholder: "Your answer, Enter to send" });
+    const send = (cx) => {
+      const text = input.value().trim();
+      if (!text) return;
+      this.typing = null;
+      this.answer(r, "typed", ["send", "--force", r.address, text], cx);
+    };
+    input.on("submit", (_e, cx) => send(cx));
+    this.typing = { address: r.address, since: r.since, input, send };
+    this.press(r, o.key, cx);
+    cx.timer.after(50, () => input.focus());
   }
 
   resume(items, cx) {
@@ -363,18 +394,24 @@ export default class Watch extends View {
         .font_family("JetBrains Mono").text_size(11.5).text_color(t.foreground).child(r.question ?? r.tail)))
       .children(r.options.map((o) => h_flex().id(`nw-o-${r.address}-${o.key}`).gap(8).px(8).py(5).items_start().rounded(6)
         .bg(t.raised).cursor_pointer().hover((s) => s.bg(t.hover))
-        .when(o.free, (el) => el.tooltip("Opens it in the terminal: type your answer there"))
+        .when(o.free, (el) => el.tooltip("Type your answer here"))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-        // "Type something" waits for typing: go to the terminal too.
-        .on_click((_e, cx) => { cx.stop_propagation(); this.press(r, o.key, cx, o.free ? () => go(r) : null); })
+        .on_click((_e, cx) => { cx.stop_propagation(); if (o.free) this.startTyping(r, o, cx); else this.press(r, o.key, cx); })
         .child(div().flex_none().w(14).text_size(12).font_semibold().text_color(t.dim).child(o.key))
         .when(o.checked != null, (el) => el.child(box(o.checked)))
         .child(v_flex().flex_1().min_w(0)
           .child(div().text_size(12).text_color(t.foreground).child(this.busy === `${r.address}:${o.key}` ? `${o.label} …` : o.label))
           .when(Boolean(o.detail), (el) => el.child(div().text_size(11).text_color(t.dim).child(o.detail))))))
-      // A multiple-choice question: check what applies, then Next (→ in Claude Code).
-      .when(Boolean(r.next), (el) => el.child(h_flex().justify_end()
-        .child(this.button(t, `nw-next-${r.address}`, this.busy === `${r.address}:right` ? "Next …" : "Next →", true, (cx) => this.press(r, "right", cx)))));
+      // The answer typed here for "Type something" (Enter sends it; ✕ leaves it to the terminal).
+      .when(this.typing?.address === r.address && this.typing.since === r.since, (el) => el.child(h_flex().gap(6).items_center()
+        .child(Input.new(this.typing.input).flex_1().h(30).px(8).items_center().rounded(6).border(1).border_color(t.input).bg(t.raised).text_color(t.foreground))
+        .child(this.button(t, `nw-send-${r.address}`, "Send", true, (cx) => this.typing?.send(cx)))
+        .child(this.icon(t, `nw-untype-${r.address}`, "✕", "Don't type here", (cx) => { this.typing = null; cx.notify(); }))))
+      .when(this.busy === `${r.address}:typed`, (el) => el.child(div().text_size(11).text_color(t.dim).child("Sending your answer …")))
+      // A multiple-choice question: check what applies, then Next (or Submit, when it's the only question).
+      .when(typeof r.next === "string", (el) => el.child(h_flex().justify_end()
+        .child(this.button(t, `nw-next-${r.address}`, this.busy === `${r.address}:next` ? `${r.next} …` : `${r.next} →`, true,
+          (cx) => this.press(r, L.nextKeys(r), cx)))));
     };
     return v_flex().id("nerdlab-watch-requests").size_full().p(10).gap(8).bg(t.popover).text_color(t.foreground).text_size(12.5)
       .child(h_flex().gap(8).items_center()
