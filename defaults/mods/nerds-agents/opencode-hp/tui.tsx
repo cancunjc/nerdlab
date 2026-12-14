@@ -1,4 +1,4 @@
-// nerds-opencode-hp v3
+// nerds-opencode-hp v4
 // OpenCode TUI plugin for Pixel HQ:
 // 1. Keeps this terminal labelled with how full the context window is (agent.context, 0-100)
 //    and which model fills it (agent.model) for the active session, so the office draws the desk's HP bar.
@@ -12,7 +12,17 @@ const terminal = process.env.HC_TERMINAL_ID;
 const sum = (t) => (t?.input ?? 0) + (t?.output ?? 0) + (t?.reasoning ?? 0) + (t?.cache?.read ?? 0) + (t?.cache?.write ?? 0);
 const clean = (s) => String(s ?? "").replace(/[^A-Za-z0-9._-]/g, "");
 const clamp100 = (n) => Math.max(0, Math.min(100, Math.round(n)));
-const label = (t, pct, model) => execFile("hc", ["label", t, `agent.context=${pct}`, `agent.model=${model}`], () => {});
+// A reused pane still carries the previous agent's labels (Claude Code's statusline writes agent.* too), so an OpenCode
+// terminal scrubs them before its own numbers arrive (and with every update) instead of showing a stale model.
+const OTHER_LABELS = [
+  "agent.quota", "agent.effort", "agent.jobs", "agent.jobs_started", "agent.jobs_long", "agent.threads",
+  "claude.context", "claude.model", "claude.quota", "claude.effort", "claude.quota_reset",
+  "agy.context", "agy.model", "agy.quota", "agy.effort",
+  "codex.context", "codex.model", "codex.quota", "codex.effort",
+];
+const ALL_LABELS = ["agent.context", "agent.model", ...OTHER_LABELS];
+const clearStale = (t) => execFile("hc", ["label", t, ...ALL_LABELS.map((k) => `${k}=`)], () => {});
+const label = (t, pct, model) => execFile("hc", ["label", t, ...OTHER_LABELS.map((k) => `${k}=`), `agent.context=${pct}`, `agent.model=${model}`], () => {});
 
 const lastAssistantWithUsage = (messages, boundary) => {
   const boundaryIndex = boundary ? messages.findIndex((m) => m && m.id === boundary) : -1;
@@ -98,6 +108,12 @@ const setup = async (ctx) => {
   const gen = ++generation;
   if (timer) clearInterval(timer);
   const labeled = new Map();
+  let cleared = false;
+  const clearOnce = () => {
+    if (cleared) return;
+    cleared = true;
+    clearStale(terminal);
+  };
 
   const report = (sessionID) => {
     if (gen !== generation) return;
@@ -106,18 +122,20 @@ const setup = async (ctx) => {
       const messages = ctx.data.session.message.list(sessionID) ?? [];
       const last = lastAssistantWithUsage(messages, session?.revert?.messageID);
       const used = last ? sum(last.tokens) : 0;
-      if (used <= 0) return;
+      if (used <= 0) { clearOnce(); return; }
       const models = ctx.data.location?.model?.list(ctx.location) ?? ctx.data.location?.model?.list() ?? [];
       const model = models.find((m) => m && m.providerID === last.model?.providerID && m.id === last.model?.id);
       const limit = Number(model?.limit?.context);
-      if (!Number.isFinite(limit) || limit <= 0) return;
+      if (!Number.isFinite(limit) || limit <= 0) { clearOnce(); return; }
       const pct = clamp100((used * 100) / limit);
       const modelID = clean(last.model?.id) || "model";
       const line = `${pct}|${modelID}`;
-      if (labeled.get(sessionID) === line) return;
-      labeled.set(sessionID, line);
-      if (labeled.size > 32) labeled.clear();
-      label(terminal, pct, modelID);
+      if (labeled.get(sessionID) !== line) {
+        labeled.set(sessionID, line);
+        if (labeled.size > 32) labeled.clear();
+        cleared = true;
+        label(terminal, pct, modelID);
+      }
     } catch {
       /* the store is mid-swap: try again on the next tick */
     }
@@ -165,15 +183,18 @@ const setup = async (ctx) => {
     ctx.data.on?.("form.cancelled", () => emitRoot()),
   ].filter(Boolean);
 
-  const localTimer = setInterval(() => {
+  const reportCurrent = () => {
     const route = ctx.ui?.router?.current?.();
     if (route?.type === "session" && route.sessionID) report(route.sessionID);
+    else clearOnce();
+  };
+  const localTimer = setInterval(() => {
+    reportCurrent();
     emitRoot();
   }, 1500);
   timer = localTimer;
 
-  const route = ctx.ui?.router?.current?.();
-  if (route?.type === "session" && route.sessionID) report(route.sessionID);
+  reportCurrent();
   emitRoot();
 
   return () => {
@@ -208,6 +229,7 @@ const loadLimits = async (client) => {
 
 export const NerdsHp = async (api) => {
   if (!terminal || !api?.event?.on) return;
+  clearStale(terminal);
   if (api?.client) void loadLimits(api.client);
   if (api?.state?.provider && !limits) {
     try {

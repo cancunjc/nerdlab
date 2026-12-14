@@ -1,4 +1,4 @@
-// nerds-plugin v3
+// nerds-plugin v4
 // OpenCode plugin for the Herdr app: makes OpenCode show up as a team member in Pixel HQ.
 //
 // Herdr only counts a terminal as an agent when its program reports a status (an OSC 7501 escape sequence).
@@ -39,11 +39,25 @@ const kindOf = (status) => {
 // (at most every 3 s, only when the number moves). Needs the 1.x event stream, so on 2.x there is no pile for OpenCode.
 const limits = new Map();
 let lastPct, lastAt = 0;
+// A reused pane still carries the previous agent's labels (Claude Code's statusline writes agent.* too), so an OpenCode
+// terminal scrubs them before its own numbers arrive (and with every update) instead of showing a stale model.
+const OTHER_LABELS = [
+  "agent.quota", "agent.effort", "agent.jobs", "agent.jobs_started", "agent.jobs_long", "agent.threads",
+  "claude.context", "claude.model", "claude.quota", "claude.effort", "claude.quota_reset",
+  "agy.context", "agy.model", "agy.quota", "agy.effort",
+  "codex.context", "codex.model", "codex.quota", "codex.effort",
+];
+const ALL_LABELS = ["agent.context", "agent.model", ...OTHER_LABELS];
+const clearStale = () => {
+  const id = process.env.HC_TERMINAL_ID;
+  if (!id) return;
+  try { execFile("hc", ["label", id, ...ALL_LABELS.map((k) => `${k}=`)], () => {}); } catch {}
+};
 const labelContext = (pct, model) => {
   const id = process.env.HC_TERMINAL_ID, now = Date.now();
   if (!id || pct === lastPct || now - lastAt < 3000) return;
   lastPct = pct; lastAt = now;
-  try { execFile("hc", ["label", id, `agent.context=${pct}`, `agent.model=${model}`], () => {}); } catch {}
+  try { execFile("hc", ["label", id, ...OTHER_LABELS.map((k) => `${k}=`), `agent.context=${pct}`, `agent.model=${model}`], () => {}); } catch {}
 };
 async function loadLimits(client) {
   try {
@@ -55,6 +69,7 @@ async function loadLimits(client) {
 export const NerdsStatus = async ({ client } = {}) => {
   openTty();
   report("idle");
+  clearStale();
   if (client) loadLimits(client);
   return {
     "chat.message": async ({ sessionID }) => { if (!children.has(sessionID)) report("working"); },
