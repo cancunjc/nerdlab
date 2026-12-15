@@ -118,6 +118,10 @@ async function readCodex() {
 
 // Antigravity: the same quota reader the Nerds office uses (agy-quota.py), with this
 // platform's Python. Exit 3/4 means no agy session or no answer: quietly no provider.
+// Privacy: it asks Google with the agy CLI's sign-in, so the panel's switch turns it
+// off for this mod and the Nerds office (shared "nerdlab.privacy".antigravity = false).
+const PRIVACY = "nerdlab.privacy";
+const agyOn = () => (shared(PRIVACY) ?? {}).antigravity !== false;
 function agyDue(now) {
   if (bus.agyAt == null) return true;
   // A network call to Google's quota endpoint: at most once a minute; Refresh (R) forces it.
@@ -125,6 +129,7 @@ function agyDue(now) {
 }
 
 async function readAgy() {
+  if (!agyOn()) return null;
   const bins = window()?.platform === "windows" ? ["python", "python3", "py"] : ["python3", "python"];
   const script = `${appHome()}/mods/nerdlab-usage/agy-quota.py`;
   for (const bin of bins) {
@@ -396,6 +401,10 @@ export default class Usage extends View {
         providers: bus.providers ?? [], samples: bus.samples ?? [], updatedAt: bus.updatedAt,
         every: panelShown() ? SHOWN_EVERY : HIDDEN_EVERY, busy: Boolean(bus.inflight), error: bus.error,
         codexPresent: bus.codex?.present === true, onRefresh: (cx) => this.readLimits(cx, true),
+        agyOn: agyOn(), onToggleAgy: (cx) => {
+          setShared(PRIVACY, { ...(shared(PRIVACY) ?? {}), antigravity: !agyOn() });
+          this.readLimits(cx, true);
+        },
       }));
   }
 

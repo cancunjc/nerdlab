@@ -1,14 +1,13 @@
-Primera versión con instalador y actualizaciones propias.
+Versión con auto-actualización automática desde las releases de GitHub.
 
 ### Incluye
 
-- **Instalador `NerdLab-setup.exe`**: instala NerdLab en `%LOCALAPPDATA%\Programs\nerdlab`, empaqueta su propio `herdr-core`, crea los accesos directos y el menú contextual «Abrir con NerdLab», y se desinstala desde Aplicaciones instaladas (conserva `%APPDATA%\nerdlab`).
-- **Auto-update propio desde GitLab**: comprueba las releases cada 6 horas, descarga `nerdlab.exe`, verifica su SHA-256 y ofrece «Restart to update» en la paleta («Check for NerdLab updates…»). No usa ni el updater ni la telemetría de Herdr.
-- **Privacidad**: sin reportes a `telemetry.herdr.dev` ni comprobaciones a `releases.herdr.dev`.
-- **Búsqueda en archivos, buscar/reemplazar y «Ask agent about this file…»** en el panel de archivos y en Changes.
-- **Firma opcional con SignPath** preparada en el workflow de release.
+- **Auto-update desde GitHub Releases**: la app comprueba al abrir y cada 6 horas si hay una versión nueva, descarga `nerdlab.exe`, verifica su SHA-256 y avisa. En la paleta: **«Check for NerdLab updates…»** → **Restart to update** (las terminales siguen vivas en `herdr-core`).
+- **Instalador `NerdLab-setup.exe`**: instala en `%LOCALAPPDATA%\Programs\nerdlab` con `herdr-core` empaquetado en `core\`, accesos directos, «Abrir con NerdLab» y desinstalador (conserva `%APPDATA%\nerdlab`).
+- **Privacidad**: sin telemetría ni comprobaciones de actualización de `herdr.dev`.
+- **Panel de archivos**: búsqueda en contenidos, buscar/reemplazar y «Ask agent about this file…» en Files y Changes.
 
 ### Requisitos
 
 - Windows 10/11 x64. `herdr-core` ya viene incluido en el instalador.
-- El `nerdlab.exe` suelto sigue disponible para quien prefiera actualizar a mano o usar el auto-update.
+- Sin firma Authenticode por ahora: si SmartScreen avisa, pulsa **Más información → Ejecutar de todas formas**.

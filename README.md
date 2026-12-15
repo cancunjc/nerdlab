@@ -55,21 +55,19 @@ La lista completa de mejoras y notas de desarrollo está en [`nerdlab/README.md`
 
 ### Actualizaciones
 
-NerdLab se actualiza solo desde sus releases de **GitLab** (no usa el updater ni la
+NerdLab se actualiza solo desde sus releases de **GitHub** (no usa el updater ni la
 telemetría de Herdr):
 
-- Comprueba al abrir (unos segundos después) y cada 6 horas, descarga `nerdlab.exe`,
-  verifica su SHA-256 y avisa cuando está listo.
+- Comprueba al abrir (unos segundos después) y cada 6 horas las releases públicas de
+  `github.com/cancunjc/nerdlab`, descarga `nerdlab.exe`, verifica su SHA-256 y avisa
+  cuando está listo.
 - En la paleta de comandos: **«Check for NerdLab updates…»** muestra la versión, las notas
   y el botón **Restart to update** (reinicia la ventana; las terminales siguen vivas en
   `herdr-core`).
-- Por defecto consulta `https://gitlab.com/api/v4/projects/cancunjc%2Fnerdlab/releases`
-  (proyecto GitLab público `cancunjc/nerdlab`). El endpoint se puede cambiar en
-  `%APPDATA%\nerdlab\updater.json`:
-  `{ "api": "https://gitlab.example/api/v4/projects/<id>/releases" }`.
-- Requiere que la release esté publicada en el proyecto GitLab (el workflow de GitHub
-  Actions la publica allí si está el secret `GITLAB_TOKEN`; el host/proyecto se ajustan
-  con las variables `GITLAB_URL` y `GITLAB_PROJECT`).
+- El endpoint se puede cambiar en `%APPDATA%\nerdlab\updater.json`, por ejemplo para usar
+  releases de GitLab: `{ "api": "https://gitlab.example/api/v4/projects/<id>/releases" }`.
+  El workflow de release también puede publicar en GitLab si se configura el secret
+  `GITLAB_TOKEN` y las variables `GITLAB_URL` / `GITLAB_PROJECT`, pero no es necesario.
 
 ### Firma de código
 

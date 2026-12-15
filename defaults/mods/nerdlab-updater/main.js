@@ -1,6 +1,8 @@
-// NerdLab: its own updater, read from GitLab releases (not releases.herdr.dev).
+// NerdLab: its own updater, read from the GitHub releases of the repository
+// (not releases.herdr.dev). It also accepts GitLab releases if pointed there
+// in `<app home>/updater.json` (`{ "api": "https://gitlab.example/api/v4/projects/..." }`).
 //
-// The watcher block (size 0, in main and nerds) checks GitLab a little after
+// The watcher block (size 0, in main and nerds) checks GitHub a little after
 // opening and every 6 hours: the newest release tag `vX.Y.Z` newer than
 // nerdlab-version.json (written by the app) whose assets include `nerdlab.exe`
 // and `nerdlab.exe.sha256`. In auto mode it downloads the exe to
@@ -8,8 +10,10 @@
 // (palette "Check for NerdLab updates…", props { ui: true }) shows the version,
 // notes and buttons; "Restart to update" starts a helper that waits for this
 // window to close, copies the checked exe over nerdlab.exe and opens it again
-// (terminals keep running in herdr-core). The GitLab endpoint can be changed
-// in `<app home>/updater.json` (`{ "api": "https://gitlab.example/api/v4/projects/..." }`).
+// (terminals keep running in herdr-core).
+// Privacy: the dialog's "Auto-check" switch turns the automatic checks off
+// (shared "nerdlab.privacy".autoUpdates = false); then GitLab is only asked
+// when the person opens the dialog or clicks Check now.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, Scrollbar } from "gpui-base";
@@ -18,7 +22,10 @@ import { props, closeOverlay, openOverlay, theme, appHome, readTextFile, writeTe
 
 const SELF = "nerdlab-updater";
 const STATE = "nerdlab.updater";
-const DEFAULT_API = "https://gitlab.com/api/v4/projects/cancunjc%2Fnerdlab/releases";
+const PRIVACY = "nerdlab.privacy";
+const autoChecks = () => (shared(PRIVACY) ?? {}).autoUpdates !== false;
+const setAutoChecks = (on) => setShared(PRIVACY, { ...(shared(PRIVACY) ?? {}), autoUpdates: on });
+const DEFAULT_API = "https://api.github.com/repos/cancunjc/nerdlab/releases";
 const CHECK_EVERY = 6 * 60 * 60 * 1000;
 
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
@@ -70,17 +77,18 @@ async function readReady() {
 
 async function fetchLatest() {
   const api = await apiUrl();
-  const r = await fetch(`${api}${api.includes("?") ? "&" : "?"}per_page=50`);
-  if (!r.ok) throw new Error(`GitLab answered ${r.status}`);
+  const r = await fetch(`${api}${api.includes("?") ? "&" : "?"}per_page=30`);
+  if (!r.ok) throw new Error(`Update server answered ${r.status}`);
   const releases = await r.json();
-  if (!Array.isArray(releases)) throw new Error("GitLab: unexpected response");
+  if (!Array.isArray(releases)) throw new Error("Update server: unexpected response");
   let best = null;
   for (const rel of releases) {
-    if (rel.upcoming_release || !parse(rel.tag_name)) continue;
+    if (rel.draft || rel.prerelease || rel.upcoming_release || !parse(rel.tag_name)) continue;
     if (!best || newer(rel.tag_name, best.tag_name)) best = rel;
   }
   if (!best) throw new Error("No releases found");
-  const links = best.assets?.links ?? [];
+  // GitHub: assets [{ name, browser_download_url }]; GitLab: assets.links [{ name, url }].
+  const links = best.assets?.links ?? (best.assets ?? []).map((a) => ({ name: a.name, url: a.browser_download_url }));
   const link = (name) => links.find((l) => String(l.name ?? "").toLowerCase() === name);
   const exe = link("nerdlab.exe"), sum = link("nerdlab.exe.sha256");
   if (!exe) throw new Error(`Release ${best.tag_name} has no nerdlab.exe asset`);
@@ -207,8 +215,8 @@ export default class Updater extends View {
           if (c === "check") openDialog();
         }
       });
-      cx.timer.after(15000, (cx) => { cx.spawn(async (cx) => { await checkForUpdate(cx, true); }); });
-      cx.timer.every(CHECK_EVERY, (cx) => { cx.spawn(async (cx) => { await checkForUpdate(cx, true); }); });
+      cx.timer.after(15000, (cx) => { cx.spawn(async (cx) => { if (autoChecks()) await checkForUpdate(cx, true); }); });
+      cx.timer.every(CHECK_EVERY, (cx) => { cx.spawn(async (cx) => { if (autoChecks()) await checkForUpdate(cx, true); }); });
     }
   }
 
@@ -222,7 +230,7 @@ export default class Updater extends View {
       .when(!disabled, (el) => el.cursor_pointer().hover((h) => h.opacity(0.88)))
       .on_click((_e, cx) => { if (!disabled) action(cx); }).child(label);
     const status = s.error ? s.error
-      : s.checking ? "Checking GitLab…"
+      : s.checking ? "Checking for updates…"
       : s.downloading ? "Downloading and checking the update…"
       : s.ready ? `NerdLab v${s.ready.version} is ready to install.`
       : s.latest ? `NerdLab v${s.latest.version} is available.`
@@ -238,9 +246,11 @@ export default class Updater extends View {
       .child(v_flex().flex_1().min_h(0).rounded(6).border(1).border_color(t.border).bg(t.background)
         .when(Boolean(notes), (el) => el.child(TextView.markdown("nu-notes", notes).selectable().scrollable().flex_1().min_h(0).px(12).py(8)))
         .when(!notes, (el) => el.child(div().p(12).text_size(12).text_color(t.dim)
-          .child(s.ready || s.latest ? "No notes for this version." : "Updates come from the NerdLab GitLab releases."))))
+          .child(s.ready || s.latest ? "No notes for this version." : "Updates come from NerdLab's releases."))))
       .child(h_flex().gap(8).items_center()
-        .child(div().flex_1().text_size(11).text_color(t.dim).child("GitLab releases · esc close"))
+        .child(div().flex_1().text_size(11).text_color(t.dim).child("GitHub releases · esc close"))
+        .child(toolbar("nu-auto", autoChecks() ? "Auto-check: On" : "Auto-check: Off", false,
+          (cx) => { setAutoChecks(!autoChecks()); cx.notify(); }))
         .child(toolbar("nu-check", s.checking || s.downloading ? "Checking…" : "Check now", false,
           (cx) => { cx.spawn(async (cx) => { await checkForUpdate(cx, false); }); }, s.checking || s.downloading))
         .when(Boolean(s.ready), (el) => el.child(toolbar("nu-apply", "Restart to update", true,

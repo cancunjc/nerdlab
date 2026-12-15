@@ -43,7 +43,8 @@ function providerBlock(t, p, samples, now, mono) {
     .child(div().truncate().text_size(11).text_color(p.stale ? t.ansi3 : t.dim).child(p.stale ? `stale · ${meta}` : meta));
 }
 
-// { t, bare, mono, providers, samples, updatedAt, every, busy, error, codexPresent, onRefresh }
+// { t, bare, mono, providers, samples, updatedAt, every, busy, error, codexPresent, onRefresh,
+//   agyOn, onToggleAgy }
 export function panel(v) {
   const { t, bare, providers, now = Date.now() } = v;
   const empty = !providers.length;
@@ -61,11 +62,18 @@ export function panel(v) {
           .child(div().font_medium().text_color(t.foreground).child(v.updatedAt ? "No limits yet" : "Loading…"))
           .child(div().child("Claude Code: its statusline writes ~/.claude/statusline/.usage-cache.json (or labels terminals with claude.quota)."))
           .child(div().child(v.codexPresent ? "Codex: no rate limits in its recent sessions yet." : "Codex: not found in ~/.codex/sessions."))
-          .child(div().child("Antigravity: sign in with the agy CLI to read its quota.")))))
+          .child(div().child(v.agyOn === false ? "Antigravity: reading its quota is off."
+            : "Antigravity: sign in with the agy CLI to read its quota.")))))
       .child(Scrollbar.vertical("pu-panel-list").absolute().inset_0()))
     .when(Boolean(v.error), (el) => el.child(div().px(14).py(4).text_size(11).text_color(t.ansi1).truncate().child(v.error)))
     .child(h_flex().h(36).flex_none().px(14).gap(8).items_center().border_t(1).border_color(t.border).text_size(11).text_color(t.dim)
       .child(div().flex_1().truncate().child(v.updatedAt ? `Updated ${clock(v.updatedAt)} · every ${v.every / 1000}s` : ""))
+      .when(Boolean(v.onToggleAgy), (el) => el.child(h_flex().id("pu-agy").h(24).px(8).items_center().rounded(6).cursor_pointer()
+        .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
+        .tooltip(v.agyOn ? "Reads Antigravity's quota from Google with the agy CLI's sign-in. Click to turn it off."
+          : "Antigravity's quota isn't read. Click to read it again.")
+        .on_click((_e, cx) => v.onToggleAgy(cx))
+        .child(v.agyOn ? "Antigravity: On" : "Antigravity: Off")))
       .child(h_flex().id("pu-refresh").h(24).px(8).gap(6).items_center().rounded(6).cursor_pointer()
         .text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground))
         .tooltip("Refresh (R)").on_click((_e, cx) => v.onRefresh(cx))

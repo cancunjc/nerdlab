@@ -11,7 +11,8 @@ pub fn telemetry_off() -> bool {
     true
 }
 
-/// True: never check or download app/core updates from releases.herdr.dev.
+/// True: never check or download app/core updates from releases.herdr.dev,
+/// nor the release notes' images from media.herdr.dev.
 pub fn upstream_updates_off() -> bool {
     true
 }

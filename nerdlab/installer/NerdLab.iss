@@ -37,6 +37,8 @@ WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
 LicenseFile=..\..\dist\installer\payload\LICENSE
+; Privacidad: se muestra antes de instalar (requisito de SignPath).
+InfoBeforeFile=PRIVACY.txt
 ; Datos del usuario: %APPDATA%\nerdlab se conserva al desinstalar.
 
 [Languages]

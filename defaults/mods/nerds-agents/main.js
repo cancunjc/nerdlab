@@ -1078,6 +1078,7 @@ export default class Agents extends View {
   }
 
   async agyQuota(machine) {
+    if ((shared("nerdlab.privacy") ?? {}).antigravity === false) return null; // NERDLAB: privacy switch (Usage panel)
     const key = machine ?? "local";
     const memo = this.agyQuotaMemo?.get(key);
     if (memo && Date.now() - memo.at < 60000) return memo.value;

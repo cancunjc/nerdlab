@@ -202,6 +202,10 @@ Code's session in its terminal's `nerdlab.claude` label so a terminal that
 comes back after a crash or reboot is offered `claude --resume`. Palette:
 Agent requests, Resume Claude sessions. `nerdlab-explain` (Ctrl+Shift+Y,
 Why did it fail?) has `claude -p` explain the focused terminal's last lines.
+NerdLab's own background connections can be turned off: Auto-check in the
+"Check for NerdLab updates…" dialog (GitLab update checks) and the Usage
+panel's Antigravity switch (its quota, read from Google), saved in shared
+`"nerdlab.privacy"` (`autoUpdates`, `antigravity`; `false` is off).
 `sheet-pane` draws pane headers. There is no
 status row; the agent count sits in the Agents heading (with how many need
 you when agents are grouped by space), and pane headers

@@ -197,6 +197,8 @@ fn preview_media(url: &str) -> bool {
 }
 
 fn fetch_media(notes: &[Note], manual: bool) {
+    // NERDLAB: privacy, never download Herdr's release-note media from media.herdr.dev.
+    if crate::nerdlab::privacy::upstream_updates_off() { return; }
     let dir = path("update-notes-media");
     if std::fs::create_dir_all(&dir).is_err() { return; }
     for media in notes.iter().flat_map(|n| &n.items).flat_map(|item| &item.media) {
