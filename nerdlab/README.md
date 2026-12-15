@@ -12,7 +12,7 @@ arranque NerdLab copia `%APPDATA%\herdrpromax` a `%APPDATA%\nerdlab` con los nom
 
 - Última versión de upstream integrada: `v0.1.21`
 - Rama de trabajo: `nerdlab` · Espejo de upstream: `master`
-- Para actualizar desde upstream: skill `sync-upstream` (en `../.claude/skills/sync-upstream/`, fuera del repo)
+- Para actualizar desde upstream: skill `sync-upstream` (configuración local del fork, fuera del repo)
 
 ## Compilar
 
@@ -77,7 +77,7 @@ claude mcp add --scope user nerdlab -- "$env:LOCALAPPDATA\Programs\nerdlab\nerdl
 | Fondo glow (negro con brillos de dos tonos), en Settings > Look > Glow | defaults | `defaults/icons/nerdlab-glow-*.svg` y la opción `glow` de `defaults/layouts/main.json`, generados por `nerdlab/layout/generate.py` |
 | Panel de archivos NerdLab: menú de clic derecho, nuevo archivo/carpeta, renombrar (F2), papelera (Supr), cortar/copiar/pegar archivos (Ctrl+X/C/V), navegar con teclado, editar y guardar (Ctrl+S), vista de Markdown e imágenes | defaults | `defaults/mods/nerdlab-files/` |
 | Vista de PDF (páginas, con el renderizador de PDF de Windows) y de HTML (Code/Preview como el Markdown: Edge imprime el texto del editor al ancho del panel; botón para abrirlo en el navegador) | defaults | `defaults/mods/nerdlab-files/` (`pages.ps1`) |
-| Layout Nerds (fork de pixel-hq: oficina de recortes con los agentes en sus escritorios) incluido y **layout de primer arranque** (si no hay layout guardado, abre `nerds` en vez de `main`). Opción `claude_subagents` (Settings > Look): agrega o quita los hooks de Claude Code (`SubagentStart/Stop`, Bash) en `~/.claude/settings.json` para que los subagentes salgan como monitos junto al padre; el script ya corre en Windows. Botón **TEAM** en la barra de pestañas: pasa la oficina (barra de spaces, Find staff y la oficina) de debajo de los spaces a su propio panel `team`, ajustable, al lado del panel izquierdo; solo trabaja la copia visible (`dock` en `nerds-agents`) | defaults | `defaults/layouts/nerds.json` (+`.svg`), `defaults/themes/nerds.json`, `defaults/mods/nerds-*/`; fuente en `../nerds/` |
+| Layout Nerds (fork de pixel-hq: oficina de recortes con los agentes en sus escritorios) incluido y **layout de primer arranque** (si no hay layout guardado, abre `nerds` en vez de `main`). Opción `claude_subagents` (Settings > Look): agrega o quita los hooks de Claude Code (`SubagentStart/Stop`, Bash) en `~/.claude/settings.json` para que los subagentes salgan como monitos junto al padre; el script ya corre en Windows. Botón **TEAM** en la barra de pestañas: pasa la oficina (barra de spaces, Find staff y la oficina) de debajo de los spaces a su propio panel `team`, ajustable, al lado del panel izquierdo; solo trabaja la copia visible (`dock` en `nerds-agents`) | defaults | `defaults/layouts/nerds.json` (+`.svg`), `defaults/themes/nerds.json`, `defaults/mods/nerds-*/` |
 | Tooltips en todos los botones de solo icono (los de NerdLab y los de los mods de Herdr que no tenían) | cambio a upstream | ver «Archivos de upstream modificados» |
 | Icono propio (Gus, el de los goggles del layout Nerds, en su escritorio en una oficina minimalista) en el exe, la ventana, la barra de tareas y el menú del Explorador | cambio a upstream | `nerdlab/icon/` → `assets/icons/herdr-app.ico` |
 | Servidor MCP para que Claude u otra IA controle NerdLab: `nerdlab mcp` (herramientas `herdr_commands`, `herdr_do`, `herdr_ls`, `herdr_status`, `herdr_screenshot`, `herdr_open_folder`; el manual de `--skill` va como instrucciones) | módulo nuevo | `src/nerdlab/mcp.rs` |
