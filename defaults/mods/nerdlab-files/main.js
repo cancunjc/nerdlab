@@ -28,6 +28,15 @@
 //   maximized over the work area: the layout's files_dock option, saved in
 //   settings.json like Settings > Look does (nerdlab/layout/generate.py).
 //   ← from a file back to the list returns the panel to its narrowest width.
+// - Search in files (header's magnifier, Ctrl+F / Ctrl+Shift+F in the tree, or
+//   the view menu): ripgrep when installed, else git grep, else PowerShell;
+//   matches grouped by file; a click opens the file at that line.
+// - Find and replace in the open file (header's magnifier, Ctrl+F / Ctrl+H in
+//   the editor): next/previous, match case, Replace and All. Editable files only
+//   for replacing.
+// - Right-click a file > Ask agent about this file… (or the header's chat
+//   button in the viewer, and in the Changes panel): opens the prompt composer
+//   (nerdlab-compose) with that file already mentioned as @path.
 // - Ideas from herdr-powertools: icons by file type (icons.js; Settings > Look >
 //   File icons), a dot on folders with changes inside, drag a row onto a
 //   terminal to paste its path, and in the editor a strip of the lines changed
@@ -41,7 +50,7 @@
 // another machine, or with WSL, the panel stays read-only like Herdr's.
 
 import { div, svg, image } from "gpui-kit";
-import { v_flex, h_flex, Editor, EditorState, InputState, Input, TextView, Scrollbar, v_virtual_list } from "gpui-base";
+import { v_flex, h_flex, Editor, EditorState, InputState, Input, TextView, Scrollbar, ScrollHandle, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, writeTextFile, theme, settings, window, props,
   openOverlay, closeOverlay, notify, shared, setShared, appHome, checking, layoutOptions, run, layout } from "herdr";
 import Files from "./upstream.js";
@@ -92,6 +101,9 @@ const bus = globalThis[Symbol.for("nerdlab.files")] ??= { seq: 0, events: [], jo
 const FIRST_PAGES = 2, PAGE_BATCH = 8, MOST_PAGES = 40;
 // Folders whose tree the panel keeps after leaving them (refresh), the latest ones.
 const REMEMBERED = 20;
+// Search in files: at most this many files, matches per file and matches in total.
+const SEARCH_FILES = 80, SEARCH_PER_FILE = 25, SEARCH_TOTAL = 300;
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const local = (on) => !on && window()?.platform === "windows" && !settings()?.wsl;
 const native = (p) => (/^([A-Za-z]:|\\\\)/.test(p) ? p.replace(/\//g, "\\") : p);
@@ -106,6 +118,17 @@ const joinAbs = (folder, name) => `${trimmed(folder)}\\${name}`;
 const message = (e) => String(e?.message ?? e);
 const absolute = (p) => /^([A-Za-z]:[\\/]|\\\\|\/)/.test(p);
 const extOf = (p) => (/\.([^.\\/]+)$/.exec(p ?? "")?.[1] ?? "").toLowerCase();
+// A file path as the prompt composer's @ mention after the focused terminal's
+// folder, quoted when it has spaces (same rule as nerdlab-compose).
+function mentionOf(abs) {
+  const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const a = norm(abs), c = norm(focused()?.cwd);
+  const rel = c && a.toLowerCase().startsWith(c.toLowerCase() + "/") ? a.slice(c.length + 1) : a;
+  return "@" + (/\s/.test(rel) ? `"${rel}"` : rel) + " ";
+}
+function askAgentAbout(abs) {
+  if (abs) openOverlay({ mod: "nerdlab-compose", kind: "dialog", width: 640, props: { text: mentionOf(abs) } });
+}
 // UTF-16 offset of a 1-based line and column, as the editor counts.
 function offsetOf(text, line, column) {
   let at = 0;
@@ -308,6 +331,61 @@ async function script(name, args) {
   return JSON.parse(r.stdout.trim());
 }
 
+// Search in files. `rg` (if installed) is fastest; else `git grep` in a
+// repository; else PowerShell walks the folder. Every engine prints
+// `path:line:text` (ripgrep: `path:line:column:text`), read into groups by file.
+function parseFound(text, withColumn) {
+  const files = new Map();
+  let total = 0, limited = false;
+  for (const raw of text.split(/\r?\n/)) {
+    if (!raw) continue;
+    if (total >= SEARCH_TOTAL) { limited = true; break; }
+    // Non-greedy path: the line's own text can hold ":12:34" too.
+    const m = withColumn ? /^(.+?):(\d+):(\d+):(.*)$/.exec(raw) : /^(.+?):(\d+):(.*)$/.exec(raw);
+    if (!m) continue;
+    const rel = m[1].replace(/\\/g, "/").replace(/^\.\//, "").replace(/^\/+/, "");
+    if (!rel) continue;
+    let group = files.get(rel);
+    if (!group) {
+      if (files.size >= SEARCH_FILES) { limited = true; break; }
+      group = { rel, matches: [] };
+      files.set(rel, group);
+    }
+    if (group.matches.length >= SEARCH_PER_FILE) { limited = true; continue; }
+    const line = Number(m[2]), column = withColumn ? Number(m[3]) : 1;
+    group.matches.push({ line, column, text: (withColumn ? m[4] : m[3]).slice(0, 600) });
+    total++;
+  }
+  const groups = [...files.values()];
+  const flat = groups.flatMap(g => g.matches.map(m => ({ rel: g.rel, line: m.line, column: m.column })));
+  return { groups, flat, limited };
+}
+
+async function searchInFiles(root, on, query, caseSensitive) {
+  if (!local(on)) throw new Error("Search works on this computer only");
+  const cwd = native(root), timeout = 45000;
+  try {
+    const r = await exec("rg", ["--vimgrep", "--no-heading", "--color", "never", "--no-messages", "-F", caseSensitive ? "-s" : "-i",
+      "--max-count", String(SEARCH_PER_FILE), "--max-filesize", "2M", "--glob", "!**/node_modules/**", "--glob", "!**/.git/**",
+      "-e", query, "."], { cwd, timeout });
+    if (r.code === 0 || r.code === 1) return parseFound(r.stdout, true);
+  } catch { /* ripgrep is not installed: try git grep */ }
+  try {
+    const r = await exec("git", ["--no-optional-locks", "-c", "color.grep=never", "grep", "-n", "-I", "-F",
+      ...(caseSensitive ? [] : ["-i"]), "--untracked", "--no-color", "-e", query, "--", "."], { cwd, timeout });
+    if (r.code === 0 || r.code === 1) return parseFound(r.stdout, false);
+  } catch { /* not a git folder */ }
+  const ps = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $ErrorActionPreference = 'SilentlyContinue'; "
+    + `$root = ${q(native(root))}; $pat = ${q(query)}; $cs = ${caseSensitive ? "$true" : "$false"}; `
+    + "$files = Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Length -lt 2097152 -and $_.FullName -notmatch '\\\\(?:\\.git|node_modules)\\\\' } | Select-Object -First 3000; "
+    + "foreach ($f in $files) { $rel = $f.FullName.Substring($root.Length).TrimStart('\\','/').Replace('\\','/'); $n = 0; "
+    + "foreach ($h in (Select-String -LiteralPath $f.FullName -SimpleMatch -Pattern $pat -CaseSensitive:$cs -ErrorAction SilentlyContinue | Select-Object -First 25)) { "
+    + "if ($n -ge 25) { break }; '{0}:{1}:1:{2}' -f $rel, $h.LineNumber, $h.Line; $n++ } }";
+  const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-Command", ps], { cwd, timeout });
+  if (r.code !== 0) throw new Error((r.stderr || r.stdout || "Search failed").trim().split(/\r?\n/)[0]);
+  return parseFound(r.stdout, true);
+}
+
 // Sets one of the shown layout's options in settings.json the way Settings
 // does: read, change, write back only if nobody changed it meanwhile.
 async function setLayoutOption(key, value) {
@@ -378,7 +456,10 @@ function viewItems() {
   return [
     [toggle("hideIgnored", "Hide git-ignored files"), toggle("onlyChanged", "Only changed files")],
     [toggle("wrap", "Word wrap")],
-    [{ label: "Go to file…", keys: "Ctrl+Alt+P", run: () => run("mod.open", { name: "nerdlab-goto" }) }],
+    [
+      { label: "Go to file…", keys: "Ctrl+Alt+P", run: () => run("mod.open", { name: "nerdlab-goto" }) },
+      { label: "Search in files…", keys: "Ctrl+Shift+F", run: () => post({ search: true }) },
+    ],
   ];
 }
 
@@ -405,6 +486,7 @@ function menuItems(p) {
     ({ label: `Open in ${EDITORS.find(([e]) => e === id)?.[1] ?? id}`, run: job(() => ops.openIn(path, tg.abs)) }));
   if (tg.dir) opens.push({ label: "Open in new tab", run: () => run("tab.new", { name: baseName(tg.abs), folder: tg.abs }) });
   if (opens.length) groups.push(opens);
+  if (!tg.root && !tg.dir) groups.push([{ label: "Ask agent about this file…", run: () => askAgentAbout(tg.abs) }]);
   if (acts) groups.push([
     { label: "New file…", run: ask("newFile", { abs: folder, dir: true }) },
     { label: "New folder…", run: ask("newFolder", { abs: folder, dir: true }) },
@@ -430,6 +512,9 @@ export default class ProFiles extends Files {
     if (this.ui) return this.initPopup(cx);
     this.drafts = new Map(); // native absolute path → { text, original }: unsaved edits
     this.visible = [];
+    this.search = null; // { input, query, caseSensitive, groups, flat, at, ... }: Search in files
+    this.finder = null; // { find, rep, query, caseSensitive, matches, at }: Find and replace
+    this.searchScroll = ScrollHandle.new();
     this.seen = bus.seq;
     super.init(p, cx);
     cx.spawn(async () => {
@@ -757,6 +842,7 @@ export default class ProFiles extends Files {
       if (ev.moved) this.moved(...ev.moved);
       if (ev.trashed) this.trashed(ev.trashed);
       if (ev.reveal) this.reveal(ev.reveal, ev.open, cx);
+      if (ev.search) cx.timer.after(0, (cx) => { this.openSearch(cx); cx.notify(); });
     }
   }
   moved(from, to) {
@@ -802,6 +888,308 @@ export default class ProFiles extends Files {
     else this.show(abs, cx);
   }
 
+  // ---- Find and replace in the open file ----
+
+  dropFinder(release = true) {
+    const f = this.finder;
+    if (!f) return;
+    this.finder = null;
+    if (release) { try { f.find.release(); f.rep.release(); } catch {} }
+  }
+
+  closeFinder(refocus = true) {
+    const had = Boolean(this.finder);
+    this.dropFinder();
+    if (had && refocus && this.code) this.code.focus();
+  }
+
+  // Recomputes the matches from the editor's current text. `anchor` picks the
+  // first match at or after that offset; without it the current match is kept.
+  finderMatches(anchor = null) {
+    const f = this.finder, code = this.code;
+    if (!f || !code) return;
+    const query = f.find.value();
+    f.query = query;
+    const text = code.value(), matches = [];
+    if (query) {
+      const rx = new RegExp(escapeRe(query), f.caseSensitive ? "g" : "gi");
+      for (let m; matches.length < 5000 && (m = rx.exec(text));) {
+        if (!m[0].length) { rx.lastIndex++; continue; }
+        matches.push({ start: m.index, end: m.index + m[0].length });
+      }
+    }
+    f.matches = matches;
+    if (anchor != null) {
+      const ix = matches.findIndex(m => m.start >= anchor);
+      f.at = ix < 0 ? 0 : ix;
+    } else if (f.at >= matches.length) f.at = 0;
+    if (f.at < 0) f.at = 0;
+  }
+
+  selectFinderMatch() {
+    const f = this.finder, m = f?.matches[f.at];
+    if (m && this.code) this.code.set_selected_range({ start: m.start, end: m.end });
+  }
+
+  openFinder(cx, replace = false) {
+    if (!this.code || this.mode !== "code") return;
+    if (!this.finder) {
+      const code = this.code, range = code.selected_range();
+      const picked = range.end > range.start ? code.value().slice(range.start, range.end) : "";
+      const seed = picked && !picked.includes("\n") && picked.length <= 200 ? picked : "";
+      const find = InputState.new({ placeholder: "Find", value: seed });
+      const rep = InputState.new({ placeholder: "Replace with" });
+      this.finder = { find, rep, query: seed, caseSensitive: false, matches: [], at: 0 };
+      find.on("change", (_e, cx) => {
+        if (this.finder?.find !== find || this.code !== code) return;
+        this.finderMatches(code.selected_range().start);
+        this.selectFinderMatch();
+        cx.notify();
+      });
+      find.on("submit", (e, cx) => this.finderStep(e?.shift ? -1 : 1, cx));
+      this.finderMatches(range.start);
+      if (seed) this.selectFinderMatch();
+    }
+    const f = this.finder;
+    cx.timer.after(30, (cx) => {
+      if (this.finder !== f) return;
+      (replace && this.editable ? f.rep : f.find).focus();
+    });
+    cx.notify();
+  }
+
+  finderStep(dir, cx) {
+    const f = this.finder;
+    if (!f || !this.code) return;
+    this.finderMatches();
+    if (!f.matches.length) { cx.notify(); return; }
+    f.at = ((f.at + dir) % f.matches.length + f.matches.length) % f.matches.length;
+    this.selectFinderMatch();
+    cx.notify();
+  }
+
+  finderReplace(cx) {
+    const f = this.finder, code = this.code;
+    if (!f || !code || !this.editable) return;
+    this.finderMatches();
+    const m = f.matches[f.at];
+    if (!m) return;
+    const text = f.rep.value();
+    code.set_selected_range({ start: m.start, end: m.end });
+    code.replace(text);
+    this.track(); this.remark(cx);
+    this.finderMatches(m.start + text.length);
+    this.selectFinderMatch();
+    cx.notify();
+  }
+
+  finderReplaceAll(cx) {
+    const f = this.finder, code = this.code;
+    if (!f || !code || !this.editable) return;
+    this.finderMatches();
+    if (!f.matches.length) return;
+    const text = f.rep.value();
+    let out = code.value();
+    for (let i = f.matches.length - 1; i >= 0; i--) {
+      const m = f.matches[i];
+      out = out.slice(0, m.start) + text + out.slice(m.end);
+    }
+    code.set_value(out);
+    this.track(); this.remark(cx);
+    this.finderMatches(0);
+    this.selectFinderMatch();
+    cx.notify();
+  }
+
+  renderFinder(t) {
+    const f = this.finder;
+    const iconBtn = (id, label, tip, active, action) => h_flex().id(id).tooltip(tip).h(24).min_w(24).px(6).flex_none()
+      .items_center().justify_center().rounded(6).cursor_pointer().text_size(11.5).text_color(active ? t.foreground : t.muted)
+      .when(active, el => el.bg(t.selected)).hover(s => s.bg(t.hover).text_color(t.foreground))
+      .on_click((_e, cx) => action(cx)).child(label);
+    const textBtn = (id, label, enabled, action) => h_flex().id(id).h(26).px(8).flex_none().items_center().justify_center()
+      .rounded(6).border_1().border_color(t.input).bg(t.raised).text_size(11.5).text_color(enabled ? t.foreground : t.dim)
+      .when(enabled, el => el.cursor_pointer().hover(s => s.opacity(0.88))).on_click((_e, cx) => action(cx)).child(label);
+    const count = !f.query ? "" : f.matches.length ? `${f.at + 1}/${f.matches.length}` : "No matches";
+    return v_flex().id("pf-finder").flex_none().px(10).py(6).gap(5).bg(t.raised).border_b(1).border_color(t.border)
+      .on_key_down((e, cx) => {
+        if (e.key !== "escape") return;
+        this.closeFinder();
+        cx.stop_propagation();
+        cx.notify();
+      })
+      .child(h_flex().gap(5).items_center()
+        .child(Input.new(f.find).flex_1().min_w(0).h(28).px(8).rounded(7).border_1().border_color(t.accent)
+          .bg(t.background).text_size(12).text_color(t.foreground))
+        .child(div().flex_none().text_size(11).text_color(f.matches.length ? t.dim : t.muted).child(count))
+        .child(iconBtn("pf-case", "Aa", "Match case", f.caseSensitive, (cx) => {
+          f.caseSensitive = !f.caseSensitive;
+          this.finderMatches(this.code?.selected_range().start ?? 0);
+          this.selectFinderMatch();
+          cx.notify();
+        }))
+        .child(iconBtn("pf-find-prev", "↑", "Previous match (Shift+Enter)", false, (cx) => { this.finderStep(-1, cx); f.find.focus(); }))
+        .child(iconBtn("pf-find-next", "↓", "Next match (Enter)", false, (cx) => { this.finderStep(1, cx); f.find.focus(); }))
+        .child(iconBtn("pf-find-close", "✕", "Close find (Esc)", false, (cx) => { this.closeFinder(); cx.notify(); })))
+      .when(this.editable, el => el.child(h_flex().gap(5).items_center()
+        .child(Input.new(f.rep).flex_1().min_w(0).h(28).px(8).rounded(7).border_1().border_color(t.input)
+          .bg(t.background).text_size(12).text_color(t.foreground))
+        .child(textBtn("pf-replace", "Replace", f.matches.length > 0, (cx) => { this.finderReplace(cx); f.find.focus(); }))
+        .child(textBtn("pf-replace-all", "All", f.matches.length > 0, (cx) => { this.finderReplaceAll(cx); f.find.focus(); }))));
+  }
+
+  // ---- Search in files ----
+
+  openSearch(cx) {
+    if (!this.root || !this.acts()) return;
+    if (this.search) {
+      if (this.file) { this.show(null); narrowPanel(); }
+      this.search.input.focus();
+      cx.notify();
+      return;
+    }
+    if (this.file) { this.show(null); narrowPanel(); }
+    this.dropFinder();
+    const input = InputState.new({ placeholder: "Search in files…" });
+    const s = this.search = { input, query: "", caseSensitive: false, groups: [], flat: [], limited: false,
+      at: 0, running: false, error: null, token: 0, debounce: 0, rowOf: [] };
+    input.on("change", (_e, cx) => {
+      if (this.search !== s) return;
+      s.debounce++;
+      s.query = input.value().trim();
+      s.error = null;
+      s.groups = []; s.flat = []; s.limited = false; s.at = 0; s.rowOf = [];
+      if (!s.query) { s.token++; s.running = false; cx.notify(); return; }
+      s.running = true;
+      const gen = s.debounce;
+      cx.timer.after(220, (cx) => { if (this.search === s && s.debounce === gen) this.runSearch(cx); });
+      cx.notify();
+    });
+    input.on("submit", (_e, cx) => {
+      if (this.search !== s) return;
+      if (s.flat.length && !s.running) {
+        const hit = s.flat[s.at];
+        if (hit) this.openResult(hit.rel, hit.line, hit.column, cx);
+      } else {
+        s.debounce++;
+        this.runSearch(cx);
+      }
+      cx.notify();
+    });
+    cx.timer.after(30, (cx) => { if (this.search === s) s.input.focus(); });
+    cx.notify();
+  }
+
+  closeSearch(refocus = true, release = true) {
+    const s = this.search;
+    if (!s) return;
+    s.token++; s.debounce++;
+    this.search = null;
+    if (release) { try { s.input.release(); } catch {} }
+    if (refocus) this.handle.focus();
+  }
+
+  runSearch(cx) {
+    const s = this.search;
+    if (!s) return;
+    const query = s.input.value().trim();
+    s.query = query;
+    if (!query) { s.token++; s.running = false; s.groups = []; s.flat = []; s.limited = false; s.error = null; cx.notify(); return; }
+    const token = ++s.token, root = this.root, on = this.on, cs = s.caseSensitive;
+    s.running = true; s.error = null;
+    cx.spawn(async (cx) => {
+      try {
+        const found = await searchInFiles(root, on, query, cs);
+        if (this.search !== s || s.token !== token) return;
+        s.groups = found.groups; s.flat = found.flat; s.limited = found.limited; s.at = 0; s.running = false;
+        this.searchScroll.scroll_to_item(0);
+      } catch (e) {
+        if (this.search !== s || s.token !== token) return;
+        s.groups = []; s.flat = []; s.limited = false; s.error = message(e); s.running = false;
+      }
+      cx.notify();
+    });
+  }
+
+  searchKey(e, cx) {
+    const s = this.search;
+    if (!s) return;
+    if (e.key === "escape") { this.closeSearch(); cx.stopPropagation(); cx.notify(); }
+    else if ((e.key === "down" || e.key === "up") && s.flat.length) {
+      s.at = (s.at + (e.key === "down" ? 1 : s.flat.length - 1)) % s.flat.length;
+      this.searchScroll.scroll_to_item(s.rowOf[s.at] ?? 0);
+      cx.stopPropagation();
+      cx.notify();
+    }
+  }
+
+  openResult(rel, line, column, cx) {
+    const abs = this.abs(rel);
+    this.sel = rel;
+    // The line is what the engines agree on (ripgrep's column counts UTF-8 bytes).
+    this.goto = { abs, line, column: 1 };
+    this.show(rel, cx);
+    cx.notify();
+  }
+
+  renderSearchBar(t, cx) {
+    const s = this.search;
+    const chip = (id, label, tip, active, action) => h_flex().id(id).tooltip(tip).h(24).px(7).flex_none().items_center()
+      .justify_center().rounded(6).cursor_pointer().text_size(11.5).text_color(active ? t.foreground : t.muted)
+      .when(active, el => el.bg(t.selected)).hover(el => el.bg(t.hover))
+      .on_click((_e, cx) => action(cx)).child(label);
+    const count = !s.query ? "" : s.error ? "" : s.running ? "Searching…"
+      : s.flat.length ? `${s.flat.length}${s.limited ? "+" : ""} ${s.limited || s.flat.length !== 1 ? "matches" : "match"}` : "";
+    return h_flex().id("pf-searchbar").flex_none().px(10).py(7).gap(6).items_center().border_b(1).border_color(t.border)
+      .on_key_down((e, cx) => this.searchKey(e, cx))
+      .child(Input.new(s.input).flex_1().min_w(0).h(30).px(9).rounded(7).border_1().border_color(t.accent)
+        .bg(t.background).text_size(12.5).text_color(t.foreground))
+      .child(chip("pf-search-case", "Aa", "Match case", s.caseSensitive, (cx) => {
+        s.caseSensitive = !s.caseSensitive;
+        this.runSearch(cx);
+        cx.notify();
+      }))
+      .when(Boolean(count), el => el.child(div().flex_none().text_size(11).text_color(t.dim).child(count)))
+      .child(chip("pf-search-close", "✕", "Close search (Esc)", false, (cx) => { this.closeSearch(); cx.notify(); }));
+  }
+
+  renderSearchResults(t, cx) {
+    const s = this.search;
+    if (s.error) return div().flex_1().min_h(0).p(10).text_size(12).text_color(t.ansi1).child(s.error);
+    if (!s.flat.length) return div().flex_1().min_h(0).p(10).text_size(12).text_color(t.dim)
+      .child(s.running ? "Searching…" : "No matches");
+    const rows = [], rowOf = s.rowOf = [];
+    const rx = new RegExp(escapeRe(s.query), s.caseSensitive ? "" : "i");
+    let at = -1;
+    for (const g of s.groups) {
+      rows.push(h_flex().id(`pf-srch-file-${g.rel}`).h(26).flex_none().px(8).gap(6).items_center().rounded(6)
+        .child(svg("mods/files/file.svg").size(13).flex_none().text_color(t.muted))
+        .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(g.rel))
+        .child(div().flex_none().text_size(11).text_color(t.dim).child(String(g.matches.length))));
+      for (const m of g.matches) {
+        const i = ++at;
+        rowOf[i] = rows.length;
+        const line = m.text.replace(/\t/g, "  ").replace(/\r$/, "");
+        const hit = rx.exec(line);
+        const from = hit ? hit.index : 0, to = hit ? from + hit[0].length : 0;
+        const start = Math.max(0, from - 36), end = Math.min(line.length, to + 110);
+        const before = (start > 0 ? "…" : "") + line.slice(start, from);
+        const mid = hit ? line.slice(from, to) : "";
+        const after = line.slice(to, end) + (end < line.length ? "…" : "");
+        rows.push(h_flex().id(`pf-srch-${i}`).h(26).flex_none().pl(26).pr(8).gap(8).items_center().rounded(6).cursor_pointer()
+          .when(i === s.at, el => el.bg(t.selected)).hover(el => el.bg(t.hover))
+          .on_click((_e, cx) => this.openResult(g.rel, m.line, m.column, cx))
+          .child(div().flex_none().w(42).text_right().text_size(11).text_color(t.dim).child(String(m.line)))
+          .child(h_flex().flex_1().min_w(0).overflow_hidden().text_size(12).text_color(t.foreground)
+            .when(before.length > 0, el => el.child(div().flex_none().child(before)))
+            .when(mid.length > 0, el => el.child(div().flex_none().font_semibold().text_color(t.accent).child(mid)))
+            .when(after.length > 0, el => el.child(div().flex_none().child(after)))));
+      }
+    }
+    return v_flex().id("pf-search-results").track_scroll(this.searchScroll).flex_1().min_h(0)
+      .overflow_y_scrollbar().p(6).gap(1).children(rows);
+  }
+
   key(e, cx) {
     const k = e.keystroke, list = this.visible, i = list.indexOf(this.sel);
     const entry = this.sel != null ? this.entryAt(this.sel) : null;
@@ -814,12 +1202,14 @@ export default class ProFiles extends Files {
       if (entry?.dir && this.folders.has(this.sel)) this.toggle(this.sel, cx);
       else if (this.sel.includes("/")) this.sel = parentOf(this.sel);
     } else if (k === "enter" && entry) { if (entry.dir) this.toggle(this.sel, cx); else this.show(this.sel, cx); }
+    else if (k === "escape" && this.search) this.closeSearch();
     else if (k === "escape" && this.sel != null) this.sel = null;
     else if (k === "f2" && acts && entry) this.ask("rename", this.target(this.sel));
     else if (k === "delete" && acts && entry) this.ask("trash", this.target(this.sel));
     else if ((k === "ctrl-c" || k === "ctrl-x") && acts && entry) setShared(CLIPBOARD, { paths: [this.abs(this.sel)], cut: k === "ctrl-x" });
     else if (k === "ctrl-v" && acts && shared(CLIPBOARD)?.paths?.length) { const folder = this.here(); enqueue(() => paste(folder)); }
     else if (k === "ctrl-p") run("mod.open", { name: "nerdlab-goto" });
+    else if ((k === "ctrl-shift-f" || k === "ctrl-f") && local(this.on)) this.openSearch(cx);
     else return;
     cx.stop_propagation();
     cx.notify();
@@ -828,6 +1218,7 @@ export default class ProFiles extends Files {
   // ---- The file view: editable text, Markdown preview, images ----
 
   show(path, cx) {
+    this.dropFinder();
     this.stash();
     this.code?.release(); this.code = null; this.file = path; this.fileError = null;
     // A path outside the panel's folder (a terminal link) is shown by its absolute path.
@@ -1234,7 +1625,7 @@ export default class ProFiles extends Files {
     if (this.ui === "menu") return this.renderMenu();
     if (this.ui === "ask") return this.renderAsk();
     this.catchUp(cx);
-    if (key() !== this.context?.key) { this.sel = null; this.refresh(cx); }
+    if (key() !== this.context?.key) { this.sel = null; this.closeSearch(false, false); this.refresh(cx); }
     else this.refreshIfDue(cx);
     this.follow(cx);
     if (this.code && !checking()) this.readHead(cx);
@@ -1302,6 +1693,9 @@ export default class ProFiles extends Files {
           .child(tool("pf-new-file", "file-plus", "New file", () => this.ask("newFile", { abs: this.here(), dir: true })))
           .child(tool("pf-new-folder", "folder-plus", "New folder", () => this.ask("newFolder", { abs: this.here(), dir: true }))))
         .when(!this.file && Boolean(this.root), el => el.child(tool("pf-refresh", "refresh", "Refresh", (cx) => this.reload(cx))))
+        .when(!this.file && Boolean(this.root) && local(this.on), el => el.child(tool("pf-search", "search", "Search in files (Ctrl+Shift+F)", (cx) => this.openSearch(cx))
+          .when(Boolean(this.search), el => el.bg(t.selected).text_color(t.foreground))))
+        .when(Boolean(this.file) && Boolean(this.fileAbs), el => el.child(tool("pf-ask", "ask", "Ask the agent about this file", () => askAgentAbout(this.fileAbs))))
         .when(!this.file && flat, el => el.child(chip("pf-only-changed", "Changed", true, () => setPref("onlyChanged", false))
           .tooltip("Only changed files: click to show them all")))
         .child(tool("pf-view", "view", "View options", () => this.viewMenu())
@@ -1320,6 +1714,7 @@ export default class ProFiles extends Files {
             catch (e) { notify({ title: `Couldn't open ${baseName(abs)}`, body: message(e), level: "error" }); }
           });
         })))
+        .when(Boolean(this.code) && !preview, el => el.child(tool("pf-find", "search", "Find and replace (Ctrl+F / Ctrl+H)", (cx) => this.openFinder(cx))))
         .when(Boolean(this.code) && !preview && this.diff.marks.length > 0, el => el.child(chip("pf-changes", `±${this.diff.marks.length}`, false, (cx) => this.goChange(null, cx))
           .tooltip(`${this.diff.marks.length === 1 ? "1 change" : `${this.diff.marks.length} changes`} since the last commit: go to the next`)))
         .when(dirty, el => el.child(chip("pf-save", "Save", true, (cx) => this.save(cx))))
@@ -1332,15 +1727,18 @@ export default class ProFiles extends Files {
         .child(div().flex_1().min_w(0).text_color(t.ansi1).child(`Not saved: ${this.conflict}. The file may have changed on disk.`))
         .child(chip("pf-overwrite", "Overwrite", true, (cx) => this.save(cx, true)))
         .child(chip("pf-reload", "Reload", false, (cx) => this.discard(cx)))))
-      .when(!this.file, el => el.child(v_flex().id("files-tree").track_focus(this.handle)
-        .on_key_down((e, cx) => this.key(e, cx))
-        .on_mouse_down("right", (_e, cx) => this.menu(null, cx))
-        .on_drop((e, cx) => this.dropped(e.paths, null, cx))
-        .flex_1().min_h(0).overflow_y_scrollbar().p(6).children(flat ? this.changedRows(t) : this.rows("", 0, [], t))
-        .when(flat && !this.error && this.relMarks().size === 0, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.loading ? "Loading files…" : "No changed files")))
-        .when(!flat && (Boolean(this.error) || !this.entries.get("")?.length), el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
-        .when(flat && Boolean(this.error), el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error)))
-        .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
+      .when(!this.file && Boolean(this.search), el => el.child(this.renderSearchBar(t, cx)))
+      .when(!this.file, el => el.child(this.search?.query
+        ? this.renderSearchResults(t, cx)
+        : v_flex().id("files-tree").track_focus(this.handle)
+          .on_key_down((e, cx) => this.key(e, cx))
+          .on_mouse_down("right", (_e, cx) => this.menu(null, cx))
+          .on_drop((e, cx) => this.dropped(e.paths, null, cx))
+          .flex_1().min_h(0).overflow_y_scrollbar().p(6).children(flat ? this.changedRows(t) : this.rows("", 0, [], t))
+          .when(flat && !this.error && this.relMarks().size === 0, el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.loading ? "Loading files…" : "No changed files")))
+          .when(!flat && (Boolean(this.error) || !this.entries.get("")?.length), el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
+          .when(flat && Boolean(this.error), el => el.child(div().p(8).text_size(12).text_color(t.dim).child(this.error)))
+          .when(this.limited, el => el.child(div().p(8).text_size(11).text_color(t.dim).child("File list limited to 500 entries per folder and 5,000 total")))))
       .when(Boolean(this.file), el => el.child(this.picture
         ? h_flex().flex_1().min_h(0).p(12).items_center().justify_center().child(image(this.picture).size_full())
         : pdf
@@ -1356,10 +1754,13 @@ export default class ProFiles extends Files {
               : TextView.markdown("pf-markdown", this.markdownText(this.code.value(), cx)).selectable().scrollable().flex_1().min_h(0).px(16).py(10)
             : v_flex().flex_1().min_h(0)
               .on_key_down((e, cx) => {
-                if (e.keystroke !== "ctrl-s" && e.keystroke !== "cmd-s") return;
-                this.save(cx);
-                cx.stop_propagation();
+                const k = e.keystroke;
+                if (k === "ctrl-s" || k === "cmd-s") { this.save(cx); cx.stop_propagation(); }
+                else if (k === "ctrl-f" || k === "cmd-f") { this.openFinder(cx, false); cx.stop_propagation(); }
+                else if (k === "ctrl-h" || k === "cmd-h") { this.openFinder(cx, true); cx.stop_propagation(); }
+                else if (e.key === "escape" && this.finder) { this.closeFinder(); cx.stop_propagation(); cx.notify(); }
               })
+              .when(Boolean(this.finder), el => el.child(this.renderFinder(t)))
               .child(h_flex().flex_1().min_h(0).items_start()
                 .child(Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).flex_1().min_w(0).h_full())
                 .when(this.diff.marks.length > 0, el => el.child(this.ruler(t, font))))

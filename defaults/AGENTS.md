@@ -228,7 +228,11 @@ resizable `team` panel beside the sidebar, opening at its narrowest, and back;
 each desk carries a paper sheet with its space's name on top, then the terminal's
 name and model · effort).
 Add a layout by writing a new file. In the Files panel, ← from a file back to the list returns the
-panel to its narrowest width. The Files panel supports Windows folder paths with spaces,
+panel to its narrowest width. The panel searches inside the files (header's magnifier, Ctrl+F / Ctrl+Shift+F
+in the tree, or its view menu: ripgrep, else git grep, else PowerShell; results grouped by file, click opens
+the line), the open file has find and replace (Ctrl+F / Ctrl+H in the editor), and a file's menu (also the
+header's chat button and the Changes panel) has "Ask agent about this file…", which opens the prompt composer
+with `@path` already written. The Files panel supports Windows folder paths with spaces,
 parentheses and apostrophes, and preserves Unicode file and folder names
 (including Chinese). Directory links expand as folders; their contents load
 only when expanded. For either panel, put `bare` in the layout block's

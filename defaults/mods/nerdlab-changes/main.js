@@ -37,6 +37,13 @@ const literal = (path) => `:(literal)${path}`;
 const message = (e) => String(e?.message ?? e).trim();
 const local = (on) => !on && window()?.platform === "windows" && !settings()?.wsl;
 const q = (s) => "'" + String(s).replace(/['‘’‚‛]/g, "$&$&") + "'";
+// A changed file as the prompt composer's @ mention after the focused terminal's folder.
+const mentionOf = (abs) => {
+  const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const a = norm(abs), c = norm(focused()?.cwd);
+  const rel = c && a.toLowerCase().startsWith(c.toLowerCase() + "/") ? a.slice(c.length + 1) : a;
+  return "@" + (/\s/.test(rel) ? `"${rel}"` : rel) + " ";
+};
 
 // Pairs removed and added lines for the side by side diff: { kind: "@" | "", text } or { l, r }.
 function splitRows(lines) {
@@ -226,6 +233,13 @@ export default class ProChanges extends Changes {
   }
   accept(path, cx) { this.act("Accept", ["add", "--", literal(path)], cx); }
   acceptAll(cx) { this.act("Accept all", ["add", "-A"], cx); }
+  // Opens the prompt composer with the file mentioned, for the focused terminal's agent.
+  askAgent(path, cx) {
+    cx.stopPropagation();
+    if (!this.root || !path) return;
+    const abs = `${String(this.root).replace(/[\\/]+$/, "")}/${path}`;
+    openOverlay({ mod: "nerdlab-compose", kind: "dialog", width: 640, props: { text: mentionOf(abs) } });
+  }
   askRevert(file, cx) {
     cx.stop_propagation();
     if (!this.root || this.busy) return;
@@ -319,6 +333,7 @@ export default class ProChanges extends Changes {
           .child(h_flex().flex_1().min_w(0).child(div().text_color(t.dim).truncate().child(parts.length ? parts.join("/") + "/" : "")).child(div().max_w(260).min_w(0).truncate().when(accepted, e => e.text_color(t.muted)).child(name)))
           .when(tools, (e) => e
             .when(!accepted, e => e.child(icon(`pc-accept-${f.path}`, "mods/workspace-chrome/check.svg", "Accept (git add)", t.ansi2, (cx) => this.accept(f.path, cx))))
+            .child(icon(`pc-ask-${f.path}`, `mods/${SELF}/ask.svg`, "Ask the agent about this file…", t.foreground, (cx) => this.askAgent(f.path, cx)))
             .child(icon(`pc-revert-${f.path}`, `mods/${SELF}/undo.svg`, "Revert…", t.ansi1, (cx) => this.askRevert(f, cx))))
           .when(!tools && f.add > 0, (e) => e.child(div().text_size(11).text_color(t.ansi2).child(`+${f.add}`))).when(!tools && f.del > 0, (e) => e.child(div().text_size(11).text_color(t.ansi1).child(`−${f.del}`)));
       })).when(!this.files.length, (e) => e.child(div().p(8).text_color(t.dim).child(this.error || (this.loading ? "Loading changes…" : this.root ? "No uncommitted changes" : "No folder")))))

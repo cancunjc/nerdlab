@@ -11,7 +11,9 @@
 // closes when it is empty. A prompt can be removed before it goes. It comes
 // back after a restart with what was left.
 //
-// Props: none (the composer) or { queue: true } (the queue window).
+// Props: none or { text } (the composer; text starts in the box, such as the
+// @file mention Files and Changes use for "Ask agent about this file…") or
+// { queue: true } (the queue window).
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, Scrollbar } from "gpui-base";
@@ -44,8 +46,10 @@ export default class Compose extends View {
     this.terminal = f?.terminal ?? null;
     this.cwd = f?.cwd ?? null;
     this.handle = cx.focus_handle();
-    this.box = TextareaState.new({ placeholder: "Write a prompt. @ picks a file; Ctrl+Enter sends it." });
+    const given = typeof props()?.text === "string" ? props().text : "";
+    this.box = TextareaState.new({ placeholder: "Write a prompt. @ picks a file; Ctrl+Enter sends it.", ...(given ? { value: given } : {}) });
     this.box.set_auto_grow(4, 14);
+    if (given) this.box.set_selected_range({ start: given.length, end: given.length });
     this.box.on("change", (_e, cx) => this.complete(cx));
     this.box.on("paste_other", (_e, cx) => this.pasteImage(cx));
     this.files = null; this.pick = null; this.picked = 0;
