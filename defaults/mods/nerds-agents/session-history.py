@@ -494,6 +494,14 @@ def running_sessions(terminals, rows, claude_config, focused, gemini_home):
         if provider not in ("claude", "codex", "gemini", "opencode") or not isinstance(address, str):
             return None
 
+        records = term.get("records")
+        if isinstance(records, dict):
+            for rid in records:
+                if isinstance(rid, str):
+                    for candidate in (rid, f"{provider}:{rid}"):
+                        if candidate in available:
+                            return candidate, address
+
         def identity(value):
             return f"{provider}:{value}" if (value := session_uuid(value)) else None
 

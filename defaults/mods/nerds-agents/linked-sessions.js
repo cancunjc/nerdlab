@@ -90,6 +90,8 @@ async function liveDetails(candidate) {
       pid: terminal.foreground?.pid ?? terminal.pid,
       argv: terminal.foreground?.argv ?? terminal.argv,
       folder: terminal.foreground?.cwd ?? terminal.cwd,
+      // OpenCode (and any core that reports them) lists its live session ids here.
+      records: terminal.records && typeof terminal.records === "object" ? terminal.records : null,
     };
   } catch {
     return null;
@@ -316,7 +318,15 @@ export class SessionHistory {
     this.refresh(cx, false, request);
     if (this.result?.scope !== request.scope || !this.result.rows.length) return null;
 
-    const data = this.result.rows;
+    // Resume Session only lists sessions that are not already open in a terminal;
+    // active ones go away (their inactive children, if any, stay).
+    const inactiveOnly = (list) => list.flatMap((row) => {
+      const children = inactiveOnly(row.children ?? []);
+      if (row.active || (row.terminal && isLive(row.terminal))) return children;
+      return [{ ...row, children }];
+    });
+    const data = inactiveOnly(this.result.rows);
+    if (!data.length) return null;
     const query = this.search.value().toLowerCase().trim();
     const filtered = this.provider === "all" ? data : data.filter((row) => row.provider === this.provider);
     const visible = query ? matchingTree(filtered, query) : filtered;
