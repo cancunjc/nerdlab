@@ -36,10 +36,7 @@ La lista completa de mejoras y notas de desarrollo está en [`nerdlab/README.md`
 
 - Windows 10/11 x64.
 - `herdr-core`: **el instalador ya lo empaqueta** (herdr-core.exe, hc.exe y conpty en
-  `<instalación>\core`). Si usas el `nerdlab.exe` suelto, necesitas
-  [`herdr-core`](https://github.com/herdrdev/herdr-core) instalado en el sistema (la app lo
-  busca en el `PATH` y en las ubicaciones habituales) o copiar la carpeta `core` al lado
-  del exe.
+  `<instalación>\core`); no hace falta instalarlo aparte.
 - NerdLab no reemplaza ni modifica la app oficial de Herdr: usa su propia carpeta de datos
   (`%APPDATA%\nerdlab`) y su propia sesión de `herdr-core` (`HC_SESSION=nerdlab`).
 
@@ -49,9 +46,7 @@ La lista completa de mejoras y notas de desarrollo está en [`nerdlab/README.md`
    Instala en `%LOCALAPPDATA%\Programs\nerdlab` todo lo necesario (incluido `herdr-core`),
    crea el acceso directo del menú Inicio y «Abrir con NerdLab» en el menú contextual.
    Se desinstala desde Aplicaciones instaladas y conserva tus datos de `%APPDATA%\nerdlab`.
-2. Alternativa sin instalador: descarga `nerdlab.exe`, ponlo en una carpeta con `core\` al
-   lado (o ten `herdr-core` en el `PATH`) y ejecútalo.
-3. Al abrir por primera vez eliges/abres tus espacios como en Herdr.
+2. Al abrir por primera vez eliges/abres tus espacios como en Herdr.
 
 ### Actualizaciones
 
