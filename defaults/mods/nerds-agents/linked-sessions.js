@@ -1,9 +1,17 @@
-import { div } from "gpui-kit";
+import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
 import { agents, appHome, checking, exec, focused, hc, home, knownAgents, notify, panes, readTextFile, run, spaces, terminals, window, writeTextFile } from "herdr";
 
-const TITLE = "All sessions";
-const PROVIDERS = { all: "All", claude: "Claude", codex: "Codex", gemini: "Gemini" };
+const TITLE = "Resume Session";
+// NerdLab: same pixel palette as the office header ("ENGINEERING FLOOR" / "ALL SPACES") and "SPACES".
+const PIXEL = { bg: "#181825", panel: "#14141e", border: "#45475a", line: "#313244", shadow: "#11111b", accent: "#89b4fa", text: "#cdd6f4", muted: "#a6adc8", dim: "#6c7086" };
+const MONO = "JetBrains Mono";
+const frame = (bc, bg) => [
+  div().absolute().left(2).right(2).top(0).bottom(0).bg(bg),
+  div().absolute().left(0).top(2).bottom(2).w(2).bg(bc), div().absolute().right(0).top(2).bottom(2).w(2).bg(bc),
+  div().absolute().left(2).right(2).top(0).h(2).bg(bc), div().absolute().left(2).right(2).bottom(0).h(2).bg(bc),
+];
+const PROVIDERS = { all: "All", claude: "Claude", codex: "Codex", gemini: "Gemini", opencode: "OpenCode" };
 const ROW = 26;
 const MAX_ROWS = 6;
 const GEMINI_HOOK = "nerds-session-start";
@@ -31,6 +39,7 @@ function providerOf(agent) {
   if (kinds.includes("claude-code") || kinds.includes("claude")) return "claude";
   if (kinds.includes("codex")) return "codex";
   if (kinds.includes("gemini-cli") || kinds.includes("gemini")) return "gemini";
+  if (kinds.some((k) => String(k ?? "").includes("opencode"))) return "opencode";
   return null;
 }
 
@@ -148,6 +157,7 @@ export async function setupGeminiSessionHook() {
 export class SessionHistory {
   constructor() {
     this.provider = "all";
+    this.expanded = false; // NerdLab: the panel starts as one collapsed header; click to open it
     this.result = null;
     this.folded = new Set();
     this.opening = new Map();
@@ -214,11 +224,13 @@ export class SessionHistory {
       let argv = [row.provider, "--resume", row.cliId];
       const launcher = (await knownAgents()).find((agent) => agent.key === row.provider)?.run;
       if (row.provider === "codex") {
-        if (!launcher?.length) throw new Error("Herdr's Codex launcher is unavailable");
+        if (!launcher?.length) throw new Error("NerdLab's Codex launcher is unavailable");
         argv = [...launcher, "resume", row.cliId];
       } else if (row.provider === "claude") {
         // Herdr knows how to start each agent on this platform (e.g. .cmd wrappers on Windows).
         if (launcher?.length) argv = [...launcher, "--resume", row.cliId];
+      } else if (row.provider === "opencode") {
+        argv = [...(launcher?.length ? launcher : ["opencode"]), "--session", row.cliId];
       } else if (row.provider === "gemini") {
         if (launcher?.length) argv = [...launcher, "--resume", row.cliId];
         const live = await findLiveGemini(row, request);
@@ -252,10 +264,10 @@ export class SessionHistory {
     const available = Boolean(row.terminal || row.available);
     const line = h_flex().id("session-" + row.id).h(ROW).pl(5 + Math.min(depth, 4) * 12).pr(6)
       .gap(3).items_center().flex_none()
-      .when(row.active, (el) => el.bg(t.raised));
+      .when(row.active, (el) => el.bg(PIXEL.line));
     if (row.children.length) {
       line.child(div().id("session-fold-" + row.id).w(16).h(20).flex().items_center().justify_center()
-        .flex_none().text_color(t.muted)
+        .flex_none().text_color(PIXEL.muted)
         .when(!searching, (el) => el.cursor_pointer()
           .tooltip(folded ? "Show child sessions" : "Hide child sessions")
           .on_click((_event, cx) => {
@@ -263,10 +275,10 @@ export class SessionHistory {
             else this.folded.add(row.id);
             cx.notify();
           }))
-        .child(folded ? "▸" : "▾"));
+        .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(10).flex_none()));
     } else {
       line.child(div().w(16).h(20).flex().items_center().justify_center().flex_none()
-        .when(depth > 0, (el) => el.child(div().w(8).h(9).mb(5).border_l(1).border_b(1).border_color(t.border))));
+        .when(depth > 0, (el) => el.child(div().w(8).h(9).mb(5).border_l(1).border_b(1).border_color(PIXEL.border))));
     }
 
     const label = opening ? "Opening " + row.title : row.title;
@@ -274,24 +286,24 @@ export class SessionHistory {
     if (!available) tip.push("Saved transcript or worktree unavailable");
     line.child(h_flex().id("session-open-" + row.id).flex_1().min_w(0).h_full().gap(5).items_center()
       .tooltip(tip.join(" · "))
-      .when(available && !opening, (el) => el.hover((s) => s.bg(t.hover)).cursor_pointer()
+      .when(available && !opening, (el) => el.hover((s) => s.bg(PIXEL.line)).cursor_pointer()
         .on_click((_event, cx) => this.open(row, cx)))
-      .child(div().w(40).flex_none().text_size(9)
-        .font_family("JetBrains Mono").text_color(t.accent).child(PROVIDERS[row.provider]))
+      .child(div().w(48).flex_none().text_size(9)
+        .font_family(MONO).font_bold().text_color(PIXEL.accent).child(PROVIDERS[row.provider]))
       .child(div().flex_1().min_w(0).truncate().text_size(12)
-        .text_color(available && !opening ? t.foreground : t.muted).child(label))
-      .when(Boolean(row.terminal), (el) => el.child(div().w(5).h(5).bg(t.accent).flex_none())));
+        .text_color(available && !opening ? PIXEL.text : PIXEL.dim).child(label))
+      .when(Boolean(row.terminal), (el) => el.child(div().w(5).h(5).bg(PIXEL.accent).flex_none())));
 
     return [line, ...(folded ? [] : row.children.flatMap((child) => this.rows(child, depth + 1, t, searching)))];
   }
 
-  providerButton(id, label, t) {
+  providerButton(id, label) {
     const selected = id === this.provider;
     return div().id("session-provider-" + id).h(21).px(6).flex().items_center().flex_none()
-      .font_family("JetBrains Mono").text_size(10).cursor_pointer()
-      .text_color(selected ? t.accent : t.muted)
-      .when(selected, (el) => el.bg(t.raised))
-      .hover((s) => s.bg(t.hover))
+      .font_family(MONO).font_bold().text_size(9.5).cursor_pointer()
+      .text_color(selected ? PIXEL.accent : PIXEL.dim)
+      .when(selected, (el) => el.bg(PIXEL.line))
+      .hover((s) => s.bg("#262637").text_color(PIXEL.text))
       .on_click((_event, cx) => {
         this.provider = id;
         cx.notify();
@@ -311,17 +323,31 @@ export class SessionHistory {
     const rows = visible.flatMap((row) => this.rows(row, 0, t, Boolean(query)));
     const empty = query ? "No matching sessions" : "No " + PROVIDERS[this.provider] + " sessions in this project";
 
-    return v_flex().id("saved-session-panel").mx(10).mt(6).border_1().border_color(t.border).flex_none()
-      .child(div().h(24).px(6).flex().items_center().font_family("JetBrains Mono")
-        .font_bold().text_size(10).text_color(t.accent).child(TITLE))
-      .child(h_flex().h(24).px(4).gap(3).flex_none().items_center().children(
-        Object.entries(PROVIDERS).map(([id, label]) => this.providerButton(id, label, t))))
-      .child(h_flex().h(27).px(6).items_center().flex_none()
-        .child(div().w_full().h(23).px(6).border_1().border_color(t.border)
-          .child(Input.new(this.search).h_full().text_size(11))))
+    const head = div().relative().h(30).w_full()
+      .child(div().absolute().left(2).right(2).bottom(-2).h(2).bg(PIXEL.shadow))
+      .children(frame(PIXEL.border, PIXEL.bg))
+      .child(h_flex().id("saved-session-toggle").size_full().px(8).gap(6).items_center().cursor_pointer()
+        .tooltip("Resume Session · click to expand or collapse")
+        .on_click((_event, cx) => { this.expanded = !this.expanded; cx.notify(); })
+        .child(svg(`mods/workspace-chrome/chevron-${this.expanded ? "down" : "right"}.svg`).size(11).flex_none().text_color(PIXEL.accent))
+        .child(div().font_family(MONO).font_bold().text_size(10).text_color(PIXEL.accent).child(TITLE.toUpperCase()))
+        .child(div().font_family(MONO).font_bold().text_size(10).text_color(PIXEL.dim).child(`· ${data.length}`)));
+
+    const panel = v_flex().id("saved-session-panel").px(10).pt(10).pb(2).flex_none().child(head);
+    if (!this.expanded) return panel;
+    const body = v_flex().relative().px(6).py(5).gap(4)
+      .child(h_flex().h(22).gap(3).flex_none().items_center().children(
+        Object.entries(PROVIDERS).map(([id, label]) => this.providerButton(id, label))))
+      .child(h_flex().h(25).px(4).items_center().flex_none()
+        .child(div().w_full().h(23).px(6).border_1().border_color(PIXEL.line).bg(PIXEL.shadow)
+          .child(Input.new(this.search).h_full().text_size(11).text_color(PIXEL.text))))
       .when(rows.length > 0, (el) => el.child(v_flex().id("saved-session-rows").h(ROW * Math.min(MAX_ROWS, rows.length))
         .min_h(0).overflow_y_scrollbar().children(rows)))
       .when(rows.length === 0, (el) => el.child(
-        div().h(ROW).px(6).flex().items_center().text_size(11).text_color(t.muted).child(empty)));
+        div().h(ROW).px(6).flex().items_center().text_size(11).text_color(PIXEL.muted).child(empty)));
+    return panel.child(div().relative().w_full().mt(5)
+      .child(div().absolute().left(2).right(2).bottom(-2).h(2).bg(PIXEL.shadow))
+      .children(frame(PIXEL.border, PIXEL.panel))
+      .child(body));
   }
 }

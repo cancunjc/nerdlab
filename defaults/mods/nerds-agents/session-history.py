@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -300,6 +301,65 @@ def gemini_home_folder(home):
     return Path(os.environ.get("GEMINI_CLI_HOME") or home).expanduser()
 
 
+def opencode_db(home):
+    # OpenCode keeps its history in one SQLite database (modern versions; older ones used storage/).
+    data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share").expanduser()
+    for path in (data / "opencode/opencode.db", home / ".local/share/opencode/opencode.db"):
+        if path.is_file():
+            return path
+    return None
+
+
+def opencode_rows(home, roots):
+    """Sessions from OpenCode's SQLite database (session_v2 and its older `session` table)."""
+    db = opencode_db(home)
+    if not db:
+        return
+    try:
+        # Read-only: a running OpenCode owns the database and its WAL.
+        con = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True, timeout=0.5)
+    except sqlite3.Error:
+        return
+    try:
+        cur = con.cursor()
+        found = {}
+        for table in ("session", "session_v2"):
+            try:
+                records = cur.execute(
+                    f"select id, directory, title, slug, time_updated, parent_id, time_archived from {table}"
+                ).fetchall()
+            except sqlite3.Error:
+                continue
+            for sid, directory, title, slug, updated, parent_id, archived in records:
+                if not isinstance(sid, str) or not sid:
+                    continue
+                if archived is not None:
+                    found.pop(sid, None)
+                    continue
+                folder = local_path(directory)
+                if not folder or not is_in_project(folder, roots):
+                    continue
+                found[sid] = (folder, title or slug, updated, parent_id)
+        for sid, (folder, title, updated, parent_id) in found.items():
+            stamp = float(updated) / 1000.0 if isinstance(updated, (int, float)) and updated > 0 else 0.0
+            yield {
+                "id": f"opencode:{sid}",
+                "cliId": sid,
+                "provider": "opencode",
+                "title": title_text(title) or folder.name or "OpenCode session",
+                "folder": str(folder),
+                "updated": stamp,
+                "available": folder.is_dir(),
+                "terminal": None,
+                "active": False,
+                "children": [],
+                "_log": None,
+                "_parent": f"opencode:{parent_id}" if isinstance(parent_id, str) and parent_id else None,
+            }
+    finally:
+        con.close()
+
+
 def gemini_rows(config, roots, sandbox=None):
     temp = config / "tmp"
     if not temp.is_dir():
@@ -372,6 +432,17 @@ def resume_argument(provider, argv):
     return None
 
 
+def opencode_resume_argument(argv):
+    for index, arg in enumerate(argv or []):
+        if not isinstance(arg, str):
+            continue
+        if arg in ("--session", "-s") and index + 1 < len(argv) and isinstance(argv[index + 1], str):
+            return argv[index + 1]
+        if arg.startswith("--session="):
+            return arg.partition("=")[2]
+    return None
+
+
 def gemini_session_in_terminal(term, home):
     marker = gemini_session_marker(home, term.get("address"))
     pid = term.get("pid")
@@ -420,7 +491,7 @@ def running_sessions(terminals, rows, claude_config, focused, gemini_home):
         provider = term.get("provider")
         pid = term.get("pid")
         address = term.get("address")
-        if provider not in ("claude", "codex", "gemini") or not isinstance(address, str):
+        if provider not in ("claude", "codex", "gemini", "opencode") or not isinstance(address, str):
             return None
 
         def identity(value):
@@ -430,6 +501,11 @@ def running_sessions(terminals, rows, claude_config, focused, gemini_home):
             key = identity(read_json(claude_config / "sessions" / f"{pid}.json").get("sessionId"))
             if key in available:
                 return key, address
+
+        if provider == "opencode":
+            sid = opencode_resume_argument(term.get("argv"))
+            key = f"opencode:{sid}" if sid else None
+            return (key, address) if key in available else None
 
         if provider == "gemini":
             key = identity(gemini_session_in_terminal(term, gemini_home))
@@ -511,6 +587,7 @@ def load_sessions(request, home):
         codex_rows(codex, roots),
         gemini_rows(gemini_home / ".gemini", roots),
         gemini_rows(gemini_home / ".cache/.gemini", roots, sandbox="sandbox-exec"),
+        opencode_rows(home, roots),
     )
     for source in providers:
         try:
