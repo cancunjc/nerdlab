@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NerdLab privacy policy</title>
+<meta name="description" content="What the NerdLab desktop app sends over the network, and what it doesn't.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="./"><img src="assets/nerdlab.png" alt="">NerdLab</a>
+    <div class="links">
+      <a href="./#features" class="hide-sm">Features</a>
+      <a href="download.html">Download</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="https://github.com/cancunjc/nerdlab">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="page-head">
+  <div class="wrap">
+    <h1>Privacy policy</h1>
+    <p>Last updated: December 15, 2026. This policy covers the NerdLab desktop app for Windows and this website.</p>
+  </div>
+</header>
+
+<main class="doc">
+  <div class="wrap"><div class="prose">
+
+    <h2>The short version</h2>
+    <ul>
+      <li>NerdLab has <b>no accounts, no telemetry, no analytics and no ads</b>. It does not collect, sell or share personal data.</li>
+      <li>Your terminals, files, settings and agent sessions stay on your computer, in <code>%APPDATA%\nerdlab</code> and the folders you open.</li>
+      <li>NerdLab only contacts other systems in the cases listed below: most of them only when you ask for that feature.</li>
+    </ul>
+
+    <h2>What NerdLab does not do</h2>
+    <ul>
+      <li>It does not send usage reports. The usage reporting that Herdr includes is turned off in NerdLab's code.</li>
+      <li>It does not check for or download Herdr's updates.</li>
+      <li>The project maintainer runs no server and receives no data from the app.</li>
+    </ul>
+
+    <h2>Network connections NerdLab makes on its own</h2>
+    <p>These happen without a click from you. Each one is a standard web request, so the server sees your IP address
+      and request headers. None of them sends your files, terminal contents or usage.</p>
+    <ul>
+      <li><b>Update check (gitlab.com).</b> When NerdLab starts and every 6 hours, it asks the NerdLab project's release
+        page on GitLab whether a newer version exists. If there is one, it downloads it from there and checks its SHA-256
+        before offering to restart. You can point the check at another server in <code>%APPDATA%\nerdlab\updater.json</code>.</li>
+      <li><b>Release-note images (media.herdr.dev).</b> NerdLab includes Herdr's release notes. Unless app updates are set
+        to off in Settings → Updates, it may download the images for those notes once from Herdr's media server.</li>
+      <li><b>Antigravity quota (Google).</b> Only if you're signed in to Google's Antigravity CLI on this computer: to show
+        how much of your Antigravity quota is left, NerdLab uses that existing sign-in to ask Google
+        (<code>oauth2.googleapis.com</code>, <code>cloudcode-pa.googleapis.com</code>), at most once a minute. Google's privacy
+        policy applies to that request. If you don't use Antigravity, nothing is sent.</li>
+    </ul>
+
+    <h2>Connections when you use a feature</h2>
+    <p>These only happen when you use the feature, and go to the service named:</p>
+    <ul>
+      <li><b>AI features</b> such as "Why did it fail?" and writing commit messages run <i>your</i> Claude Code CLI on your
+        computer. The text they work on (recent terminal output, or a diff) goes to Anthropic through your own Claude
+        account, under Anthropic's terms.</li>
+      <li><b>Agents and programs you start</b> in NerdLab's terminals (Claude Code, Codex, OpenCode, Gemini, git, ssh…) are
+        separate programs with their own privacy policies.</li>
+      <li><b>Git and SVN</b> fetch, pull, push and pull requests talk to the remotes configured in your repositories.</li>
+      <li><b>Mermaid diagrams:</b> the first time you preview Markdown with a diagram, NerdLab downloads mermaid.js once from
+        <code>cdn.jsdelivr.net</code>.</li>
+      <li><b>Space icons:</b> the first time you open the icon picker, NerdLab downloads the icon sets once from
+        <code>registry.npmjs.org</code>.</li>
+      <li><b>Remote machines and WSL:</b> when you add one, NerdLab connects to it over SSH or WSL. If it needs
+        herdr-core there, it installs it with Herdr's install script from <code>releases.herdr.dev</code>.</li>
+      <li><b>HTML preview</b> renders the page with Microsoft Edge on your computer. The page you preview may load its own
+        images or scripts from the internet.</li>
+    </ul>
+
+    <h2>Data stored on your computer</h2>
+    <p>NerdLab keeps its settings, layouts, mods and caches in <code>%APPDATA%\nerdlab</code> and
+      <code>%LOCALAPPDATA%\nerdlab</code>. To show usage and resume sessions, it reads files other tools leave on your
+      computer, such as Claude Code's and Codex's session files. It reads them only on your computer and doesn't send them
+      anywhere. Uninstalling NerdLab keeps your settings folder. Delete it yourself to remove everything.</p>
+
+    <h2>Bundled components</h2>
+    <p>The installer includes <a href="https://github.com/herdrdev/herdr-core">herdr-core</a>, unchanged, from the Herdr
+      project. It runs your terminals on your computer. Other open source components are listed in the
+      <a href="https://github.com/cancunjc/nerdlab/blob/main/THIRD-PARTY-NOTICES">third-party notices</a>.</p>
+
+    <h2>This website</h2>
+    <p>This site is hosted on GitHub Pages. It uses no cookies, analytics or trackers. GitHub may log visits as described in
+      the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.
+      Downloads are served from GitHub Releases.</p>
+
+    <h2>Changes and contact</h2>
+    <p>Changes to this policy are published on this page and in the
+      <a href="https://github.com/cancunjc/nerdlab">source repository</a>. For questions, open an issue at
+      <a href="https://github.com/cancunjc/nerdlab/issues">github.com/cancunjc/nerdlab/issues</a>.</p>
+
+  </div></div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav class="foot">
+      <a href="./">Home</a>
+      <a href="download.html">Download</a>
+      <a href="download.html#code-signing-policy">Code signing policy</a>
+      <a href="privacy.html">Privacy policy</a>
+      <a href="https://github.com/cancunjc/nerdlab">GitHub</a>
+    </nav>
+    <p>NerdLab is an independent, unofficial fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a>, not affiliated with or endorsed by the Herdr project. Licensed under <a href="https://github.com/cancunjc/nerdlab/blob/main/LICENSE">Apache-2.0</a>.</p>
+  </div>
+</footer>
+
+</body>
+</html>
