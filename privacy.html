@@ -52,9 +52,11 @@
     <ul>
       <li><b>Update check (github.com).</b> When NerdLab starts and every 10 minutes, it asks the NerdLab project's
         public release list on GitHub (<code>api.github.com/repos/cancunjc/nerdlab/releases</code>) whether a newer version
-        exists. If there is one, it downloads <code>nerdlab.exe</code> from the release, checks its SHA-256 and offers to
-        restart. Automatic checks can be turned off with the <b>Auto-check</b> switch in the “Check for NerdLab updates…”
-        dialog, and the endpoint can be pointed at another server in <code>%APPDATA%\nerdlab\updater.json</code>.</li>
+        exists. If there is one, it downloads <code>nerdlab.exe</code> from the release, checks its SHA-256, shows a popup
+        with a 3, 2, 1 countdown, and then installs it and restarts NerdLab automatically (Escape cancels that restart for
+        the current session). Automatic checks can be turned off with the <b>Auto-check</b> switch in the “Check for
+        NerdLab updates…” dialog, and the endpoint can be pointed at another server in
+        <code>%APPDATA%\nerdlab\updater.json</code>.</li>
       <li><b>Antigravity quota (Google).</b> Only if you're signed in to Google's Antigravity CLI on this computer: to show
         how much of your Antigravity quota is left, NerdLab uses that existing sign-in to ask Google
         (<code>oauth2.googleapis.com</code>, <code>cloudcode-pa.googleapis.com</code>), at most once a minute. Google's privacy

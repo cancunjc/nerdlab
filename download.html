@@ -66,9 +66,11 @@
       </ul>
 
       <h2>Automatic updates</h2>
-      <p>NerdLab checks these releases itself on startup and every 10 minutes: when a newer version exists it downloads
-        <code>nerdlab.exe</code>, verifies its SHA-256 and shows a notice. To install it, open the command palette and choose
-        <b>“Check for NerdLab updates…”</b>, then <b>Restart to update</b>. Your terminals keep running while the window restarts.</p>
+      <p>NerdLab checks these releases itself on startup and every 10 minutes. When a newer version exists it downloads
+        <code>nerdlab.exe</code>, verifies its SHA-256, shows a popup with a <b>3, 2, 1</b> countdown, then installs the
+        update, closes the window and relaunches NerdLab automatically. Your terminals keep running in <code>herdr-core</code>.
+        Press Escape during the countdown to cancel that restart in the current session. You can also check manually from
+        the command palette (<b>“Check for NerdLab updates…”</b>), or turn automatic checks off with <b>Auto-check</b>.</p>
 
       <h2>Windows SmartScreen</h2>
       <p>Current builds are not code-signed yet while the SignPath Foundation application is pending. If Windows SmartScreen
