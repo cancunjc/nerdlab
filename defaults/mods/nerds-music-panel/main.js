@@ -258,6 +258,16 @@ export default class MusicBoxSidebar extends View {
       .children(shown.map((v) => div().flex_1().h(Math.max(1, Math.round((Math.min(100, Math.max(0, v)) / 100) * maxH))).bg(barColor(v))));
   }
 
+  greenBars(maxH, count) {
+    const values = Array.isArray(this.bars) && this.bars.length ? this.bars : Array(count).fill(0);
+    const shown = Array.from({ length: count }, (_, i) => {
+      const idx = Math.min(values.length - 1, Math.round((i / Math.max(1, count - 1)) * (values.length - 1)));
+      return values[idx] ?? 0;
+    });
+    return h_flex().h(maxH).gap(1).items_end()
+      .children(shown.map((v) => div().w(2).h(Math.max(1, Math.round((Math.min(100, Math.max(0, v)) / 100) * maxH))).bg("#a6e3a1")));
+  }
+
   meta(status) {
     const title = String(status.title ?? "").trim() || "Spotify";
     const artist = String(status.artist ?? "").trim();
@@ -350,6 +360,7 @@ export default class MusicBoxSidebar extends View {
       .child(div().font_family(MONO).font_bold().text_size(9.5).text_color(t.muted).child("MUSICBOX"))
       .child(div().flex_1())
       .when(Boolean(m), (el) => el.child(h_flex().items_center().gap(4).tooltip(m.state)
+        .child(this.greenBars(12, 10))
         .child(div().size(5).bg(m.stateColor))
         .child(div().font_family(MONO).font_bold().text_size(8.5).text_color(m.stateColor).child("SPOTIFY"))));
   }
@@ -362,6 +373,7 @@ export default class MusicBoxSidebar extends View {
       return v_flex().id("musicbox-panel").relative().size_full().bg(t.chrome).border_t(1).border_color(t.surface)
         .items_center().justify_center().gap(4).tooltip(m.tip)
         .child(art)
+        .child(this.greenBars(10, 6))
         .child(this.controls(t, status, true));
     }
     return v_flex().id("musicbox-panel").size_full().bg(t.chrome).border_t(1).border_color(t.surface).px(10).pt(6).pb(8).gap(5)
