@@ -4,4 +4,4 @@
   </filter>
   <linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#E5484D"/><stop offset=".25" stop-color="#E8743B"/>
     <stop offset=".5" stop-color="#F2C94C"/><stop offset=".75" stop-color="#46A758"/><stop offset="1" stop-color="#3186FF"/></linearGradient>
-</defs><g filter="url(#cut)" ><path d="M37 88 L39 65 Q41 56 60 56 Q79 56 81 65 L83 88Z" fill="#F6611B" stroke="#C74410" stroke-width="1.2"/><path d="M60 57 L60 88" stroke="#8A3512" stroke-width="1.4"/><path d="M40 75 L55 75 M65 75 L80 75" stroke="#C74410" stroke-width="1.2" opacity=".8"/><path d="M57 57 Q55 61 56 65 M63 57 Q65 61 64 65" stroke="#8A3512" stroke-width="1.1" fill="none" stroke-linecap="round"/><circle cx="56" cy="66" r="1.1" fill="#8A3512"/><circle cx="64" cy="66" r="1.1" fill="#8A3512"/></g></svg>
+</defs><g filter="url(#cut)" ><path d="M37 88 L39 65 Q41 56 60 56 Q79 56 81 65 L83 88Z" fill="#F55F14"/><path d="M60 58 L60 88" stroke="#A53C10" stroke-width="1.4"/><path d="M40 75 L55 75 M65 75 L80 75" stroke="#C24710" stroke-width="1.2" opacity=".8"/></g></svg>
