@@ -3,7 +3,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, settings, openOverlay, closeOverlay, props, window, layout, appHome, exec, readTextFile, writeTextFile, nextCommand, hc, knownAgents, checking, layoutOptions } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, settings, openOverlay, closeOverlay, props, window, layout, appHome, home, exec, readTextFile, writeTextFile, nextCommand, hc, knownAgents, checking, layoutOptions } from "herdr";
 import { figureFor, load } from "./figures.js";
 import { agentOf, speciesOf, duckWidth, duckMood, mood, IDLE_SNOOZE, IDLE_URGE, DUCK_CENTER } from "./duck.js";
 import { castSpecies, loadCast, assignCast, castFurniture } from "./cutout.js"; // Nerds: cut-out cast
@@ -435,6 +435,36 @@ export default class Agents extends View {
     });
     loadNames(cx);
     cx.timer.every(3000, loadNames);
+    // NERDLAB: MusicBox status for the office radio hover card.
+    this.radioStatus = null;
+    this.radioText = null;
+    this.radioReading = false;
+    this.radioHover = false;
+    this.radioHideAt = 0;
+    this.radioSeq = 0;
+    cx.timer.every(300, (cx) => {
+      if (this.radioHideAt && Date.now() > this.radioHideAt) { this.radioHideAt = 0; this.radioHover = false; cx.notify(); }
+      if (!shared("nerds.spectrum")) {
+        if (this.radioStatus || this.radioText) { this.radioStatus = null; this.radioText = null; cx.notify(); }
+        return;
+      }
+      if (this.radioReading) return;
+      this.radioReading = true;
+      cx.spawn(async (cx) => {
+        try {
+          const text = await readTextFile(`${home()}/.cache/nerds/musicbox/status.json`).catch(() => null);
+          if (text && text !== this.radioText) {
+            this.radioText = text;
+            try {
+              const s = JSON.parse(text.trim().split("\n").pop());
+              if (s && typeof s === "object") { this.radioStatus = s; cx.notify(); }
+            } catch {}
+          }
+        } finally {
+          this.radioReading = false;
+        }
+      });
+    });
     this.folded = new Set();
     // NERDLAB: All sessions also works on Windows and Linux (platform-aware Python + paths).
     if (!checking()) cx.spawn(async (cx) => {
@@ -1657,6 +1687,64 @@ export default class Agents extends View {
     this.pendingSetupCodex = !ok;
   }
 
+  radioActive() {
+    const s = this.radioStatus;
+    if (!s || !s.ok || !s.spotify) return false;
+    if (Date.now() - (Number(s.updated) || 0) > 6000) return false;
+    return true;
+  }
+
+  radioVisible() {
+    return this.radioHover || (this.radioHideAt > 0 && Date.now() < this.radioHideAt);
+  }
+
+  radioCommand(action) {
+    const text = `${Date.now()}-radio${++this.radioSeq}|${action}`;
+    const path = `${home()}/.cache/nerds/musicbox/command.txt`;
+    (async () => {
+      try {
+        const expected = await readTextFile(path).catch(() => null);
+        await writeTextFile(path, text, expected);
+      } catch {}
+    })();
+  }
+
+  radioCard(t, rd) {
+    const mono = "JetBrains Mono";
+    const s = this.radioStatus;
+    const isSpot = s.isSpotify === true || (s.isSpotify === undefined && /spotify/i.test(String(s.app ?? "")));
+    const accent = isSpot ? "#a6e3a1" : "#89b4fa";
+    const appName = String(s.appName ?? (isSpot ? "Spotify" : "Media")).trim() || "Media";
+    const title = String(s.title ?? "").trim() || appName;
+    const artist = String(s.artist ?? "").trim();
+    const playing = Boolean(s.playing);
+    const btn = (id, icon, tip, action, primary) => h_flex().id(`radio-${id}`).h(primary ? 22 : 20).w(primary ? 26 : 22).flex_none()
+      .items_center().justify_center().rounded(3).cursor_pointer().bg(primary ? "#313244" : "#181825")
+      .tooltip(tip)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); this.radioCommand(action); cx.notify(); })
+      .child(svg(`mods/nerds-music-panel/${icon}.svg`).size(11).text_color(primary ? "#cdd6f4" : "#a6adc8"));
+    return v_flex().id("ag-radio-card").absolute().left(Math.max(4, rd.x - 186)).top(Math.max(4, rd.y - 4)).w(178)
+      .p(7).gap(5).bg("#11111bee").border(1).border_color("#45475a").rounded(5)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_hover((on, cx) => {
+        if (on) { this.radioHover = true; this.radioHideAt = 0; }
+        else this.radioHideAt = Date.now() + 450;
+        cx.notify();
+      })
+      .child(h_flex().w_full().gap(7).items_center()
+        .when(Boolean(s.cover), (el) => el.child(image(s.cover).w(26).h(26).rounded(3).flex_none()))
+        .child(v_flex().flex_1().min_w(0).gap(1)
+          .child(div().font_family(mono).font_bold().text_size(10).text_color("#cdd6f4").truncate().child(title))
+          .child(div().font_family(mono).text_size(8.5).text_color("#a6adc8").truncate().child(artist || appName))
+          .child(div().font_family(mono).text_size(7.5).text_color(accent).truncate()
+            .child(`${playing ? "PLAYING" : String(s.status ?? "PAUSED").toUpperCase()} · ${appName.toUpperCase()}`))))
+      .child(h_flex().w_full().items_center().justify_center().gap(8)
+        .child(btn("prev", "prev", "Previous", "prev", false))
+        .child(btn("toggle", playing ? "pause" : "play", playing ? "Pause" : "Play", "toggle", true))
+        .child(btn("next", "next", "Next", "next", false)));
+  }
+
   render(cx) {
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
@@ -2255,11 +2343,20 @@ export default class Agents extends View {
           .h(rd.h)
           .cursor_pointer()
           .tooltip(isPlaying ? "📻 MusicBox on · Click to turn off" : "📻 MusicBox · Click to show what Windows is playing")
+          .on_hover((hovered, cx) => {
+            if (hovered) { this.radioHover = true; this.radioHideAt = 0; }
+            else this.radioHideAt = Date.now() + 450;
+            cx.notify();
+          })
           .on_click((_e, cx) => {
             cx.stop_propagation();
             run("mod.open", { name: "nerds-music" });
           });
       })())
+      .when(Boolean(this.radioVisible() && this.radioActive()), (el) => {
+        const rd = sceneLayout(sz.width, sz.height).radio;
+        return el.child(this.radioCard(t, rd));
+      })
       .when(list.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
       .when(list.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#a6e3a1").child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
       .children(links)

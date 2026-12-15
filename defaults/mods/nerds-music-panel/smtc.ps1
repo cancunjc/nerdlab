@@ -168,6 +168,41 @@ namespace MBVolume {
             return next ? 1 : 0;
         }
     }
+    public static class SpotifyWindow {
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern IntPtr SetFocus(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll")] static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+        public static bool FocusSpotify() {
+            try {
+                foreach (var p in Process.GetProcessesByName("Spotify")) {
+                    IntPtr h = p.MainWindowHandle;
+                    if (h == IntPtr.Zero) continue;
+                    if (IsIconic(h)) ShowWindow(h, 9);
+                    ShowWindow(h, 5);
+                    IntPtr fg = GetForegroundWindow();
+                    uint pid;
+                    uint fgThread = GetWindowThreadProcessId(fg, out pid);
+                    uint curThread = GetCurrentThreadId();
+                    bool attached = fgThread != 0 && fgThread != curThread && AttachThreadInput(curThread, fgThread, true);
+                    try {
+                        BringWindowToTop(h);
+                        SetForegroundWindow(h);
+                        SetFocus(h);
+                    } finally {
+                        if (attached) AttachThreadInput(curThread, fgThread, false);
+                    }
+                    return true;
+                }
+            } catch {}
+            return false;
+        }
+    }
 }
 '@
 try { Add-Type -TypeDefinition $coreAudioCode -Language CSharp -ErrorAction Stop } catch {}
@@ -184,6 +219,7 @@ function Await($op, [type] $type) {
 }
 function Load-WinRt() {
     [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime] | Out-Null
+    [Windows.Media.MediaPlaybackAutoRepeatMode, Windows.Media, ContentType = WindowsRuntime] | Out-Null
     [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime] | Out-Null
 }
 function Get-Manager {
@@ -240,18 +276,47 @@ function Read-Deadline {
     try { return [int64]([System.IO.File]::ReadAllText($DeadlineFile).Trim()) } catch { return 0 }
 }
 
-function Select-Spotify($manager) {
-    # Spotify only counts while it is the current session, or while it is actually playing.
-    # A paused Spotify behind another app's session leaves the panel with just the bars.
+function Select-Session($manager) {
+    # Any app that publishes a Windows media session. Prefer what is playing, else the current session.
     $current = $null
     try { $current = $manager.GetCurrentSession() } catch {}
-    if ($current -and $current.SourceAppUserModelId -match '(?i)spotify') { return $current }
     $sessions = @($manager.GetSessions())
-    $spotify = @($sessions | Where-Object { $_.SourceAppUserModelId -match '(?i)spotify' })
-    if ($spotify.Count -eq 0) { return $null }
-    $playing = $spotify | Where-Object { $_.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing' } | Select-Object -First 1
-    if ($playing) { return $playing }
+    $playing = @($sessions | Where-Object {
+        try { $_.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing' } catch { $false }
+    })
+    if ($current) {
+        try {
+            if ($current.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing') { return $current }
+        } catch {}
+        if ($playing.Count -gt 0) { return $playing[0] }
+        return $current
+    }
+    if ($playing.Count -gt 0) { return $playing[0] }
+    if ($sessions.Count -gt 0) { return $sessions[0] }
     return $null
+}
+
+function Get-AppName($appId) {
+    $a = ([string]$appId).ToLowerInvariant()
+    if ($a -match 'spotify') { return 'Spotify' }
+    if ($a -match 'msedge') { return 'Edge' }
+    if ($a -match 'chrome') { return 'Chrome' }
+    if ($a -match 'firefox') { return 'Firefox' }
+    if ($a -match 'brave') { return 'Brave' }
+    if ($a -match 'opera') { return 'Opera' }
+    if ($a -match 'vlc') { return 'VLC' }
+    if ($a -match 'zunemusic|mediaplayer|groove') { return 'Media Player' }
+    if ($a -match 'foobar') { return 'foobar2000' }
+    if ($a -match 'musicbee') { return 'MusicBee' }
+    if ($a -match 'aimp') { return 'AIMP' }
+    if ($a -match 'itunes') { return 'iTunes' }
+    if ($a -match 'youtube') { return 'YouTube' }
+    if ($a -match 'mpv|mpc') { return 'MPC' }
+    $name = ([string]$appId) -replace '!.*$', '' -replace '_[^_]*$', ''
+    if ($name -match '\.([^.]*)$') { $name = $Matches[1] }
+    if (-not $name) { return 'Media' }
+    if ($name.Length -gt 18) { $name = $name.Substring(0, 18) }
+    return $name
 }
 
 $asStreamMethod = [System.IO.WindowsRuntimeStreamExtensions].GetMethods() | Where-Object {
@@ -318,7 +383,13 @@ while ((Now-Ms) -lt (Read-Deadline)) {
                 if ($parts.Length -eq 2) {
                     $what = $parts[1].Trim().ToLowerInvariant()
                     if ($what -eq 'open') {
-                        try { Start-Process 'spotify:' } catch {}
+                        $focused = $false
+                        try { $focused = [MBVolume.SpotifyWindow]::FocusSpotify() } catch {}
+                        if (-not $focused) {
+                            try { Start-Process 'spotify:' } catch {}
+                            Start-Sleep -Milliseconds 450
+                            try { $null = [MBVolume.SpotifyWindow]::FocusSpotify() } catch {}
+                        }
                         $lastPoll = 0
                     } else {
                         try {
@@ -331,12 +402,24 @@ while ((Now-Ms) -lt (Read-Deadline)) {
                                 $lastPoll = 0
                             } else {
                                 if (-not $manager) { $manager = Get-Manager }
-                                $target = Select-Spotify $manager
+                                $target = Select-Session $manager
                                 if ($target) {
                                     if ($what -like 'seek:*') {
                                         $seekMs = [int64]$what.Substring(5)
                                         if ($seekMs -lt 0) { $seekMs = 0 }
                                         $null = Await ($target.TryChangePlaybackPositionAsync([int64]($seekMs * 10000))) ([bool])
+                                    } elseif ($what -eq 'shuffle') {
+                                        $pbNow = $target.GetPlaybackInfo()
+                                        $curShuffle = $false
+                                        try { if ($pbNow.IsShuffleActive -ne $null) { $curShuffle = [bool]$pbNow.IsShuffleActive } } catch {}
+                                        $null = Await ($target.TryChangeShuffleActiveAsync(-not $curShuffle)) ([bool])
+                                    } elseif ($what -eq 'repeat') {
+                                        $pbNow = $target.GetPlaybackInfo()
+                                        $curRepeat = 'None'
+                                        try { if ($pbNow.AutoRepeatMode -ne $null) { $curRepeat = $pbNow.AutoRepeatMode.ToString() } } catch {}
+                                        $nextRepeat = switch ($curRepeat) { 'None' { 'List' } 'List' { 'Track' } default { 'None' } }
+                                        $enumRepeat = [Windows.Media.MediaPlaybackAutoRepeatMode]$nextRepeat
+                                        $null = Await ($target.TryChangeAutoRepeatModeAsync($enumRepeat)) ([bool])
                                     } else {
                                         switch ($what) {
                                             'toggle' { $null = Await ($target.TryTogglePlayPauseAsync()) ([bool]) }
@@ -361,7 +444,9 @@ while ((Now-Ms) -lt (Read-Deadline)) {
         $payload = [ordered]@{
             ok = $true
             spotify = $false
+            isSpotify = $false
             app = ''
+            appName = ''
             title = ''
             artist = ''
             album = ''
@@ -371,13 +456,15 @@ while ((Now-Ms) -lt (Read-Deadline)) {
             duration = 0
             volume = $null
             muted = $false
+            shuffle = $null
+            repeat = $null
             cover = $null
-            controls = @{ playPause = $false; next = $false; prev = $false }
+            controls = @{ playPause = $false; next = $false; prev = $false; shuffle = $false; repeat = $false }
             updated = $lastPoll
         }
         try {
             if (-not $manager) { $manager = Get-Manager }
-            $target = Select-Spotify $manager
+            $target = Select-Session $manager
             if ($target) {
                 $props = Await ($target.TryGetMediaPropertiesAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties])
                 $playback = $target.GetPlaybackInfo()
@@ -398,8 +485,12 @@ while ((Now-Ms) -lt (Read-Deadline)) {
                     $position = [int64][Math]::Max(0, $timeline.Position.TotalMilliseconds)
                     $duration = [int64][Math]::Max(0, $timeline.EndTime.TotalMilliseconds)
                 } catch {}
+                $appId = [string]$target.SourceAppUserModelId
+                $isSpotify = $appId -match '(?i)spotify'
                 $payload.spotify = $true
-                $payload.app = [string]$target.SourceAppUserModelId
+                $payload.isSpotify = [bool]$isSpotify
+                $payload.app = $appId
+                $payload.appName = Get-AppName $appId
                 $payload.title = $title
                 $payload.artist = $artist
                 $payload.album = $album
@@ -407,23 +498,29 @@ while ((Now-Ms) -lt (Read-Deadline)) {
                 $payload.playing = ($status -eq 'Playing')
                 $payload.position = $position
                 $payload.duration = $duration
-                $vol = Read-SpotifyVolume
-                if ($vol) {
-                    $payload.volume = $vol.percent
-                    $payload.muted = $vol.muted
+                if ($isSpotify) {
+                    $vol = Read-SpotifyVolume
+                    if ($vol) {
+                        $payload.volume = $vol.percent
+                        $payload.muted = $vol.muted
+                    }
                 }
+                try { if ($playback.IsShuffleActive -ne $null) { $payload.shuffle = [bool]$playback.IsShuffleActive } } catch {}
+                try { if ($playback.AutoRepeatMode -ne $null) { $payload.repeat = $playback.AutoRepeatMode.ToString() } } catch {}
                 $payload.cover = $coverRel
                 $controls = $playback.Controls
                 $payload.controls = @{
                     playPause = [bool]$controls.IsPlayPauseToggleEnabled
                     next = [bool]$controls.IsNextEnabled
                     prev = [bool]$controls.IsPreviousEnabled
+                    shuffle = [bool]$controls.IsShuffleEnabled
+                    repeat = [bool]$controls.IsRepeatEnabled
                 }
-                $pollEvery = 500
+                if ($status -eq 'Playing') { $pollEvery = 500 } else { $pollEvery = 1500 }
             } else {
                 $coverKey = $null
                 $coverRel = $null
-                $pollEvery = 1000
+                $pollEvery = 2000
             }
         } catch {
             $payload.ok = $false

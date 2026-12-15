@@ -2,6 +2,32 @@
   "id": "root",
   "type": "row",
   "options": {
+    "musicbox_mode": {
+      "kind": "choice",
+      "label": "MusicBox panel",
+      "description": "NerdLab: how MusicBox looks in the sidebar while Team is open.",
+      "default": "full",
+      "choices": [
+        {
+          "value": "full",
+          "label": "Full"
+        },
+        {
+          "value": "cover",
+          "label": "Cover and controls"
+        },
+        {
+          "value": "eq",
+          "label": "Equalizer only"
+        }
+      ]
+    },
+    "musicbox_autohide": {
+      "kind": "switch",
+      "label": "Auto-hide MusicBox",
+      "description": "NerdLab: turn MusicBox off after 5 minutes without audio.",
+      "default": true
+    },
     "claude_subagents": {
       "kind": "switch",
       "label": "Claude sub-agents as interns",

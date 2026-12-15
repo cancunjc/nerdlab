@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, focused, agents, theme, run, window, keys, setBadge, openOverlay, shared, setShared, home, appHome, exec, checking, readTextFile, writeTextFile, settings } from "herdr";
+import { spaces, panes, focused, agents, theme, run, window, keys, setBadge, openOverlay, shared, setShared, home, appHome, exec, checking, readTextFile, writeTextFile, settings, layoutOptions, notify } from "herdr";
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 
@@ -42,7 +42,10 @@ const SPECTRUM_FRAME_MS = 40;
 const SPECTRUM_BAR_H = 14;
 const SPOTIFY_STATUS_MS = 250;
 const SPOTIFY_FRESH_MS = 6000;
+const TRACK_NOTIFY_KEY = "nerds.musicbox.notifyTrack";
+const AUTOHIDE_MS = 5 * 60 * 1000;
 const spectrumOn = () => Boolean(shared(SPECTRUM_KEY));
+const isSpotifyStatus = (s) => s?.isSpotify === true || (s?.isSpotify === undefined && /spotify/i.test(String(s?.app ?? "")));
 const musicboxHidden = () => Boolean(shared("nerds.musicbox.hidden"));
 const spectrumFiles = () => {
   const dir = `${home()}/.cache/nerds/spectrum`;
@@ -113,6 +116,20 @@ export default class WorkspaceStatus extends View {
           this.spotifyStatusText = text;
           const status = text ? lastJson(text) : null;
           this.spotifyStatus = status && typeof status === "object" ? status : null;
+          const s = this.spotifyStatus;
+          if (s?.ok && s.spotify) {
+            const title = String(s.title ?? "").trim();
+            const key = `${s.app ?? ""}|${title}|${String(s.artist ?? "").trim()}`;
+            if (this.trackKey && this.trackKey !== key && title && shared(TRACK_NOTIFY_KEY)) {
+              const artist = String(s.artist ?? "").trim();
+              const appName = String(s.appName ?? (isSpotifyStatus(s) ? "Spotify" : "")).trim();
+              const body = [artist, appName && appName !== title ? appName : ""].filter(Boolean).join(" · ");
+              notify({ title: `♪ ${title}`, body, level: "info", timeout: 3500 });
+            }
+            this.trackKey = key;
+          } else if (!s) {
+            this.trackKey = null;
+          }
           cx.notify();
         }
       } finally {
@@ -140,7 +157,7 @@ export default class WorkspaceStatus extends View {
   }
 
   openMusicboxMenu(point) {
-    const width = 232, height = 76;
+    const width = 232, height = 102;
     openOverlay({ mod: "nerds-music-panel", kind: "popup", frame: "none", width, height, at: this.popupAt(point ?? this.lastMusicPointer, width, height), props: { role: "context" } });
   }
 
@@ -153,6 +170,8 @@ export default class WorkspaceStatus extends View {
 
   spectrumTick(cx) {
     if (!spectrumOn()) {
+      this.wasOn = false;
+      this.lastSoundAt = null;
       if (this.bars || this.spectrumError || this.spotifyStatus || this.spotifyError) {
         this.bars = null;
         this.barsText = null;
@@ -160,9 +179,14 @@ export default class WorkspaceStatus extends View {
         this.spotifyStatus = null;
         this.spotifyStatusText = null;
         this.spotifyError = null;
+        this.trackKey = null;
         cx.notify();
       }
       return;
+    }
+    if (!this.wasOn) {
+      this.wasOn = true;
+      this.lastSoundAt = Date.now();
     }
     this.readSpotify(cx);
     const spotifySig = `${this.liveSpotify() ? "s" : this.liveSpotifyError() ? "e" : ""}`;
@@ -173,6 +197,10 @@ export default class WorkspaceStatus extends View {
     if (this.spectrumError) return;
     if (!this.capturing) this.startCapture(cx);
     if (Date.now() - (this.pushedAt ?? 0) > 1000) this.pushDeadline(cx);
+    if (layoutOptions()?.musicbox_autohide === true && this.bars && this.lastSoundAt && Date.now() - this.lastSoundAt > AUTOHIDE_MS) {
+      setShared(SPECTRUM_KEY, false);
+      return;
+    }
     if (this.reading) return;
     this.reading = true;
     cx.spawn(async (cx) => {
@@ -183,6 +211,7 @@ export default class WorkspaceStatus extends View {
           const bars = lastJson(text);
           if (Array.isArray(bars)) {
             this.bars = bars;
+            if (bars.some((v) => Number(v) > 2)) this.lastSoundAt = Date.now();
             cx.notify();
           }
         }
@@ -307,14 +336,23 @@ export default class WorkspaceStatus extends View {
             .child(icon())
             .child("MUSICBOX !");
         }
+        if (!this.bars && !spotify && !smtcError) {
+          return this.musicboxChip(chip(h_flex().gap(6), t))
+            .tooltip("Starting MusicBox…")
+            .child(icon())
+            .child(div().frames(["MUSICBOX", "MUSICBOX.", "MUSICBOX..", "MUSICBOX..."], 420));
+        }
         if (spotify) {
-          const title = String(spotify.title ?? "").trim() || "Spotify";
+          const isSpot = isSpotifyStatus(spotify);
+          const appName = String(spotify.appName ?? (isSpot ? "Spotify" : "Media")).trim() || "Media";
+          const title = String(spotify.title ?? "").trim() || appName;
           const artist = String(spotify.artist ?? "").trim();
           const album = String(spotify.album ?? "").trim();
           const state = spotify.playing ? "Playing" : (String(spotify.status ?? "").trim() || "Paused");
-          const stateColor = spotify.playing ? "#a6e3a1" : "#f9e2af";
+          const accent = isSpot ? "#a6e3a1" : "#89b4fa";
+          const stateColor = spotify.playing ? accent : "#f9e2af";
           const track = artist ? `${title} — ${artist}` : title;
-          const tip = `${[title, artist, album].filter(Boolean).join(" — ")} · ${state} · Click for controls · Right-click for options`;
+          const tip = `${[title, artist, album].filter(Boolean).join(" — ")} · ${state}${isSpot ? "" : ` · ${appName}`} · Click for controls · Right-click for options`;
           return this.musicboxChip(chip(h_flex().gap(6), t))
             .tooltip(tip)
             .child(icon())
