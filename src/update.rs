@@ -106,11 +106,19 @@ pub fn set_core(version: Option<String>, managed: Option<String>) {
 }
 
 fn checks_app() -> Option<PathBuf> {
+    // NERDLAB: never update from releases.herdr.dev; nerdlab-updater does it from GitLab.
+    if crate::nerdlab::privacy::upstream_updates_off() {
+        return None;
+    }
     root().filter(|_| option_env!("HERDR_APP_RELEASE").is_some() || std::env::var_os("HERDR_RELEASES_URL").is_some())
 }
 
 /// A release build checks the core; a source build only when pointed at a test release server.
 fn checks_core() -> bool {
+    // NERDLAB: never check Herdr's core releases.
+    if crate::nerdlab::privacy::upstream_updates_off() {
+        return false;
+    }
     option_env!("HERDR_APP_RELEASE").is_some() || std::env::var_os("HERDR_RELEASES_URL").is_some()
 }
 
@@ -465,7 +473,8 @@ fn after_update_target<'a>(have: &str, latest: Option<&'a CoreRelease>, generati
 
 /// `hc update` (terminals keep running; the app reconnects when the core restarts).
 pub fn update_core() {
-    if disabled_by_env() {
+    // NERDLAB: no manual updates from releases.herdr.dev either.
+    if crate::nerdlab::privacy::upstream_updates_off() || disabled_by_env() {
         return;
     }
     {
@@ -851,6 +860,10 @@ fn take_update_marker(path: &Path, automatic: bool) -> Option<bool> {
 /// Cores before 0.1.5 lack `--version`: they keep their same-generation update
 /// path. A core a package manager owns is left alone.
 pub fn after_update(connected: std::sync::Arc<crate::hc::Core>) {
+    // NERDLAB: no Herdr core release check after updates.
+    if crate::nerdlab::privacy::upstream_updates_off() {
+        return;
+    }
     match take_update_marker(&marker(), automatic_updates()) {
         None => return,
         Some(false) => {

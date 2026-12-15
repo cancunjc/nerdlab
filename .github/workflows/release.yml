@@ -1,0 +1,175 @@
+name: release
+
+# Un tag vX.Y.Z (que coincide con src/nerdlab/mod.rs VERSION) compila NerdLab en
+# Windows, firma con SignPath si hay secrets, arma el instalador con herdr-core
+# empaquetado y publica la release en GitHub y (si hay GITLAB_TOKEN) en GitLab.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  ZIG_VERSION: "0.16.0"
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-windows-${{ env.RUST_TOOLCHAIN }}-zig${{ env.ZIG_VERSION }}
+
+      - name: Windows build dependencies
+        run: |
+          "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          choco install innosetup -y --no-progress
+
+      - name: Check tag matches VERSION
+        if: startsWith(github.ref_name, 'v')
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $expected = $tag.Substring(1)
+          $src = Get-Content src/nerdlab/mod.rs -Raw
+          if ($src -notmatch ('pub const VERSION: &str = "' + [regex]::Escape($expected) + '"')) {
+            throw "src/nerdlab/mod.rs VERSION no coincide con el tag $tag"
+          }
+
+      - name: Build release
+        run: .\nerdlab\build.ps1 -Release
+
+      - name: Stage unsigned exe
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target\release\nerdlab.exe dist\nerdlab.exe -Force
+
+      - name: Check SignPath secrets
+        id: signpath
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+        run: |
+          if ($env:SIGNPATH_API_TOKEN) { "enabled=true" >> $env:GITHUB_OUTPUT } else { "enabled=false" >> $env:GITHUB_OUTPUT; Write-Host "::warning::SignPath secrets no configurados: se publicara sin firmar" }
+
+      - name: Upload unsigned exe for SignPath
+        if: steps.signpath.outputs.enabled == 'true'
+        id: upload-exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: nerdlab-exe-unsigned
+          path: dist/nerdlab.exe
+
+      - name: Sign nerdlab.exe with SignPath
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG || 'nerdlab' }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
+          artifact-configuration-slug: nerdlab-exe
+          github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-exe
+
+      - name: Use signed nerdlab.exe
+        if: steps.signpath.outputs.enabled == 'true'
+        run: Copy-Item signed-exe\nerdlab.exe dist\nerdlab.exe -Force
+
+      - name: Build installer with bundled herdr-core
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          .\nerdlab\installer\build-installer.ps1 -Version $v -NerdLabExe "${{ github.workspace }}\dist\nerdlab.exe"
+
+      - name: Upload unsigned installer for SignPath
+        if: steps.signpath.outputs.enabled == 'true'
+        id: upload-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: nerdlab-setup-unsigned
+          path: dist/NerdLab-setup.exe
+
+      - name: Sign NerdLab-setup.exe with SignPath
+        if: steps.signpath.outputs.enabled == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ secrets.SIGNPATH_PROJECT_SLUG || 'nerdlab' }}
+          signing-policy-slug: ${{ secrets.SIGNPATH_SIGNING_POLICY_SLUG || 'test-signing' }}
+          artifact-configuration-slug: nerdlab-installer
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-setup
+
+      - name: Use signed installer
+        if: steps.signpath.outputs.enabled == 'true'
+        run: Copy-Item signed-setup\NerdLab-setup.exe dist\NerdLab-setup.exe -Force
+
+      - name: Final checksums
+        run: |
+          foreach ($name in "nerdlab.exe", "NerdLab-setup.exe") {
+            $p = Join-Path "dist" $name
+            $h = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()
+            "{0}  {1}" -f $h, $name | Set-Content -LiteralPath "$p.sha256" -Encoding ASCII
+            "- ``$name`` SHA-256: ``$h``" | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          }
+          if ("${{ steps.signpath.outputs.enabled }}" -ne "true") {
+            "> Sin firma Authenticode (SignPath no configurado). Windows puede mostrar el aviso de SmartScreen." | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          }
+
+      - name: Create GitHub release
+        if: startsWith(github.ref_name, 'v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { gh release delete $tag -y }
+          gh release create $tag --title "NerdLab $tag" --notes-file nerdlab/release-notes.md `
+            dist/nerdlab.exe dist/nerdlab.exe.sha256 dist/NerdLab-setup.exe dist/NerdLab-setup.exe.sha256
+
+      - name: Check GitLab token
+        id: gitlab
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          if ($env:GITLAB_TOKEN) { "enabled=true" >> $env:GITHUB_OUTPUT } else { "enabled=false" >> $env:GITHUB_OUTPUT }
+
+      - name: Publish GitLab release (auto-update source)
+        if: startsWith(github.ref_name, 'v') && steps.gitlab.outputs.enabled == 'true'
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_URL: ${{ vars.GITLAB_URL || 'https://gitlab.com' }}
+          GITLAB_PROJECT: ${{ vars.GITLAB_PROJECT || 'cancunjc/nerdlab' }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $v = $tag.TrimStart("v")
+          .\nerdlab\scripts\publish-gitlab.ps1 -Tag $tag -Version $v -BodyFile "nerdlab\release-notes.md" `
+            -HostUrl $env:GITLAB_URL -Project $env:GITLAB_PROJECT `
+            -Files "dist\nerdlab.exe", "dist\nerdlab.exe.sha256", "dist\NerdLab-setup.exe", "dist\NerdLab-setup.exe.sha256"
+
+      - name: Warn if GitLab release was skipped
+        if: startsWith(github.ref_name, 'v') && steps.gitlab.outputs.enabled != 'true'
+        run: 'Write-Host "::warning::GITLAB_TOKEN no configurado: no se publico la release en GitLab (el auto-update la necesita)"'

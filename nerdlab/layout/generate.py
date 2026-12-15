@@ -40,6 +40,9 @@ Qué hace:
 9. `nerdlab-watch` (mod `nerdlab-watch`), de tamaño 0 en `nerdlab-tabs-row`:
    resumen de cambios cuando un agente termina, ventana con las preguntas de los
    agentes que te necesitan y reanudar Claude Code tras un reinicio.
+10. `nerdlab-sleep` (mod `nerdlab-sleep`), de tamaño 0: dormir/despertar agentes.
+11. `nerdlab-updater` (mod `nerdlab-updater`), de tamaño 0: auto-update desde las
+    releases de GitLab (comprueba al abrir y cada 6 h).
 Límite de la app: una opción "choice" admite de 2 a 6 valores.
 """
 import copy
@@ -51,7 +54,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "defaults" / "layouts" / "main.json"
 ICONS = REPO / "defaults" / "icons"
 OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # opciones propias, al final de "options"
-ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep")  # nodos propios
+ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater")  # nodos propios
 TABS_ROW = "nerdlab-tabs-row"
 TRANSPARENT = "#00000000"
 
@@ -265,6 +268,8 @@ def main():
     row["children"].append({"id": "nerdlab-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-watch"}})
     # 10. nerdlab-sleep (sin tamaño): dormir y despertar agentes Claude Code (claude --resume).
     row["children"].append({"id": "nerdlab-sleep", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-sleep"}})
+    # 11. nerdlab-updater (sin tamaño): auto-update desde GitLab.
+    row["children"].append({"id": "nerdlab-updater", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-updater"}})
 
     # 4. Glow (antes de reflejar, para que también cubra main-right).
     options["glow"] = glow_option()

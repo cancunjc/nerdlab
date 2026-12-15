@@ -1,0 +1,3 @@
+{ "place": "none", "title": "NerdLab updates",
+  "overlay": { "kind": "dialog", "width": 560, "height": 420 },
+  "palette": [{ "title": "Check for NerdLab updates…", "command": "nerdlab-updater.check", "words": "update actualizar actualizacion version gitlab nerdlab" }] }

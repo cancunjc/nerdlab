@@ -838,6 +838,16 @@
               "content": {
                 "mod": "nerdlab-sleep"
               }
+            },
+            {
+              "id": "nerdlab-updater",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-updater"
+              }
             }
           ]
         },

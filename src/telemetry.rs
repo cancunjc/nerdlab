@@ -85,6 +85,10 @@ fn env_off() -> Option<&'static str> {
 }
 
 fn read_env_off() -> Option<&'static str> {
+    // NERDLAB: no anonymous reports to Herdr's telemetry server.
+    if crate::nerdlab::privacy::telemetry_off() {
+        return Some("NerdLab");
+    }
     let set = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
     let truthy = |v: String| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes");
     if set("DO_NOT_TRACK").is_some_and(truthy) {
