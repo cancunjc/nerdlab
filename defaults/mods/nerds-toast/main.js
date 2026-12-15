@@ -1,9 +1,12 @@
 // Pixel HQ Toast Notification
 // Restyled notifications with 3D notched pixel frame, monospace typography, square indicators, and pixel buttons.
+// NERDLAB: every notice shows a nerd at its desk (desk.js): an agent's own (its `action.args.terminal`, as Herdr's
+// "needs you" / "finished" notices carry), cheering or raising its hand; any other notice, Gus in the level's mood.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run, theme } from "herdr";
+import { agentAt, deskNerd } from "./desk.js";
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 
@@ -16,6 +19,10 @@ const box = (frame, fill, shadow) => [
   ...notch(frame, [0, 2, 0, 2]),
   ...notch(fill, [2, 4, 2, 4]),
 ];
+
+// NERDLAB: the nerd's mood by level, for an agent's notice and for any other.
+const AGENT_MOOD = { error: "angry", warning: "angry", success: "happy", info: "happy" };
+const GUS_MOOD = { error: "scowl", warning: "angry", success: "happy", info: "rest" };
 
 const LEVEL_CONFIG = {
   error: { badge: "ERR", color: "#f38ba8", bg: "#f38ba822", border: "#f38ba866" },
@@ -31,6 +38,8 @@ export default class Toast extends View {
     const lvl = LEVEL_CONFIG[p.level] ?? LEVEL_CONFIG.info;
     const login = /^([a-z0-9][a-z0-9_.-]{0,31}) needs login; run hc machine login \1$/.exec(p.body ?? "");
     const command = login ? `hc machine login ${login[1]}` : null;
+    const level = LEVEL_CONFIG[p.level] ? p.level : "info";
+    const agent = agentAt(p.action?.args?.terminal ?? null);
 
     return h_flex()
       .id("nerds-toast")
@@ -47,32 +56,12 @@ export default class Toast extends View {
         h_flex()
           .relative()
           .size_full()
-          .px(12)
-          .py(8)
-          .gap(10)
+          .pl(8)
+          .pr(12)
+          .py(3)
+          .gap(8)
           .items_center()
-          .child(
-            p.icon
-              ? image(p.icon).w(18).h(18).flex_none()
-              : h_flex()
-                  .gap(5)
-                  .items_center()
-                  .flex_none()
-                  .child(div().size(6).bg(lvl.color))
-                  .child(
-                    div()
-                      .px(4)
-                      .py(1)
-                      .bg(lvl.bg)
-                      .border_1()
-                      .border_color(lvl.border)
-                      .font_family(MONO)
-                      .font_bold()
-                      .text_size(8.5)
-                      .text_color(lvl.color)
-                      .child(lvl.badge),
-                  ),
-          )
+          .child(deskNerd(agent, (agent ? AGENT_MOOD : GUS_MOOD)[level], 34, t))
           .child(
             v_flex()
               .flex_1()
@@ -80,13 +69,42 @@ export default class Toast extends View {
               .overflow_hidden()
               .gap(1)
               .child(
-                div()
-                  .truncate()
-                  .font_bold()
-                  .font_family(MONO)
-                  .text_size(11.5)
-                  .text_color(lvl.color)
-                  .child(login ? `${login[1]} NEEDS LOGIN` : p.title ?? ""),
+                h_flex()
+                  .gap(6)
+                  .items_center()
+                  .child(
+                    p.icon
+                      ? image(p.icon).w(14).h(14).flex_none()
+                      : h_flex()
+                          .gap(5)
+                          .items_center()
+                          .flex_none()
+                          .child(div().size(6).bg(lvl.color))
+                          .child(
+                            div()
+                              .px(4)
+                              .py(1)
+                              .bg(lvl.bg)
+                              .border_1()
+                              .border_color(lvl.border)
+                              .font_family(MONO)
+                              .font_bold()
+                              .text_size(8.5)
+                              .text_color(lvl.color)
+                              .child(lvl.badge),
+                          ),
+                  )
+                  .child(
+                    div()
+                      .flex_1()
+                      .min_w(0)
+                      .truncate()
+                      .font_bold()
+                      .font_family(MONO)
+                      .text_size(11.5)
+                      .text_color(lvl.color)
+                      .child(login ? `${login[1]} NEEDS LOGIN` : p.title ?? ""),
+                  ),
               )
               .when(!login && Boolean(p.body), (el) =>
                 el.child(

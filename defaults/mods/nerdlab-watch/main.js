@@ -28,7 +28,7 @@ import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
 import { props, closeOverlay, openOverlay, theme, agents, terminals, panes, run, hc, exec, home,
   readTextFile, notify, nextCommand, checking, layout, shared, setShared } from "herdr";
 import * as L from "./logic.js";
-import { castFigure, castFurniture, castSpecies } from "./cutout.js";
+import { agentAt, deskNerd } from "./desk.js";
 
 const SELF = "nerdlab-watch";
 const REQUESTS = "nerdlab.watch.requests"; // [{ address, label, since, question, options, next, tail }]
@@ -49,23 +49,6 @@ const hiddenKey = (r) => `${r.address}@${r.since}`;
 const message = (e) => String(e?.message ?? e);
 // The terminal's name: the pane's own name, else its title (what the tab bar shows).
 const terminalOf = (a) => a.pane_name || a.title?.trim() || a.program?.name || a.app || "Agent";
-
-// As the Nerds office: the program's species (duck.js) for the laptop logo,
-// and the desk in its space's color (nerds-agents' spaceColor).
-const SPECIES = [[(k) => k.includes("hermes"), "herald"], [(k) => k.includes("claude"), "crab"], [(k) => k.includes("codex"), "bot"],
-  [(k) => k.includes("opencode"), "penguin"], [(k) => k.includes("antigravity") || k === "agy", "arch"], [(k) => k === "omp" || k.includes("oh my pi"), "pi"]];
-const speciesOf = (a) => {
-  const k = String(a.app || a.program?.name || "").toLowerCase();
-  return SPECIES.find(([match]) => match(k))?.[1] ?? "sheep";
-};
-const SPACE_MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
-function spaceColor(id, t) {
-  const name = (shared("space.colors") ?? {})[id];
-  const c = !name ? null : name.startsWith("#") ? name : (SPACE_MARK[name] ?? t[name]);
-  if (!/^#[0-9a-f]{6}$/i.test(c ?? "")) return null;
-  const [a, b] = [c, "#cdd6f4"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
-  return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
-}
 
 // Reads a blocked agent's screen into its request (in place, so the list keeps its order); unchanged, nothing is written.
 async function readRequest(address) {
@@ -180,7 +163,7 @@ export default class Watch extends View {
           if (!c.files.length || now?.focused) return;
           bus.review = a.address;
           notify({ title: `${labelOf(now ?? a)} finished`, body: L.summary(c), level: "success", timeout: 12000,
-            action: { name: `${SELF}.review` } });
+            action: { name: `${SELF}.review`, args: { terminal: a.address } } }); // args: whose nerd the toast shows
         });
       }
     }
@@ -367,16 +350,8 @@ export default class Watch extends View {
     const shown = list(REQUESTS).filter((r) => !focusedOn.has(r.address));
     const live = new Map(agents().map((a) => [a.address, a]));
     const go = (r) => run("agent.focus", { terminal: r.address });
-    // Its nerd at its desk, raising its hand under the "!" (the office's "angry" mood); hair and bubble reach above the desk's box.
-    const NERD = 44, NERD_W = 84, SEAT_H = Math.round(NERD * 1.23), ABOVE = 28;
-    const nerd = (a) => {
-      const furniture = castFurniture(NERD, NERD_W, { color: spaceColor(a.space, t), label: a.space_name });
-      return div().relative().flex_none().w(NERD_W).h(SEAT_H + ABOVE)
-        .child(div().absolute().left(0).top(ABOVE).w(NERD_W).h(SEAT_H)
-          .child(furniture.chair)
-          .child(div().absolute().left(0).top(0).child(castFigure("angry", NERD, { species: `${castSpecies(a, speciesOf(a))}:desk`, width: NERD_W, center: 0.5 })))
-          .child(furniture.desk));
-    };
+    // Its nerd at its desk, raising its hand under the "!" (the office's "angry" mood).
+    const nerd = (a) => deskNerd(a, "angry", 44, t);
     const box = (checked) => div().flex_none().mt(2).size(12).rounded(3).border_1().border_color(checked ? t.solid : t.dim)
       .when(checked, (el) => el.bg(t.solid).flex().items_center().justify_center().text_size(9).text_color(t.solid_foreground).child("✓"));
     const card = (r) => {
@@ -430,7 +405,9 @@ export default class Watch extends View {
 
   renderResume(t) {
     const items = list(RESUME);
-    const row = (f) => h_flex().id(`nw-s-${f.address}`).flex_none().px(10).py(8).gap(8).items_center().rounded(7).bg(t.background)
+    // Its nerd asleep at its desk: Claude Code stopped there.
+    const row = (f) => h_flex().id(`nw-s-${f.address}`).flex_none().px(10).py(6).gap(8).items_center().rounded(7).bg(t.background)
+      .child(deskNerd(agentAt(f.address, "claude"), "snooze", 30, t))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().truncate().text_size(12.5).text_color(t.foreground).child(f.where))
         .child(div().truncate().text_size(11).text_color(t.dim).font_family("JetBrains Mono").child(f.cwd ?? f.session)))

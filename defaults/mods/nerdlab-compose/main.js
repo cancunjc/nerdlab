@@ -16,6 +16,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, Scrollbar } from "gpui-base";
 import { props, closeOverlay, openOverlay, theme, focused, agents, terminals, run, shared, setShared, hc, exec, checking } from "herdr";
+import { agentAt, deskNerd } from "./desk.js";
 
 const QUEUE = "nerdlab.queue"; // [{ id, terminal, text, label }], in order
 const queue = () => (Array.isArray(shared(QUEUE)) ? shared(QUEUE) : []);
@@ -250,11 +251,15 @@ export default class Compose extends View {
     const row = (q, i) => {
       const a = agentOf(q.terminal), first = list.findIndex((x) => x.terminal === q.terminal) === i;
       const state = !first ? "waiting" : this.inflight?.has(q.terminal) ? "sending…" : busy(a) ? `after this turn (${a.status})` : "next";
-      return v_flex().id(`pq-${q.id}`).flex_none().px(10).py(7).gap(3).rounded(7).bg(t.background)
-        .child(h_flex().gap(6).items_center()
-          .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(`${labelOf(a, q.label ?? q.terminal)} · ${state}`))
-          .child(icon(`pq-del-${q.id}`, "✕", "Remove from the queue", () => this.remove(q.id))))
-        .child(div().text_size(12).text_color(t.foreground).child(q.text.length > 220 ? q.text.slice(0, 220) + "…" : q.text));
+      // Its nerd at its desk, as the office shows it now: typing, raising its hand, or resting.
+      const mood = a?.status === "working" ? "stab" : a?.status === "blocked" ? "angry" : "rest";
+      return h_flex().id(`pq-${q.id}`).flex_none().px(10).py(7).gap(8).items_start().rounded(7).bg(t.background)
+        .child(deskNerd(agentAt(q.terminal), mood, 30, t))
+        .child(v_flex().flex_1().min_w(0).gap(3)
+          .child(h_flex().gap(6).items_center()
+            .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(t.dim).child(`${labelOf(a, q.label ?? q.terminal)} · ${state}`))
+            .child(icon(`pq-del-${q.id}`, "✕", "Remove from the queue", () => this.remove(q.id))))
+          .child(div().text_size(12).text_color(t.foreground).child(q.text.length > 220 ? q.text.slice(0, 220) + "…" : q.text)));
     };
     return v_flex().id("nerdlab-queue").size_full().p(10).gap(8).bg(t.popover).text_color(t.foreground).text_size(12.5)
       .child(h_flex().gap(8).items_center()
