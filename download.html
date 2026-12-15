@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Download NerdLab for Windows</title>
-<meta name="description" content="Download NerdLab, a Windows desktop app for terminals and AI coding agents. Installer and standalone executable with SHA-256 checksums.">
+<meta name="description" content="Download NerdLab, a Windows desktop app for terminals and AI coding agents. Installer with bundled herdr-core and SHA-256 checksum.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/site.css">
 </head>
@@ -50,18 +50,6 @@
           <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe.sha256">SHA-256 checksum</a>
         </p>
       </article>
-      <article class="card">
-        <h3>Standalone executable</h3>
-        <p>Just <code>nerdlab.exe</code>, no installer. It needs <a href="https://github.com/herdrdev/herdr-core">herdr-core</a>
-          on your <code>PATH</code> or in a <code>core</code> folder next to the exe. To remove it, delete the file.</p>
-        <a class="btn" href="https://github.com/cancunjc/nerdlab/releases/latest/download/nerdlab.exe">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
-          nerdlab.exe
-        </a>
-        <p class="small-links" style="margin-top:12px">
-          <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/nerdlab.exe.sha256">SHA-256 checksum</a>
-        </p>
-      </article>
     </div>
     <p class="small-links">
       Release notes and older versions: <a href="https://github.com/cancunjc/nerdlab/releases">GitHub Releases</a>.
@@ -74,8 +62,7 @@
         <li>Windows 10 or Windows 11, 64-bit (x64).</li>
         <li>No administrator rights needed: it installs for your user in <code>%LOCALAPPDATA%\Programs\nerdlab</code>.</li>
         <li>Your data lives in <code>%APPDATA%\nerdlab</code>. NerdLab doesn't change an installed official Herdr app.</li>
-        <li>The installer already includes <code>herdr-core</code>: the standalone executable needs your own copy on the
-          <code>PATH</code> or in a <code>core</code> folder next to it.</li>
+        <li>The installer already includes <code>herdr-core</code>, so no separate core install is needed.</li>
       </ul>
 
       <h2>Automatic updates</h2>
@@ -99,7 +86,6 @@
         <li><b>Installer:</b> Windows Settings → Apps → Installed apps → NerdLab → Uninstall. This removes the
           program, its shortcuts and the Explorer menu entry. Your settings in <code>%APPDATA%\nerdlab</code> are kept;
           delete that folder too if you want them gone.</li>
-        <li><b>Standalone:</b> close NerdLab and delete <code>nerdlab.exe</code> (and <code>%APPDATA%\nerdlab</code> if you like).</li>
       </ul>
 
       <h2 id="code-signing-policy">Code signing policy</h2>
