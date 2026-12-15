@@ -1,4 +1,4 @@
-// NerdLab: a tab's color (idea from MahzzTerm), chosen from the tab's
+// NerdLab: a tab's color, chosen from the tab's
 // right-click menu (props { tab }). Kept by tab id in shared
 // "nerdlab.tab.colors"; the tab bar (sheet-tabs/nerdlab.js) draws it.
 

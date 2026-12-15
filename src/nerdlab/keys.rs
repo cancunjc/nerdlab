@@ -23,7 +23,7 @@ const KEYS: &[(&str, &str, &str)] = &[
     ("global", "ctrl-shift-u", "nerdlab-usage.open"),
     // Go to file (nerdlab-goto; idea from herdr-mIDE). Not Ctrl+P: terminals use it.
     ("global", "ctrl-alt-p", "mod.open:nerdlab-goto"),
-    // Why did it fail? (nerdlab-explain; idea from MahzzTerm): Claude explains the terminal's last lines.
+    // Why did it fail? (nerdlab-explain): Claude explains the terminal's last lines.
     ("global", "ctrl-shift-y", "mod.open:nerdlab-explain"),
 ];
 

@@ -1,4 +1,4 @@
-// NerdLab: watches the agents for three things (ideas from MahzzTerm and Warp).
+// NerdLab: watches the agents for three things.
 //
 // - What a turn changed: when an agent you weren't looking at finishes, a
 //   notice says which files its turn changed in its repository (+added

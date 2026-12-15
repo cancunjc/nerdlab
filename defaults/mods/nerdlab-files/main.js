@@ -1,5 +1,5 @@
-// NerdLab: Herdr's Files panel plus file actions, editing and previews
-// (ideas from MahzzTerm). upstream.js is an exact copy of
+// NerdLab: Herdr's Files panel plus file actions, editing and previews.
+// upstream.js is an exact copy of
 // defaults/mods/files/main.js; copy it again after each upstream merge
 // (nerdlab/README.md). Everything NerdLab adds lives in this file.
 //

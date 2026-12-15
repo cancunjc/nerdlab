@@ -1,4 +1,4 @@
-// NerdLab: Claude Code usage (idea from MahzzTerm). For the folders where
+// NerdLab: Claude Code usage. For the folders where
 // Claude Code agents run now (and the focused one), the latest sessions with
 // their tokens and what they would cost at API prices. Read from Claude
 // Code's own logs (~/.claude/projects/<folder>/<session>.jsonl); nothing is

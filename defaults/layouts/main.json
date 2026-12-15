@@ -268,7 +268,7 @@
     "glow": {
       "kind": "choice",
       "label": "Glow",
-      "description": "NerdLab: black background with glows in two tones, like MahzzTerm. Best with a dark theme.",
+      "description": "NerdLab: black background with glows in two tones. Best with a dark theme.",
       "default": "off",
       "choices": [
         {

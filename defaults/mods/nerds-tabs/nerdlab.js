@@ -1,4 +1,4 @@
-// NerdLab (ideas from MahzzTerm): each tab shows its folder under its
+// NerdLab: each tab shows its folder under its
 // name, and can have a color (the tab's right-click menu → Color…, the
 // nerdlab-tab-color mod), drawn as a strip along its top; and Git, SVN and Usage
 // buttons beside Files and Changes. main.js calls these from lines marked `NERDLAB:`.

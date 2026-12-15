@@ -1,4 +1,4 @@
-// NerdLab: saved commands (idea from MahzzTerm). Commands you use often,
+// NerdLab: saved commands. Commands you use often,
 // with blanks like {{branch}} that are asked when you pick one, written into
 // the focused terminal without pressing Enter, so you can check them first.
 // Kept in the mods' shared storage ("nerdlab.commands": [{ name, command }]).

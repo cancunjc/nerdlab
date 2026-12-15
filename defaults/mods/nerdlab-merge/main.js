@@ -1,4 +1,4 @@
-// NerdLab: Merge worktree (idea from MahzzTerm's parallel tasks). The
+// NerdLab: Merge worktree. The
 // other half of Herdr's New worktree: when an agent is done in a worktree,
 // this commits what it left, merges its branch into the branch the main
 // checkout is on, closes the worktree's spaces, removes the checkout and

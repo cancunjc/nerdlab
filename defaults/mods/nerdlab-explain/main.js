@@ -1,4 +1,4 @@
-// NerdLab: "Why did it fail?" (idea from MahzzTerm's Mahzz-AI). Ctrl+Shift+Y
+// NerdLab: "Why did it fail?" Ctrl+Shift+Y
 // or the palette: the focused terminal's last 200 lines go to Claude Code
 // (`claude -p`, in that terminal's folder so it can read the files named in
 // the error) and its explanation shows here: the cause, then the fix.

@@ -15,7 +15,7 @@ Qué hace:
    oculta. La opción "Files panel: Left" oculta `main` y la muestra, así el panel
    queda a la izquierda sin mover bloques (los layouts no pueden reordenarse).
 3. Toda opción que cambie `main` cambia igual `main-right` (pane_gaps, glow...).
-4. Opción `glow`: fondo negro con brillos de dos tonos (colores de MahzzTerm);
+4. Opción `glow`: fondo negro con brillos de dos tonos;
    escribe los SVG en defaults/icons/nerdlab-glow-<color>.svg.
 5. Opción `files_dock`: Right / Left / Maximized. Maximized oculta las terminales
    y deja el panel siempre visible ocupando la zona de trabajo.
@@ -55,7 +55,7 @@ ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage
 TABS_ROW = "nerdlab-tabs-row"
 TRANSPARENT = "#00000000"
 
-# Paletas de MahzzTerm (src/temas.ts): tono principal y segundo tono.
+# Paletas: tono principal y segundo tono.
 # Hielo (#5b8fd6 / #cfe6ff) quedó fuera por el límite de 6 valores.
 GLOW = [
     ("morado", "Morado", "#8b45ff", "#c9a6ff"),
@@ -68,7 +68,7 @@ BASE = "#050507"
 W, H = 1600, 1000
 
 SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-  <!-- NerdLab glow "{name}": negro con brillos de dos tonos, al estilo MahzzTerm.
+  <!-- NerdLab glow "{name}": negro con brillos de dos tonos.
        Generado por nerdlab/layout/generate.py; no editar a mano. -->
   <defs>
     <radialGradient id="primary" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale({rx1} {ry1})">
@@ -108,7 +108,7 @@ def glow_option():
     return {
         "kind": "choice",
         "label": "Glow",
-        "description": "NerdLab: black background with glows in two tones, like MahzzTerm. Best with a dark theme.",
+        "description": "NerdLab: black background with glows in two tones. Best with a dark theme.",
         "default": "off",
         "choices": [{"value": "off", "label": "Off"}] + [{"value": v, "label": label} for v, label, _, _ in GLOW],
         "set": {

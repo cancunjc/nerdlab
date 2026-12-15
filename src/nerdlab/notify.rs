@@ -1,4 +1,4 @@
-//! NerdLab (idea from MahzzTerm): when an agent needs you or finishes
+//! NerdLab: when an agent needs you or finishes
 //! while Herdr's window isn't in front, Windows tells you too. The taskbar
 //! button flashes until the window comes back, and a Windows notification
 //! says where (the space as its title, the terminal's full title under it)
