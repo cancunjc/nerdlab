@@ -74,7 +74,19 @@
         <li>Windows 10 or Windows 11, 64-bit (x64).</li>
         <li>No administrator rights needed: it installs for your user in <code>%LOCALAPPDATA%\Programs\nerdlab</code>.</li>
         <li>Your data lives in <code>%APPDATA%\nerdlab</code>. NerdLab doesn't change an installed official Herdr app.</li>
+        <li>The installer already includes <code>herdr-core</code>: the standalone executable needs your own copy on the
+          <code>PATH</code> or in a <code>core</code> folder next to it.</li>
       </ul>
+
+      <h2>Automatic updates</h2>
+      <p>NerdLab checks these releases itself on startup and every 10 minutes: when a newer version exists it downloads
+        <code>nerdlab.exe</code>, verifies its SHA-256 and shows a notice. To install it, open the command palette and choose
+        <b>“Check for NerdLab updates…”</b>, then <b>Restart to update</b>. Your terminals keep running while the window restarts.</p>
+
+      <h2>Windows SmartScreen</h2>
+      <p>Current builds are not code-signed yet while the SignPath Foundation application is pending. If Windows SmartScreen
+        warns when you run <code>NerdLab-setup.exe</code>, choose <b>More info → Run anyway</b>. You can compare the file's
+        SHA-256 with the published <code>.sha256</code> file.</p>
 
       <h2>Verify your download</h2>
       <p>Compare the file's hash with the matching <code>.sha256</code> file from the release:</p>

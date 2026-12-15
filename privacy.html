@@ -42,7 +42,7 @@
     <h2>What NerdLab does not do</h2>
     <ul>
       <li>It does not send usage reports. The usage reporting that Herdr includes is turned off in NerdLab's code.</li>
-      <li>It does not check for or download Herdr's updates.</li>
+      <li>It does not check for or download Herdr's updates, and it does not download Herdr's release-note images.</li>
       <li>The project maintainer runs no server and receives no data from the app.</li>
     </ul>
 
@@ -50,15 +50,16 @@
     <p>These happen without a click from you. Each one is a standard web request, so the server sees your IP address
       and request headers. None of them sends your files, terminal contents or usage.</p>
     <ul>
-      <li><b>Update check (gitlab.com).</b> When NerdLab starts and every 6 hours, it asks the NerdLab project's release
-        page on GitLab whether a newer version exists. If there is one, it downloads it from there and checks its SHA-256
-        before offering to restart. You can point the check at another server in <code>%APPDATA%\nerdlab\updater.json</code>.</li>
-      <li><b>Release-note images (media.herdr.dev).</b> NerdLab includes Herdr's release notes. Unless app updates are set
-        to off in Settings → Updates, it may download the images for those notes once from Herdr's media server.</li>
+      <li><b>Update check (github.com).</b> When NerdLab starts and every 10 minutes, it asks the NerdLab project's
+        public release list on GitHub (<code>api.github.com/repos/cancunjc/nerdlab/releases</code>) whether a newer version
+        exists. If there is one, it downloads <code>nerdlab.exe</code> from the release, checks its SHA-256 and offers to
+        restart. Automatic checks can be turned off with the <b>Auto-check</b> switch in the “Check for NerdLab updates…”
+        dialog, and the endpoint can be pointed at another server in <code>%APPDATA%\nerdlab\updater.json</code>.</li>
       <li><b>Antigravity quota (Google).</b> Only if you're signed in to Google's Antigravity CLI on this computer: to show
         how much of your Antigravity quota is left, NerdLab uses that existing sign-in to ask Google
         (<code>oauth2.googleapis.com</code>, <code>cloudcode-pa.googleapis.com</code>), at most once a minute. Google's privacy
-        policy applies to that request. If you don't use Antigravity, nothing is sent.</li>
+        policy applies to that request. If you don't use Antigravity, nothing is sent. You can turn this off in the Usage
+        panel's Antigravity switch.</li>
     </ul>
 
     <h2>Connections when you use a feature</h2>
