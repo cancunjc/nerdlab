@@ -197,7 +197,7 @@ export default class SpaceIcons extends View {
       try {
         await runShell(win ? `New-Item -ItemType Directory -Force -Path ${q(dataDir)} | Out-Null`
           : `mkdir -p ${q(dataDir)}`);
-        const dl = await exec("curl", ["-sSL", "--fail", "--max-time", "120", spec.url, "-o", archive], { timeout: 130000 });
+        const dl = await exec(win ? "curl.exe" : "curl", ["-sSL", "--fail", "--max-time", "120", spec.url, "-o", archive], { timeout: 130000 });
         if (dl.code !== 0) throw new Error((dl.stderr || "download failed").trim().split(/\r?\n/).pop());
         let hash = "";
         if (win) {
@@ -249,6 +249,7 @@ export default class SpaceIcons extends View {
         await writeTextFile(`${final}/index.json`, JSON.stringify(index), null);
         this.indexes[lib] = { names, words };
         this.states[lib] = "ready";
+        this.errors[lib] = "";
       } catch (e) {
         this.states[lib] = "missing";
         this.errors[lib] = String(e?.message ?? e);

@@ -137,6 +137,11 @@ function coveredBy(itemList, action) {
     // "agent.select" or a static "space.select:1" stands for the whole numbered family.
     const base = /:\d+$/.test(item.action) ? item.action.replace(/:\d+$/, "") : item.action;
     if (action.startsWith(base + ":") && /^\d+$/.test(action.slice(base.length + 1))) return true;
+    // A hand-written item ("pane.go:left" with alt-h/j/k/l...) also covers its sibling actions.
+    if (item.customKeys && item.action.includes(":")) {
+      const family = item.action.split(":")[0];
+      if (action.startsWith(family + ":")) return true;
+    }
   }
   return false;
 }

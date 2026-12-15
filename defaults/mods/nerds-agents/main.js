@@ -1282,14 +1282,22 @@ export default class Agents extends View {
     try {
       const { path, branch, reused, top } = await hire(exec, { ticket: this.ticketInput.value(), repo: this.repoInput.value() });
       // NerdLab: hired worktrees get the repository's copied files and on_created steps too.
-      if (!reused) {
+      // Retry setup when re-hiring the same path after a failed attempt; a reused worktree that set up fine is left alone.
+      this.failedSetup ??= new Set();
+      if (!reused || this.failedSetup.has(path)) {
         h.error = "Setting up worktree…";
         cx.notify();
-        await bootstrapWorktree(exec, {
-          main: top, worktree: path, on: null, platform: window()?.platform,
-          onStep: (s) => { h.error = s.label; cx.notify(); },
-        });
-        h.error = "";
+        try {
+          await bootstrapWorktree(exec, {
+            main: top, worktree: path, on: null, platform: window()?.platform,
+            onStep: (s) => { h.error = s.label; cx.notify(); },
+          });
+          this.failedSetup.delete(path);
+          h.error = "";
+        } catch (error) {
+          this.failedSetup.add(path);
+          throw error;
+        }
       }
       const argv = { claude: ["claude"], codex: ["codex"], opencode: ["opencode"], agy: ["agy"], hermes: ["hermes"] }[h.program] ?? [h.program];
       run("tab.new", { name: branch, folder: path, argv, space: spaces().find((x) => x.active)?.id });

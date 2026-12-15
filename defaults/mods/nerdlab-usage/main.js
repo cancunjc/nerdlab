@@ -120,8 +120,8 @@ async function readCodex() {
 // platform's Python. Exit 3/4 means no agy session or no answer: quietly no provider.
 function agyDue(now) {
   if (bus.agyAt == null) return true;
-  const every = panelShown() ? SHOWN_EVERY : HIDDEN_EVERY;
-  return now - bus.agyAt >= every - 1000;
+  // A network call to Google's quota endpoint: at most once a minute; Refresh (R) forces it.
+  return now - bus.agyAt >= HIDDEN_EVERY - 1000;
 }
 
 async function readAgy() {

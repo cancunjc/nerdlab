@@ -113,7 +113,7 @@ export default class Merge extends View {
     try {
       await teardownWorktree(exec, {
         main, worktree: top, on: on ?? null, platform: window()?.platform, phase: "before_remove",
-        onStep: (s) => { this.progress = s.label; },
+        onStep: (s) => { this.progress = s.label; cx.notify?.(); },
       });
     } catch (error) {
       throw new Error(`Merged ${branch} into ${target}, but before_remove failed and the worktree was kept: ${String(error?.message ?? error)}`);
@@ -141,7 +141,7 @@ export default class Merge extends View {
       try {
         await teardownWorktree(exec, {
           main, worktree: top, on: on ?? null, platform: window()?.platform, phase: "after_remove",
-          onStep: (s) => { this.progress = s.label; },
+          onStep: (s) => { this.progress = s.label; cx.notify?.(); },
         });
       } catch (error) {
         notify({ title: `Merged ${branch} into ${target}`, body: `after_remove failed: ${String(error?.message ?? error)}`, level: "warning" });

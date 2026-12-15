@@ -230,7 +230,9 @@ const button = (t, id, label, primary, action) =>
 
 export default class Sleep extends View {
   init(_props, cx) {
-    this.role = props()?.role ?? null;
+    const p0 = props() ?? {};
+    // `mod.open` without role props opens the overlay as the sleeping-agents panel too.
+    this.role = p0.role ?? (p0.overlay ? "panel" : null);
     if (!this.role) {
       if (checking()) return;
       loadRecords();
