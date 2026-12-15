@@ -75,11 +75,11 @@ export async function hire(exec, { ticket, repo }) {
   const cut = top.lastIndexOf("/");
   const path = `${top.slice(0, cut)}/.worktrees/${top.slice(cut + 1)}-${t.replace(/\//g, "-")}`;
   const listed = (await run(exec, top, ["worktree", "list", "--porcelain"])) ?? "";
-  if (listed.split("\n").includes(`worktree ${path}`)) return { path, branch: t, reused: true };
+  if (listed.split("\n").includes(`worktree ${path}`)) return { path, branch: t, reused: true, top };
   const exists = (await run(exec, top, ["rev-parse", "--verify", "--quiet", `refs/heads/${t}`])) !== null;
   const r = await exec("git", exists ? ["worktree", "add", path, t] : ["worktree", "add", "-b", t, path], { cwd: top, timeout: 60000 });
   if (r.code !== 0) throw new Error((r.stderr || "git worktree add failed").trim().split("\n").pop());
-  return { path, branch: t, reused: false };
+  return { path, branch: t, reused: false, top };
 }
 
 export function agentTaskArgv(run, key = "") {

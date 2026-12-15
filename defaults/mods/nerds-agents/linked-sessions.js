@@ -9,6 +9,23 @@ const MAX_ROWS = 6;
 const GEMINI_HOOK = "nerds-session-start";
 const scannerPath = () => appHome() + "/mods/nerds-agents/session-history.py";
 
+// NERDLAB: Windows has `python`, mac/linux usually `python3`; try both so All sessions works on every platform.
+async function runPython(args, options = {}) {
+  const bins = window()?.platform === "windows" && !options.on ? ["python", "python3", "py"] : ["python3", "python"];
+  let last = null;
+  for (const bin of bins) {
+    try {
+      const result = await exec(bin, args, options);
+      last = result;
+      if (result.code === 0) return result;
+    } catch { /* try the next name */ }
+  }
+  return last ?? { code: 127, stdout: "", stderr: "Python was not found" };
+}
+
+const normPath = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+const sameFolder = (a, b) => normPath(a).toLowerCase() === normPath(b).toLowerCase();
+
 function providerOf(agent) {
   const kinds = [agent.app, agent.program?.key];
   if (kinds.includes("claude-code") || kinds.includes("claude")) return "claude";
@@ -18,18 +35,22 @@ function providerOf(agent) {
 }
 
 function sessionContext() {
-  if (checking() || window()?.platform !== "macos") return null;
+  if (checking()) return null;
   const space = spaces().find((item) => item.active && !item.machine);
   if (!space) return null;
 
   const focus = focused();
   const tabIds = new Set(space.tabs.map((tab) => tab.id));
   const homeFolder = home();
+  const outsideHome = (folder) => Boolean(folder) && !sameFolder(folder, homeFolder);
   const paneFolders = panes().filter((pane) => tabIds.has(pane.tab))
-    .map((pane) => pane.cwd).filter((folder) => folder && folder !== homeFolder);
-  const currentFolder = focus?.cwd && focus.cwd !== homeFolder ? focus.cwd : null;
+    .map((pane) => pane.cwd).filter(outsideHome);
+  const currentFolder = outsideHome(focus?.cwd) ? focus.cwd : null;
   const locations = currentFolder ? [currentFolder] : paneFolders.length ? paneFolders : [space.folder];
-  const folders = [...new Set(locations.filter(Boolean).map((folder) => folder.split("/.claude/worktrees/")[0]))];
+  const folders = [...new Map(locations.filter(Boolean).map((folder) => {
+    const clean = normPath(folder).split("/.claude/worktrees/")[0];
+    return [clean.toLowerCase(), clean];
+  })).values()];
   if (!folders.length) return null;
 
   const candidates = new Map();
@@ -92,12 +113,14 @@ async function findLiveGemini(row, request) {
     if (!details[index] && isLive(candidate.address)) live.push(candidate);
   }
   const args = { cliId: row.cliId, folder: row.folder, focused: request.focused, live };
-  const result = await exec("python3", ["-B", scannerPath(), "--gemini-live", JSON.stringify(args)], { timeout: 2500 });
+  const result = await runPython(["-B", scannerPath(), "--gemini-live", JSON.stringify(args)], { timeout: 2500 });
   if (result.code !== 0) throw new Error("Could not check open Gemini sessions");
   return JSON.parse(result.stdout);
 }
 
 export async function setupGeminiSessionHook() {
+  // The hook is a POSIX sh command; Windows the session list still works without it.
+  if (window()?.platform === "windows") return;
   try {
     const result = await exec("printenv", ["GEMINI_CLI_HOME"], { timeout: 2000 });
     const customHome = result.code === 0 ? result.stdout.replace(/\r?\n$/, "") : "";
@@ -149,7 +172,7 @@ export class SessionHistory {
       try {
         const live = (await Promise.all(request.candidates.map(liveDetails))).filter(Boolean);
         const args = { folders: request.folders, focused: request.focused, live };
-        const result = await exec("python3", ["-B", scannerPath(), JSON.stringify(args)], { timeout: 7500 });
+        const result = await runPython(["-B", scannerPath(), JSON.stringify(args)], { timeout: 7500 });
         if (result.code !== 0) throw new Error("Could not load saved sessions");
         const rows = JSON.parse(result.stdout);
         if (currentKey() !== key) return;
@@ -189,11 +212,15 @@ export class SessionHistory {
     let launched = false;
     try {
       let argv = [row.provider, "--resume", row.cliId];
+      const launcher = (await knownAgents()).find((agent) => agent.key === row.provider)?.run;
       if (row.provider === "codex") {
-        const launcher = (await knownAgents()).find((agent) => agent.key === "codex")?.run;
         if (!launcher?.length) throw new Error("Herdr's Codex launcher is unavailable");
         argv = [...launcher, "resume", row.cliId];
+      } else if (row.provider === "claude") {
+        // Herdr knows how to start each agent on this platform (e.g. .cmd wrappers on Windows).
+        if (launcher?.length) argv = [...launcher, "--resume", row.cliId];
       } else if (row.provider === "gemini") {
+        if (launcher?.length) argv = [...launcher, "--resume", row.cliId];
         const live = await findLiveGemini(row, request);
         if (sessionContext()?.scope !== request.scope) return;
         if (live.terminal && isLive(live.terminal)) {

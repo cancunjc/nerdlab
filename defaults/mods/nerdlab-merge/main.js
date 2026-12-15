@@ -10,7 +10,8 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, notify } from "herdr";
+import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, notify, window } from "herdr";
+import { teardownWorktree } from "./worktree-setup.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s, all = panes()) {
@@ -106,6 +107,17 @@ export default class Merge extends View {
       }
       throw new Error(merged.err || "git merge failed.");
     }
+    // 2b. NerdLab: the repository's before_remove steps run while the worktree still exists.
+    this.progress = "Running before_remove…";
+    cx.notify?.();
+    try {
+      await teardownWorktree(exec, {
+        main, worktree: top, on: on ?? null, platform: window()?.platform, phase: "before_remove",
+        onStep: (s) => { this.progress = s.label; },
+      });
+    } catch (error) {
+      throw new Error(`Merged ${branch} into ${target}, but before_remove failed and the worktree was kept: ${String(error?.message ?? error)}`);
+    }
     // 3. The worktree's spaces close (Windows won't delete a folder a shell is in).
     const closing = spaces().filter((s) => (s.machine ?? null) === on && inside(place(s) ?? "", top));
     const tabs = new Set(closing.flatMap((s) => s.tabs.map((tab) => tab.id)));
@@ -124,6 +136,20 @@ export default class Merge extends View {
       await cx.sleep(600);
     }
     if (!left) await git(main, ["branch", "-d", branch], on);
+    if (!left) {
+      // NerdLab: after_remove runs in the main checkout once the worktree is gone.
+      try {
+        await teardownWorktree(exec, {
+          main, worktree: top, on: on ?? null, platform: window()?.platform, phase: "after_remove",
+          onStep: (s) => { this.progress = s.label; },
+        });
+      } catch (error) {
+        notify({ title: `Merged ${branch} into ${target}`, body: `after_remove failed: ${String(error?.message ?? error)}`, level: "warning" });
+        this.progress = undefined;
+        return;
+      }
+    }
+    this.progress = undefined;
     notify({ title: `Merged ${branch} into ${target}`, body: left ? `The worktree folder stayed: ${left}` : "The worktree and its branch were removed.", level: left ? "warning" : "success" });
   }
 
@@ -146,6 +172,7 @@ export default class Merge extends View {
       .when(Boolean(i && !i.ahead && !i.dirty), (el) => el.child(div().text_size(12).text_color(t.dim).child("Nothing new on this branch: only the cleanup happens.")))
       .when(Boolean(i?.dirty), (el) => el.child(Input.new(this.input).h(32).px(10).items_center().rounded(6).border(1)
         .border_color(this.typing ? t.accent : t.input).bg(t.background).text_color(t.foreground)))
+      .when(Boolean(this.busy && this.progress), (el) => el.child(div().text_size(12).text_color(t.muted).child(this.progress)))
       .when(Boolean(this.error), (el) => el.child(div().text_color(t.blocked).child(this.error)))
       .child(div().flex_1())
       .child(h_flex().justify_end().text_size(11).text_color(t.dim).gap(6)

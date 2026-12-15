@@ -1,0 +1,3 @@
+{ "place": "none",
+  "overlay": { "kind": "dialog", "width": 760, "height": 640 },
+  "palette": [{ "title": "Worktree scripts…", "command": "mod.open", "args": { "name": "nerdlab-worktree" }, "words": "worktree setup teardown scripts bootstrap copy worktree-setup" }] }

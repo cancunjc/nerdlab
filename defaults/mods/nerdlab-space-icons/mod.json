@@ -1,0 +1,3 @@
+{ "place": "none", "title": "Space icon",
+  "overlay": { "kind": "dialog", "width": 460, "height": 600 },
+  "palette": [{ "title": "Space icon…", "command": "mod.open", "args": { "name": "nerdlab-space-icons" }, "words": "space icon icono emoji lucide simple material avatar" }] }

@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, keys, appHome, readTextFile } from "herdr";
+import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { run, props, closeOverlay, keys, appHome, readTextFile, checking } from "herdr";
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 
@@ -22,7 +22,7 @@ const HOTKEY_CATEGORIES = [
       { action: "space.next", name: "Next Floor", desc: "Switch to next workspace floor" },
       { action: "space.prev", name: "Previous Floor", desc: "Switch to previous workspace floor" },
       { action: "space.new", name: "New Floor", desc: "Create a new workspace floor" },
-      { action: "space.select:1", name: "Jump to Floor 1–9", desc: "Jump directly to floor 1–9", customKeys: ["alt-1 … alt-9"] },
+      { action: "space.select:1", name: "Jump to Floor 1-9", desc: "Jump directly to floor 1-9", customKeys: ["alt-1 - alt-9"] },
       { action: "space.rename", name: "Rename Floor", desc: "Rename current workspace floor" },
     ],
   },
@@ -42,13 +42,26 @@ const HOTKEY_CATEGORIES = [
     items: [
       { action: "tab.new", name: "New Tab", desc: "Open a new terminal tab in active pane" },
       { action: "tab.close", name: "Close Tab", desc: "Close current terminal tab" },
-      { action: "tab.next", name: "Next Tab", desc: "Switch to next tab" },
-      { action: "tab.prev", name: "Previous Tab", desc: "Switch to previous tab" },
-      { action: "tab.select:1", name: "Jump to Tab 1–9", desc: "Jump directly to tab 1–9", customKeys: ["ctrl-1 … ctrl-9"] },
+      { action: "tab.next", name: "Next Tab", desc: "Switch to next terminal tab" },
+      { action: "tab.prev", name: "Previous Tab", desc: "Switch to previous terminal tab" },
+      { action: "tab.select:1", name: "Jump to Tab 1-9", desc: "Jump directly to tab 1-9", customKeys: ["ctrl-1 - ctrl-9"] },
       { action: "tab.rename", name: "Rename Tab", desc: "Rename current terminal tab" },
       { action: "terminal.copy", name: "Copy Selection", desc: "Copy selection from terminal" },
       { action: "terminal.paste", name: "Paste", desc: "Paste clipboard text into terminal" },
       { action: "terminal.search", name: "Search Terminal", desc: "Search scrollback buffer in terminal" },
+    ],
+  },
+  {
+    category: "NerdLab",
+    items: [
+      { action: "nerdlab.reopen", name: "Undo Close", desc: "Bring back the last closed terminal, tab or space (kept one minute)" },
+      { action: "mod.open:nerdlab-compose", name: "Compose Prompt", desc: "Write a multi-line prompt with @ files; queues it if the agent is busy" },
+      { action: "nerdlab-nav.back", name: "Go Back", desc: "Back through visited tabs, with their pane and side panel" },
+      { action: "nerdlab-nav.forward", name: "Go Forward", desc: "Forward through visited tabs" },
+      { action: "nerdlab-usage.open", name: "Usage Panel", desc: "Open the Agent Usage panel (Claude, Codex, Antigravity)" },
+      { action: "mod.open:nerdlab-goto", name: "Go to File", desc: "Find a file and open it in the Files panel" },
+      { action: "mod.open:nerdlab-explain", name: "Why Did It Fail?", desc: "Ask Claude Code to explain the focused terminal's last lines" },
+      { action: "agent.select", name: "Jump to Agent 1-9", desc: "Focus the Nth agent in the sidebar's order" },
     ],
   },
   {
@@ -66,10 +79,13 @@ const HOTKEY_CATEGORIES = [
 
 function formatChord(chord) {
   if (!chord) return "";
-  return chord
-    .split("-")
-    .map((p) => {
-      p = p.trim().toLowerCase();
+  const parts = chord.split("-");
+  return parts
+    .map((p, i) => {
+      const raw = p.trim();
+      if (!raw && i === parts.length - 1) return "-";
+      if (!raw) return null;
+      p = raw.toLowerCase();
       if (p === "ctrl") return "Ctrl";
       if (p === "alt") return "Alt";
       if (p === "shift") return "Shift";
@@ -79,7 +95,67 @@ function formatChord(chord) {
       if (p === "enter") return "Enter";
       return p.toUpperCase();
     })
+    .filter(Boolean)
     .join(" + ");
+}
+
+// Bindings for an action: exact keys, or every numbered variant (`agent.select:1..9`).
+function bindingsFor(action, bindingsMap) {
+  const exact = bindingsMap.get(action);
+  if (exact) return exact;
+  const numbered = [];
+  for (const [key, chords] of bindingsMap) {
+    if (!key.startsWith(action + ":")) continue;
+    const suffix = key.slice(action.length + 1);
+    if (/^\d+$/.test(suffix)) numbered.push([Number(suffix), chords]);
+  }
+  if (!numbered.length) return [];
+  numbered.sort((a, b) => a[0] - b[0]);
+  return [...new Set(numbered.flatMap(([, chords]) => chords))];
+}
+
+function formatCustomKey(text) {
+  // A hand-written list such as "alt-h / j / k / l" or a range "alt-1 - alt-9".
+  if (/\s-\s/.test(text)) {
+    const [from, to] = text.split(/\s-\s/);
+    return `${formatChord(from)} \u2026 ${formatChord(to)}`;
+  }
+  if (/\s\/\s/.test(text)) return text.split(/\s\/\s/).map(formatChord).join(" / ");
+  return formatChord(text);
+}
+
+function chordLabels(item, bindingsMap) {
+  if (item.customKeys) return item.customKeys.map(formatCustomKey);
+  const chords = bindingsFor(item.action, bindingsMap);
+  if (chords.length > 2) return [`${formatChord(chords[0])} \u2026 ${formatChord(chords[chords.length - 1])}`];
+  return chords.map(formatChord);
+}
+
+function coveredBy(itemList, action) {
+  for (const item of itemList) {
+    if (item.action === action) return true;
+    // "agent.select" or a static "space.select:1" stands for the whole numbered family.
+    const base = /:\d+$/.test(item.action) ? item.action.replace(/:\d+$/, "") : item.action;
+    if (action.startsWith(base + ":") && /^\d+$/.test(action.slice(base.length + 1))) return true;
+  }
+  return false;
+}
+
+function allCategories(bindingsMap) {
+  const staticItems = HOTKEY_CATEGORIES.flatMap((cat) => cat.items);
+  const dynamic = [];
+
+  // Everything else the person has in keys.json's global section, so no binding is invisible.
+  const other = [];
+  for (const [action, chords] of bindingsMap) {
+    if (coveredBy(staticItems, action)) continue;
+    if (coveredBy(dynamic, action)) continue;
+    other.push({ action, name: action, desc: "Global key from keys.json", customChords: chords });
+  }
+  if (other.length) {
+    dynamic.push({ category: "Other Global Keys", items: other.sort((a, b) => a.action.localeCompare(b.action)) });
+  }
+  return [...HOTKEY_CATEGORIES, ...dynamic];
 }
 
 export default class CompanyHotkeys extends View {
@@ -87,6 +163,9 @@ export default class CompanyHotkeys extends View {
     this.rawKeys = null;
     this.handle = cx.focus_handle();
     this.handle.focus();
+    this.search = InputState.new({ placeholder: "Search shortcuts, actions or keys..." });
+    this.search.on("change", (_e, cx) => cx.notify());
+    if (!checking()) cx.timer.after(120, () => { try { this.search.focus(); } catch {} });
 
     cx.spawn(async (cx) => {
       try {
@@ -134,6 +213,18 @@ export default class CompanyHotkeys extends View {
 
   render(cx) {
     const bindingsMap = this.getBindingsMap();
+    const query = this.search.value().trim().toLowerCase();
+    const categories = allCategories(bindingsMap);
+    const visibleCategories = categories.map((cat) => ({
+      ...cat,
+      items: cat.items.filter((item) => {
+        if (!query) return true;
+        const labels = item.customChords ? item.customChords.map(formatChord) : item.customKeys ? item.customKeys.map(formatCustomKey) : bindingsFor(item.action, bindingsMap).map(formatChord);
+        return `${item.name} ${item.desc} ${item.action} ${labels.join(" ")}`.toLowerCase().includes(query);
+      }),
+    })).filter((cat) => cat.items.length > 0);
+    const total = categories.reduce((n, cat) => n + cat.items.length, 0);
+    const shown = visibleCategories.reduce((n, cat) => n + cat.items.length, 0);
 
     return v_flex()
       .id("nerds-hotkeys")
@@ -187,7 +278,7 @@ export default class CompanyHotkeys extends View {
                       .text_size(9)
                       .font_bold()
                       .text_color("#89b4fa")
-                      .child("READ-ONLY"),
+                      .child(query ? `${shown} / ${total}` : `${total} KEYS`),
                   ),
               )
               .child(
@@ -212,112 +303,143 @@ export default class CompanyHotkeys extends View {
                   ),
               ),
           )
-      .child(
-        v_flex()
-          .id("hotkeys-scroll-area")
-          .flex_1()
-          .min_h(0)
-          .gap(8)
-          .overflow_y_scrollbar()
-          .children(
-            HOTKEY_CATEGORIES.map((cat, catIdx) =>
-              v_flex()
-                .id(`hotkey-cat-${catIdx}`)
-                .p(6)
-                .gap(5)
-                .bg("#14141e")
-                .border_1()
-                .border_color("#262637")
-                .child(
-                  h_flex()
-                    .px(8)
-                    .py(3)
-                    .bg("#1e1e2e")
-                    .border_1()
-                    .border_color("#313244")
-                    .items_center()
-                    .child(
-                      div()
-                        .font_bold()
-                        .font_family(MONO)
-                        .text_size(10)
-                        .text_color("#89b4fa")
-                        .child(`■ ${cat.category.toUpperCase()} ■`),
+          .child(
+            h_flex()
+              .flex_none()
+              .px(4)
+              .child(
+                div()
+                  .flex_1()
+                  .h(26)
+                  .px(8)
+                  .border_1()
+                  .border_color("#313244")
+                  .bg("#11111b")
+                  .child(
+                    div().size_full().on_key_down((e, cx) => {
+                      if (e.key === "escape") {
+                        this.closeModal();
+                        cx.stop_propagation();
+                      }
+                    }).child(
+                      Input.new(this.search)
+                        .h_full()
+                        .text_size(11)
+                        .text_color("#cdd6f4"),
                     ),
-                )
-                .child(
+                  ),
+              ),
+          )
+          .child(
+            v_flex()
+              .id("hotkeys-scroll-area")
+              .flex_1()
+              .min_h(0)
+              .gap(8)
+              .overflow_y_scrollbar()
+              .when(visibleCategories.length === 0, (el) => el.child(
+                div().p(16).items_center().justify_center().text_color("#6c7086")
+                  .child(`No shortcuts match "${this.search.value().trim()}".`),
+              ))
+              .children(
+                visibleCategories.map((cat, catIdx) =>
                   v_flex()
-                    .gap(3)
-                    .children(
-                      cat.items.map((item, itemIdx) => {
-                        const boundChords = item.customKeys ?? bindingsMap.get(item.action) ?? [];
+                    .id(`hotkey-cat-${catIdx}`)
+                    .p(6)
+                    .gap(5)
+                    .bg("#14141e")
+                    .border_1()
+                    .border_color("#262637")
+                    .child(
+                      h_flex()
+                        .px(8)
+                        .py(3)
+                        .bg("#1e1e2e")
+                        .border_1()
+                        .border_color("#313244")
+                        .items_center()
+                        .child(
+                          div()
+                            .font_bold()
+                            .font_family(MONO)
+                            .text_size(10)
+                            .text_color("#89b4fa")
+                            .child(`-- ${cat.category.toUpperCase()} --`),
+                        ),
+                    )
+                    .child(
+                      v_flex()
+                        .gap(3)
+                        .children(
+                          cat.items.map((item, itemIdx) => {
+                            const labels = chordLabels(item, bindingsMap);
 
-                        return h_flex()
-                          .id(`hotkey-row-${catIdx}-${itemIdx}`)
-                          .px(8)
-                          .py(4)
-                          .bg("#181825")
-                          .border_1()
-                          .border_color("#262637")
-                          .items_center()
-                          .justify_between()
-                          .hover((s) => s.bg("#222334").border_color("#3b3e5b"))
-                          .child(
-                            v_flex()
-                              .flex_1()
-                              .min_w(0)
-                              .gap(1)
+                            return h_flex()
+                              .id(`hotkey-row-${catIdx}-${itemIdx}`)
+                              .px(8)
+                              .py(4)
+                              .bg("#181825")
+                              .border_1()
+                              .border_color("#262637")
+                              .items_center()
+                              .justify_between()
+                              .hover((s) => s.bg("#222334").border_color("#3b3e5b"))
                               .child(
-                                div()
-                                  .font_family(MONO)
-                                  .text_size(11)
-                                  .font_bold()
-                                  .text_color("#cdd6f4")
-                                  .child(item.name),
+                                v_flex()
+                                  .flex_1()
+                                  .min_w(0)
+                                  .gap(1)
+                                  .child(
+                                    div()
+                                      .font_family(MONO)
+                                      .text_size(11)
+                                      .font_bold()
+                                      .text_color("#cdd6f4")
+                                      .child(item.name),
+                                  )
+                                  .child(
+                                    div()
+                                      .font_family(MONO)
+                                      .text_size(9)
+                                      .text_color("#6c7086")
+                                      .child(item.desc),
+                                  ),
                               )
                               .child(
-                                div()
-                                  .font_family(MONO)
-                                  .text_size(9)
-                                  .text_color("#6c7086")
-                                  .child(item.desc),
-                              ),
-                          )
-                          .child(
-                            h_flex()
-                              .gap(4)
-                              .items_center()
-                              .flex_wrap()
-                              .children(
-                                boundChords.length > 0
-                                  ? boundChords.map((chord) =>
-                                      div()
-                                        .px(6)
-                                        .py(1.5)
-                                        .bg("#11111b")
-                                        .border_1()
-                                        .border_color("#45475a")
-                                        .text_size(9)
-                                        .font_bold()
-                                        .font_family(MONO)
-                                        .text_color("#89b4fa")
-                                        .child(formatChord(chord)),
-                                    )
-                                  : [
-                                      div()
-                                        .font_family(MONO)
-                                        .text_size(11)
-                                        .text_color("#585b70")
-                                        .child("—"),
-                                    ],
-                              ),
-                          );
-                      }),
+                                h_flex()
+                                  .gap(4)
+                                  .items_center()
+                                  .flex_wrap()
+                                  .children(
+                                    labels.length > 0
+                                      ? labels.map((label) =>
+                                          div()
+                                            .px(6)
+                                            .py(1.5)
+                                            .bg("#11111b")
+                                            .border_1()
+                                            .border_color("#45475a")
+                                            .text_size(9)
+                                            .font_bold()
+                                            .font_family(MONO)
+                                            .text_color("#89b4fa")
+                                            .child(label),
+                                        )
+                                      : [
+                                          div()
+                                            .font_family(MONO)
+                                            .text_size(11)
+                                            .text_color("#585b70")
+                                            .child("-"),
+                                        ],
+                                  ),
+                              );
+                          }),
+                        ),
                     ),
                 ),
-            ),
-          ),
-      )
+              )
+          )
           .child(
             h_flex()
               .h(24)
@@ -329,7 +451,7 @@ export default class CompanyHotkeys extends View {
               .font_family(MONO)
               .text_size(9)
               .text_color("#6c7086")
-              .child("HOLD CTRL + TAP P TO CYCLE FLOORS · ALT+[ / ALT+] SWITCH FLOORS")
+              .child("HOLD CTRL + TAP P TO CYCLE FLOORS | TYPE TO FILTER")
               .child("ESC CLOSE"),
           ),
       );

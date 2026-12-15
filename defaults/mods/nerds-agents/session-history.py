@@ -383,9 +383,11 @@ def gemini_session_in_terminal(term, home):
             # The hook runs inside Gemini. For Seatbelt, the foreground job can
             # be its launcher, with the Gemini process in the same group.
             try:
-                if pid == hook_pid or os.getpgid(pid) == os.getpgid(hook_pid):
+                # os.getpgid is POSIX-only; Windows compares the PIDs directly.
+                getpgid = getattr(os, "getpgid", None)
+                if pid == hook_pid or (getpgid is not None and getpgid(pid) == getpgid(hook_pid)):
                     return cli_id
-            except OSError:
+            except (OSError, AttributeError):
                 pass
     return resume_argument("gemini", term.get("argv"))
 
@@ -411,7 +413,8 @@ def find_gemini_terminal(request, home):
 def running_sessions(terminals, rows, claude_config, focused, gemini_home):
     logs = {row["_log"]: row["id"] for row in rows if row["_log"] is not None}
     available = {row["id"] for row in rows}
-    lsof = shutil.which("lsof") or "/usr/sbin/lsof"
+    # lsof only exists on Unix; on Windows the Codex session is matched by its resume argv or folder.
+    lsof = None if os.name == "nt" else (shutil.which("lsof") or "/usr/sbin/lsof")
 
     def lookup(term):
         provider = term.get("provider")
@@ -436,7 +439,7 @@ def running_sessions(terminals, rows, claude_config, focused, gemini_home):
         if key in available:
             return key, address
 
-        if isinstance(pid, int) and provider == "codex":
+        if lsof and isinstance(pid, int) and provider == "codex":
             try:
                 opened = subprocess.run(
                     [lsof, "-a", "-p", str(pid), "-Fn"], capture_output=True, text=True, timeout=1.25

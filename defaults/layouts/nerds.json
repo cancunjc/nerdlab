@@ -239,6 +239,16 @@
               "content": {
                 "mod": "nerdlab-watch"
               }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-sleep",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-sleep"
+              }
             }
           ]
         },

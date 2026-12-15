@@ -51,7 +51,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "defaults" / "layouts" / "main.json"
 ICONS = REPO / "defaults" / "icons"
 OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # opciones propias, al final de "options"
-ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch")  # nodos propios
+ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep")  # nodos propios
 TABS_ROW = "nerdlab-tabs-row"
 TRANSPARENT = "#00000000"
 
@@ -263,6 +263,8 @@ def main():
                             "content": {"mod": "nerdlab-usage", "props": {"role": "alerts"}}})
     # 9. nerdlab-watch (sin tamaño): resumen al terminar, preguntas de los agentes, reanudar Claude.
     row["children"].append({"id": "nerdlab-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-watch"}})
+    # 10. nerdlab-sleep (sin tamaño): dormir y despertar agentes Claude Code (claude --resume).
+    row["children"].append({"id": "nerdlab-sleep", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-sleep"}})
 
     # 4. Glow (antes de reflejar, para que también cubra main-right).
     options["glow"] = glow_option()

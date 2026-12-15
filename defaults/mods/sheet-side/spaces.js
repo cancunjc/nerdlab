@@ -84,6 +84,45 @@ const letterMark = (name, fill, size, text) => h_flex().size(size).flex_none().r
 const colorFill = (t, color) => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color)
   ? color : t[color ?? DEFAULT_COLOR] ?? t[DEFAULT_COLOR];
 
+// NERDLAB: space icons (mod nerdlab-space-icons). Shared state:
+// { spaces: { [id]: { icon: "lucide:rocket", shape: "square"|"circle"|"plain", color } }, size }.
+const SPACE_ICONS = "nerdlab.spaceIcons";
+const ICON_DIRS = { lucide: "lucide/icons", simple: "simple/icons", material: "material/rounded" };
+function openSpaceIconPicker(id) {
+  openOverlay({ mod: "nerdlab-space-icons", kind: "dialog", width: 460, height: 600, props: { space: id } });
+}
+function spaceIconEl(t, id, fill) {
+  const store = shared(SPACE_ICONS);
+  const entry = store?.spaces?.[id];
+  if (!entry || typeof entry.icon !== "string") return null;
+  const cut = entry.icon.indexOf(":");
+  if (cut < 0) return null;
+  const lib = entry.icon.slice(0, cut), name = entry.icon.slice(cut + 1);
+  const dir = ICON_DIRS[lib];
+  if (!dir || !name) return null;
+  const size = Math.max(14, Math.min(24, Number(store.size) || 18));
+  const shape = entry.shape || "square";
+  const color = typeof entry.color === "string" ? entry.color : "";
+  const bg = color ? (/^#[0-9a-f]{6}$/i.test(color) ? color : (t[color] ?? fill)) : fill;
+  const plain = shape === "plain";
+  const glyph = plain ? bg : (/^#[0-9a-f]{6}$/i.test(bg) && luminance(bg) > 0.55 ? "#1b1b1b" : "#ffffff");
+  return div().size(size).flex_none().flex().items_center().justify_center()
+    .rounded(shape === "circle" ? 999 : plain ? 0 : 5)
+    .when(!plain, (el) => el.bg(bg))
+    .child(svg(`data/nerdlab-space-icons/${dir}/${name}.svg`).size(Math.round(size * 0.72)).flex_none().text_color(glyph));
+}
+function spaceAvatar(t, id, fill, letters, emoji, name) {
+  const icon = spaceIconEl(t, id, fill);
+  const mark = icon ?? (letters ? letterMark(name, fill, 18, 10.5)
+    : h_flex().w(15).flex_none().items_center().justify_center()
+      .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill)));
+  return div().id(`space-avatar-${id}`).flex_none().cursor_pointer()
+    .tooltip(icon ? "Change space icon" : "Space icon…")
+    .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); })
+    .on_click((_e, cx) => { cx.stop_propagation(); openSpaceIconPicker(id); })
+    .child(mark);
+}
+
 // Keep the whole leading emoji in the avatar (same rule in spaces and picker).
 // Newer pictographs such as 🖥 may be drawn as emoji without VS16. A trailing
 // selector, modifier or joiner can signal that we matched only part of a glyph.
@@ -350,7 +389,7 @@ export class SpaceList {
   }
 
   menu(w) {
-    openOverlay({ mod: "sheet-side", kind: "popup", width: 216, height: 260, props: { menu: "space", space: w.id } });
+    openOverlay({ mod: "sheet-side", kind: "popup", width: 216, height: 340, props: { menu: "space", space: w.id } });
   }
 
   orderingDue(now, ms) {
@@ -573,9 +612,7 @@ export class SpaceList {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
-          .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
-            .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
+          .when(!tree, el => el.child(spaceAvatar(t, w.id, fill, letters, emoji, w.name)))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
@@ -597,9 +634,7 @@ export class SpaceList {
       .on_mouse_down("right", () => this.menu(w))
       .tooltip(w.name)
       // The same mark as the open list (the color dot a size up), so a folded space is still recognised.
-      .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
-        : emoji ? div().text_size(14).child(emoji)
-        : div().size(12).rounded(4).bg(fill).opacity(w.active ? 1 : 0.75))
+      .child(spaceAvatar(t, w.id, fill, lettersOn(), emoji, w.name))
       .child(div().absolute().right(2).text_size(10).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 

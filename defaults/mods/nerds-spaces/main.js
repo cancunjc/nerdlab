@@ -54,6 +54,44 @@ const FALLBACK = 60000;
 // that draws space avatars): one strong color per hue, light and dark alike.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
+// NERDLAB: space icons (mod nerdlab-space-icons), same shared store as sheet-side.
+const SPACE_ICONS = "nerdlab.spaceIcons";
+const ICON_DIRS = { lucide: "lucide/icons", simple: "simple/icons", material: "material/rounded" };
+function openSpaceIconPicker(id) {
+  openOverlay({ mod: "nerdlab-space-icons", kind: "dialog", width: 460, height: 600, props: { space: id } });
+}
+function spaceIconEl(t, id, fill) {
+  const store = shared(SPACE_ICONS);
+  const entry = store?.spaces?.[id];
+  if (!entry || typeof entry.icon !== "string") return null;
+  const cut = entry.icon.indexOf(":");
+  if (cut < 0) return null;
+  const lib = entry.icon.slice(0, cut), name = entry.icon.slice(cut + 1);
+  const dir = ICON_DIRS[lib];
+  if (!dir || !name) return null;
+  const size = Math.max(14, Math.min(24, Number(store.size) || 18));
+  const shape = entry.shape || "square";
+  const color = typeof entry.color === "string" ? entry.color : "";
+  const bg = color ? (/^#[0-9a-f]{6}$/i.test(color) ? color : (t[color] ?? fill)) : fill;
+  const plain = shape === "plain";
+  const dark = /^#[0-9a-f]{6}$/i.test(bg) && (() => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(bg.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55;
+  })();
+  return div().size(size).flex_none().flex().items_center().justify_center()
+    .rounded(shape === "circle" ? 999 : plain ? 0 : 5)
+    .when(!plain, (el) => el.bg(bg))
+    .child(svg(`data/nerdlab-space-icons/${dir}/${name}.svg`).size(Math.round(size * 0.72)).flex_none().text_color(plain ? bg : dark ? "#1b1b1b" : "#ffffff"));
+}
+function spaceIconSlot(t, id, fill) {
+  const icon = spaceIconEl(t, id, fill);
+  if (!icon) return null;
+  return div().id(`space-avatar-${id}`).flex_none().cursor_pointer().tooltip("Change space icon")
+    .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); })
+    .on_click((_e, cx) => { cx.stop_propagation(); openSpaceIconPicker(id); })
+    .child(icon);
+}
+
 const MONO = "JetBrains Mono";
 // A strong space color toned toward the layout's pale lavender, so frames and bars sit in the same soft palette.
 const soften = (c, k = 0.3) => {
@@ -316,7 +354,7 @@ export default class Spaces extends View {
 
   menu(w) {
     // A popup is as tall as its items; height is only the most.
-    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
+    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 340, props: { tab: "space", target: { id: w.id } } });
   }
 
   orderingDue(now) {
@@ -571,7 +609,9 @@ export default class Spaces extends View {
     const aboard = h_flex().flex_none().h(15).px(6).gap(4).items_center().rounded(8).border_1().border_color("#ffffff1f").bg("#ffffff0d")
       .font_family(MONO).font_bold().text_size(9.5).text_color(t.muted).child(people).child(String(crew.length));
     const glyph = div().relative().w(8).h(10).flex_none().children([[0, 0, 2, 2], [0, 8, 2, 2], [5, 2, 2, 2], [0, 2, 1, 6], [1, 4, 5, 1]].map(([x, y, w2, h2]) => div().absolute().left(x).top(y).w(w2).h(h2).bg("#89b4fa")));
-    const plate = h_flex().min_w(0).h(20).px(7).items_center().border_1().border_color("#1b1b2b").bg(soften(fill))
+    const iconSlot = spaceIconSlot(t, w.id, fill);
+    const plate = h_flex().min_w(0).h(20).px(7).gap(5).items_center().border_1().border_color("#1b1b2b").bg(soften(fill))
+      .when(Boolean(iconSlot), (el) => el.child(iconSlot))
       .child(div().min_w(0).truncate().font_bold().text_size(13).text_color("#1b1b2b").child(w.name));
     return h_flex().size_full().items_center().px(4)
       .child(v_flex().flex_1().min_w(0).gap(4)
@@ -657,6 +697,9 @@ export default class Spaces extends View {
   }
 
   compact({ w, i }, t) {
+    const token = shared("space.colors")?.[w.id] ?? "ansi6";
+    const fill = token.startsWith("#") ? token : (MARK[token] ?? t[token] ?? t.ansi6);
+    const iconSlot = spaceIconSlot(t, w.id, fill);
     return railCell(h_flex()
       .id(`space-${w.id}`)
       .relative()
@@ -667,7 +710,7 @@ export default class Spaces extends View {
       .children(pix(w.active ? t.selected : "#00000000", RAIL_CELL, 26))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(div().relative().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
+      .child(iconSlot ?? div().relative().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 

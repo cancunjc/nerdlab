@@ -1,0 +1,8 @@
+{ "place": "none", "title": "Sleep",
+  "overlay": { "kind": "dialog", "width": 560, "height": 480 },
+  "palette": [
+    { "title": "Sleep: agent", "command": "nerdlab-sleep.sleepAgent", "words": "sleep dormir suspender agente memoria liberar free" },
+    { "title": "Sleep: tab", "command": "nerdlab-sleep.sleepTab", "words": "sleep dormir suspender pestana tab memoria liberar free" },
+    { "title": "Sleep: space", "command": "nerdlab-sleep.sleepSpace", "words": "sleep dormir suspender space espacio proyecto memoria liberar free" },
+    { "title": "Sleeping agents…", "command": "nerdlab-sleep.open", "words": "sleep dormidos despertar wake resume reanudar memoria" }
+  ] }

@@ -17,8 +17,9 @@
 //
 // Ideas from senna-lang's herdr-agent-usage (MIT, written anew):
 // - The Usage panel (props { role: "panel" }, child `usage` of the
-//   `panel-body` stack; panel.js): Claude's and Codex's windows (codex.ps1
-//   reads Codex's rollouts) with bars, resets and the forecast's warnings.
+//   `panel-body` stack; panel.js): Claude's and Codex's (codex.ps1 reads its
+//   rollouts) and Antigravity's (agy-quota.py reads its quota API, the same
+//   script the Nerds office uses) windows, with bars, resets and warnings.
 //   The Usage button beside Files and Changes, Ctrl+Shift+U, the palette and
 //   the notices open it (`nerdlab-usage.open`).
 // - Notices when a window drops below 50 / 20 / 10 / 5 % left.
@@ -115,6 +116,34 @@ async function readCodex() {
   return JSON.parse(r.stdout);
 }
 
+// Antigravity: the same quota reader the Nerds office uses (agy-quota.py), with this
+// platform's Python. Exit 3/4 means no agy session or no answer: quietly no provider.
+function agyDue(now) {
+  if (bus.agyAt == null) return true;
+  const every = panelShown() ? SHOWN_EVERY : HIDDEN_EVERY;
+  return now - bus.agyAt >= every - 1000;
+}
+
+async function readAgy() {
+  const bins = window()?.platform === "windows" ? ["python", "python3", "py"] : ["python3", "python"];
+  const script = `${appHome()}/mods/nerdlab-usage/agy-quota.py`;
+  for (const bin of bins) {
+    let r;
+    try { r = await exec(bin, [script], { timeout: 15000 }); } catch { continue; }
+    if (r.code === 0) {
+      try {
+        const parsed = JSON.parse((r.stdout || "").trim().split(/\r?\n/).pop() || "{}");
+        if (parsed && typeof parsed.quota === "number" && Number.isFinite(parsed.quota)) {
+          return { quota: Math.max(0, Math.min(100, Math.round(parsed.quota))), at: Date.now() };
+        }
+      } catch {}
+      return null;
+    }
+    if (r.code === 3 || r.code === 4) return null;
+  }
+  return null;
+}
+
 // Codex panes on this computer, with their folders.
 function codexPanes() {
   const all = panes();
@@ -122,8 +151,9 @@ function codexPanes() {
     .map((a) => ({ address: a.address, cwd: all.find((p) => p.pane === a.pane)?.cwd }));
 }
 
-// One reading for every copy at a time: Claude's (a small file) always, Codex's when due or asked.
-function poll(codex = false) {
+// One reading for every copy at a time: Claude's (a small file) always, Codex's and
+// Antigravity's when due or asked.
+function poll(force = false) {
   return bus.inflight ??= (async () => {
     try {
       if (!bus.loaded) {
@@ -132,12 +162,16 @@ function poll(codex = false) {
         try { bus.alerts = JSON.parse(localStorage.getItem(ALERTS) ?? "{}") ?? {}; } catch { bus.alerts = {}; }
       }
       bus.reading = await L.read();
-      if (codex || codexDue(Date.now())) {
+      const now = Date.now();
+      if (force || codexDue(now)) {
         bus.codexAt = Date.now();
         try { bus.codex = await readCodex(); bus.error = null; } catch (e) { bus.error = String(e?.message ?? e); }
       }
-      const now = Date.now();
-      bus.providers = [P.claude(bus.reading), P.codex(bus.codex, now)].filter(Boolean);
+      if (force || agyDue(now)) {
+        bus.agyAt = Date.now();
+        try { bus.agy = await readAgy(); } catch { bus.agy = null; }
+      }
+      bus.providers = [P.claude(bus.reading), P.codex(bus.codex, now), P.agy(bus.agy, now)].filter(Boolean);
       bus.samples = L.remember(bus.samples, P.sampleValues(bus.providers), now);
       localStorage.setItem(SAMPLES, JSON.stringify(bus.samples));
       const { toasts, state } = P.alerts(bus.providers, bus.alerts ?? {}, now);
@@ -179,11 +213,11 @@ export default class Usage extends View {
     cx.timer.after(30, (cx) => this.load(cx));
   }
 
-  readLimits(cx, codex = false) {
+  readLimits(cx, force = false) {
     if (checking()) return;
     cx.notify();
     cx.spawn(async (cx) => {
-      try { await poll(codex); } catch { /* the next tick tries again */ }
+      try { await poll(force); } catch { /* the next tick tries again */ }
       cx.notify();
     });
   }
@@ -224,7 +258,7 @@ export default class Usage extends View {
     });
     watch(`${home()}/.claude/statusline`, "claude");
     cx.spawn(async () => {
-      await poll(bus.codex === undefined).catch(() => {});
+      await poll(bus.codex === undefined || bus.agyAt == null).catch(() => {});
       if (bus.codex?.present) watch(codexRoot(), "codex");
     });
     cx.spawn(async () => {

@@ -14,6 +14,7 @@ const BREAK_WALK = 2400, CHEER_MS = 7000, TIRED_MS = 2 * 3600000;
 import { Editor } from "./editor.js";
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
 import { snapshot, clashes, hire, agentTaskArgv } from "./crew.js";
+import { bootstrapWorktree } from "./worktree-setup.js";
 
 // The figure editor, as a dialog; `space` opens it on that space's pick.
 const openFigures = (space) => openOverlay({ mod: "nerds-agents", kind: "dialog", frame: "none", width: 860, height: 640, props: { figures: true, ...(space ? { space } : {}) } });
@@ -405,7 +406,8 @@ export default class Agents extends View {
     loadNames(cx);
     cx.timer.every(3000, loadNames);
     this.folded = new Set();
-    if (!checking() && window()?.platform === "macos") cx.spawn(async (cx) => {
+    // NERDLAB: All sessions also works on Windows and Linux (platform-aware Python + paths).
+    if (!checking()) cx.spawn(async (cx) => {
       // Older updaters may fall back to a file list that predates this optional panel.
       const linked = await import("./linked-sessions.js").catch(() => null);
       if (!linked) return;
@@ -1278,7 +1280,17 @@ export default class Agents extends View {
     h.error = "";
     cx.notify();
     try {
-      const { path, branch } = await hire(exec, { ticket: this.ticketInput.value(), repo: this.repoInput.value() });
+      const { path, branch, reused, top } = await hire(exec, { ticket: this.ticketInput.value(), repo: this.repoInput.value() });
+      // NerdLab: hired worktrees get the repository's copied files and on_created steps too.
+      if (!reused) {
+        h.error = "Setting up worktree…";
+        cx.notify();
+        await bootstrapWorktree(exec, {
+          main: top, worktree: path, on: null, platform: window()?.platform,
+          onStep: (s) => { h.error = s.label; cx.notify(); },
+        });
+        h.error = "";
+      }
       const argv = { claude: ["claude"], codex: ["codex"], opencode: ["opencode"], agy: ["agy"], hermes: ["hermes"] }[h.program] ?? [h.program];
       run("tab.new", { name: branch, folder: path, argv, space: spaces().find((x) => x.active)?.id });
       h.open = false;

@@ -1,6 +1,6 @@
 // NerdLab: the Usage panel beside Files, Changes and Git (idea from
 // senna-lang's herdr-agent-usage, MIT, written anew). Per agent with limits
-// (Claude, Codex): each window with a bar coloured by what is left, its
+// (Claude, Codex, Antigravity): each window with a bar coloured by what is left, its
 // reset, and a warning when the pace empties it before the reset
 // (limits.js's forecast). main.js reads the data; this only draws it.
 
@@ -60,7 +60,8 @@ export function panel(v) {
         .when(empty, (el) => el.child(v_flex().p(14).gap(6).text_size(12).text_color(t.muted)
           .child(div().font_medium().text_color(t.foreground).child(v.updatedAt ? "No limits yet" : "Loading…"))
           .child(div().child("Claude Code: its statusline writes ~/.claude/statusline/.usage-cache.json (or labels terminals with claude.quota)."))
-          .child(div().child(v.codexPresent ? "Codex: no rate limits in its recent sessions yet." : "Codex: not found in ~/.codex/sessions.")))))
+          .child(div().child(v.codexPresent ? "Codex: no rate limits in its recent sessions yet." : "Codex: not found in ~/.codex/sessions."))
+          .child(div().child("Antigravity: sign in with the agy CLI to read its quota.")))))
       .child(Scrollbar.vertical("pu-panel-list").absolute().inset_0()))
     .when(Boolean(v.error), (el) => el.child(div().px(14).py(4).text_size(11).text_color(t.ansi1).truncate().child(v.error)))
     .child(h_flex().h(36).flex_none().px(14).gap(8).items_center().border_t(1).border_color(t.border).text_size(11).text_color(t.dim)

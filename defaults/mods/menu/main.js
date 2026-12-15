@@ -65,7 +65,9 @@ function items(p, git) {
     case "space":
       return [
         ["Rename", "space.rename", { id: tg.id }],
+        ["Space icon…", "nerdlab.overlay", { mod: "nerdlab-space-icons", kind: "dialog", width: 460, height: 600, props: { space: tg.id } }], // NERDLAB: space icon picker
         ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
+        ...(git ? [["Worktree scripts…", "nerdlab.overlay", { mod: "nerdlab-worktree", kind: "dialog", width: 760, height: 640, props: { scripts: true, space: tg.id } }]] : []), // NERDLAB: worktree setup/teardown scripts
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
         ...(git === "linked" ? [["Merge worktree", "nerdlab.overlay", { mod: "nerdlab-merge", kind: "dialog", width: 460, height: 260, props: { space: tg.id } }]] : []), // NERDLAB: merge worktree
         ["Close", "space.close", { id: tg.id }],
@@ -163,7 +165,7 @@ export default class Menu extends View {
     if (!it) return;
     closeOverlay(props()?.overlay);
     if (it[1] === "nerdlab.overlay") return void openOverlay(it[2]); // NERDLAB: items that open a NerdLab dialog or popup
-    if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
+    if (it[1] === "worktree") openOverlay({ mod: "nerdlab-worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] }); // NERDLAB: worktree bootstrap
     else run(it[1], it[2]);
   }
 

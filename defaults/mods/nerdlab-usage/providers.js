@@ -38,6 +38,20 @@ export function claude(reading) {
   };
 }
 
+// agy-quota.py's result as a provider: the share of Antigravity's plan quota still left
+// (the tightest bucket across its models). The script gives no reset time, so the window
+// shows its percentage and the usual threshold notices, without a forecast line.
+export function agy(result, now = Date.now()) {
+  if (!result || typeof result.quota !== "number" || !Number.isFinite(result.quota)) return null;
+  const left = Math.max(0, Math.min(100, result.quota));
+  return {
+    id: "antigravity", name: "Antigravity", icon: "icons/antigravity.svg", plan: result.plan || null,
+    source: "quota API", at: result.at || null,
+    stale: Boolean(result.at && now - result.at > 20 * 60e3),
+    windows: [{ key: "agy.quota", tag: "Plan", span: FIVE, used: 100 - left, resets: null }],
+  };
+}
+
 // codex.ps1's result as a provider. A window whose reset has passed starts again from nothing.
 export function codex(result, now = Date.now()) {
   const l = result?.limits;
