@@ -2108,7 +2108,7 @@ export default class Agents extends View {
     const todayNow = this.today?.day === dayKey() ? this.today : freshDay();
     const officeLoad = everyone.reduce((n, a) => { const x = activityOf.get(a.address); return n + (x ? x.interns.length + x.jobs : 0); }, 0);
     const sceneOpts = {
-      music: Boolean(shared("nerds.music")?.playing),
+      music: Boolean(shared("nerds.spectrum")),
       visitors: this.visitors?.view() ?? [], // NERDLAB
       now: new Date(),
       spaces: spaces().map((sp) => ({ id: sp.id, name: sp.name, status: sp.status, active: sp.active })),
@@ -2156,9 +2156,7 @@ export default class Agents extends View {
       .child(scene(sz.width, sz.height, sceneOpts))
       .children(this.sceneSpots(sz, everyone, sceneOpts))
       .child((() => {
-        const m = shared("nerds.music");
-        const isPlaying = Boolean(m?.playing);
-        const title = m?.title || "Pixel MusicBox";
+        const isPlaying = Boolean(shared("nerds.spectrum"));
         const rd = sceneLayout(sz.width, sz.height).radio;
         return div()
           .id("ag-radio-target")
@@ -2168,7 +2166,7 @@ export default class Agents extends View {
           .w(rd.w)
           .h(rd.h)
           .cursor_pointer()
-          .tooltip(isPlaying ? `📻 ${title} · Click to open controls` : "📻 Pixel MusicBox · Click to open")
+          .tooltip(isPlaying ? "📻 MusicBox on · Click to turn off" : "📻 MusicBox · Click to show what Windows is playing")
           .on_click((_e, cx) => {
             cx.stop_propagation();
             run("mod.open", { name: "nerds-music" });

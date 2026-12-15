@@ -1,10 +1,10 @@
 {
   "place": "none",
-  "title": "Pixel MusicBox",
+  "title": "MusicBox",
   "overlay": {
-    "kind": "dialog",
+    "kind": "popup",
     "frame": "none",
-    "width": 560,
-    "height": 580
+    "width": 1,
+    "height": 1
   }
 }

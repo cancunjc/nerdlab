@@ -55,7 +55,7 @@ const HOTKEY_CATEGORIES = [
     category: "System & Palette",
     items: [
       { action: "app.palette", name: "Command Palette", desc: "Open global command palette" },
-      { action: "mod.open:nerds-music", name: "Pixel MusicBox", desc: "Toggle Pixel MusicBox player", customKeys: ["ctrl-shift-m"] },
+      { action: "mod.open:nerds-music", name: "MusicBox", desc: "Turn the spectrum bars on or off", customKeys: ["ctrl-shift-m"] },
       { action: "app.settings", name: "Settings", desc: "Open application settings" },
       { action: "app.help", name: "Help", desc: "Open help and documentation" },
       { action: "layout.toggle:sidebar", name: "Toggle Sidebar", desc: "Toggle left sidebar" },

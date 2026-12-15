@@ -1,6 +1,6 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, focused, agents, theme, run, window, keys, setBadge, openOverlay, shared, setShared, appHome, exec, checking, settings, readTextFile, writeTextFile } from "herdr";
+import { spaces, panes, focused, agents, theme, run, window, keys, setBadge, openOverlay, shared, setShared, home, appHome, exec, checking, readTextFile, writeTextFile } from "herdr";
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 
@@ -34,68 +34,31 @@ async function ensureMusicHotkey(cx) {
   } catch {}
 }
 
-function hideMusicBox(cx) {
-  try { localStorage.setItem("nerds.musicbox.hidden", "true"); } catch {}
-  setShared("nerds.musicbox.hidden", true);
-  cx.notify();
-}
 
-function isMusicBoxDisabled() {
-  const sh = shared("nerds.musicbox.hidden");
-  if (sh !== undefined && sh !== null) return Boolean(sh);
-  try {
-    if (localStorage.getItem("nerds.musicbox.hidden") === "true") return true;
-  } catch {}
-  try {
-    const cfg = settings();
-    if (cfg?.musicbox === false || cfg?.music?.enabled === false || cfg?.["nerds-music"]?.enabled === false) return true;
-  } catch {}
-  return false;
-}
+// MUSICBOX: spectrum bars of what Windows is playing. spectrum.py listens to the default output (WASAPI loopback) and
+// writes the bars to a file while its deadline keeps moving: turning the bars off or closing the app ends it.
+const SPECTRUM_KEY = "nerds.spectrum";
+const SPECTRUM_FRAME_MS = 40;
+const SPECTRUM_BAR_H = 14;
+const spectrumOn = () => Boolean(shared(SPECTRUM_KEY));
+const spectrumFiles = () => {
+  const dir = `${home()}/.cache/nerds/spectrum`;
+  return { script: `${appHome()}/mods/nerds-status/spectrum.py`, bars: `${dir}/bars.json`, deadline: `${dir}/deadline` };
+};
+const lastJson = (text) => { try { return JSON.parse(String(text ?? "").trim().split("\n").pop()); } catch { return null; } };
 
-let detectedPythonBin = null;
-
-async function getPythonBin() {
-  if (detectedPythonBin) return detectedPythonBin;
-  const script = `${appHome()}/mods/nerds-music/player.py`;
-  const isWin = window()?.platform === "windows" || appHome().includes(":") || appHome().includes("\\");
-  const isMac = window()?.platform === "macos";
-  const candidates = isWin ? ["python", "py", "python3"] : ["python3", "python"];
-  if (isMac) candidates.unshift("/opt/homebrew/bin/python3", "/usr/local/bin/python3");
-  for (const bin of candidates) {
-    const r = await exec(bin, [script, "check"], { timeout: 4000 }).catch(() => null);
-    if (r?.stdout && r.stdout.includes('"status"')) {
-      detectedPythonBin = bin;
-      return bin;
-    }
+let pythonBin = null;
+// The first Python that can run spectrum.py, or why none can.
+async function findPython(script) {
+  if (pythonBin) return { bin: pythonBin };
+  let error = "Python was not found.";
+  for (const bin of ["python", "py", "python3"]) {
+    const r = await exec(bin, [script, "check"], { timeout: 10000 }).catch(() => null);
+    const res = lastJson(r?.stdout);
+    if (res?.ok) return { bin: (pythonBin = bin) };
+    if (res?.error) error = res.error;
   }
-  return null;
-}
-
-async function runPlayer(args, timeout = 15000) {
-  const bin = await getPythonBin();
-  if (!bin) return null;
-  const script = `${appHome()}/mods/nerds-music/player.py`;
-  const r = await exec(bin, [script, ...args], { timeout }).catch(() => null);
-  if (!r?.stdout) return null;
-  try {
-    return JSON.parse(r.stdout.trim().split("\n").pop());
-  } catch {
-    return null;
-  }
-}
-
-function formatTime(seconds) {
-  if (!seconds || isNaN(seconds) || seconds < 0) return "00:00";
-  const s = Math.floor(seconds);
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  if (m >= 60) {
-    const h = Math.floor(m / 60);
-    const remM = m % 60;
-    return `${h}:${remM.toString().padStart(2, "0")}:${rem.toString().padStart(2, "0")}`;
-  }
-  return `${m.toString().padStart(2, "0")}:${rem.toString().padStart(2, "0")}`;
+  return { error };
 }
 
 const notch = (c, [l, r, t, b]) => [
@@ -115,69 +78,89 @@ const chip = (el, t) => el.relative().h(24).pl(9).pr(11).pt(4).pb(6).items_cente
 export default class WorkspaceStatus extends View {
   init(_props, cx) {
     if (checking()) return;
-    this.polling = false;
     cx.spawn(async (cx) => {
       await ensureMusicHotkey(cx);
     });
-    let prevDisabled = isMusicBoxDisabled();
-    cx.timer.every(500, (cx) => {
-      const curDisabled = isMusicBoxDisabled();
-      if (curDisabled !== prevDisabled) {
-        prevDisabled = curDisabled;
+    cx.timer.every(SPECTRUM_FRAME_MS, (cx) => this.spectrumTick(cx));
+  }
+
+  spectrumTick(cx) {
+    if (!spectrumOn()) {
+      if (this.bars || this.spectrumError) {
+        this.bars = null;
+        this.barsText = null;
+        this.spectrumError = null;
         cx.notify();
-        return;
       }
-      if (curDisabled) return;
-      const music = shared("nerds.music");
-      if (music?.playing) cx.notify();
-    });
-    cx.timer.every(3000, async (cx) => {
-      if (this.polling || isMusicBoxDisabled()) return;
-      const music = shared("nerds.music");
-      this.polling = true;
+      return;
+    }
+    if (this.spectrumError) return;
+    if (!this.capturing) this.startCapture(cx);
+    if (Date.now() - (this.pushedAt ?? 0) > 1000) this.pushDeadline(cx);
+    if (this.reading) return;
+    this.reading = true;
+    cx.spawn(async (cx) => {
       try {
-        const res = await runPlayer(["status"], 15000);
-        if (res) {
-          if (
-            res.playing !== music?.playing ||
-            res.status !== music?.status ||
-            (res.title && res.title !== music?.title) ||
-            (res.url && res.url !== music?.url) ||
-            res.startTime !== music?.startTime ||
-            res.pid !== music?.pid
-          ) {
-            setShared("nerds.music", res);
+        const text = await readTextFile(spectrumFiles().bars).catch(() => null);
+        if (text && text !== this.barsText && spectrumOn()) {
+          this.barsText = text;
+          const bars = lastJson(text);
+          if (Array.isArray(bars)) {
+            this.bars = bars;
             cx.notify();
           }
         }
       } finally {
-        this.polling = false;
+        this.reading = false;
       }
     });
   }
 
-  async musicAction(action, cx) {
-    if (this.actionBusy) return;
-    this.actionBusy = true;
-    if (action === "next" || action === "prev") {
-      const cur = shared("nerds.music");
-      setShared("nerds.music", {
-        ...(cur || {}),
-        playing: false,
-        status: "buffering",
-        title: "Switching station..."
-      });
-      if (cx) cx.notify();
-    }
+  // Moves spectrum.py's deadline 4 s ahead; it stops by itself once the deadline passes.
+  async writeDeadline() {
+    this.pushing = true;
+    this.pushedAt = Date.now();
+    const path = spectrumFiles().deadline, text = String(Date.now() + 4000);
     try {
-      const res = await runPlayer([action], 35000);
-      if (res) {
-        setShared("nerds.music", res);
-        if (cx) cx.notify();
-      }
+      const expected = this.deadlineText !== undefined ? this.deadlineText : await readTextFile(path).catch(() => null);
+      await writeTextFile(path, text, expected);
+      this.deadlineText = text;
+    } catch {
+      this.deadlineText = undefined;
     } finally {
-      this.actionBusy = false;
+      this.pushing = false;
     }
+  }
+
+  pushDeadline(cx) {
+    if (!this.pushing) cx.spawn(() => this.writeDeadline());
+  }
+
+  startCapture(cx) {
+    this.capturing = true;
+    cx.spawn(async (cx) => {
+      try {
+        const files = spectrumFiles();
+        const found = await findPython(files.script);
+        if (found.error) {
+          this.spectrumError = found.error;
+          return;
+        }
+        // exec stops a program after 10 minutes: start it again while the bars stay on.
+        while (spectrumOn() && !this.spectrumError) {
+          while (this.pushing) await cx.sleep(20);
+          await this.writeDeadline();
+          const started = Date.now();
+          const r = await exec(found.bin, [files.script, "run", files.bars, files.deadline], { timeout: 600000 }).catch(() => null);
+          const res = lastJson(r?.stdout);
+          if (res?.error) this.spectrumError = res.error;
+          else if (r && r.code !== 0 && Date.now() - started < 5000) this.spectrumError = r.stderr.trim().split("\n").pop() || "spectrum.py stopped.";
+        }
+      } finally {
+        this.capturing = false;
+        cx.notify();
+      }
+    });
   }
 
   switcherHint() {
@@ -227,160 +210,30 @@ export default class WorkspaceStatus extends View {
       .when(n("done") > 0, el => el.child(pill(t.done ?? "#8ec07c", `${n("done")} shipped`)))
       .when(list.length - n("working") - n("blocked") - n("done") > 0, el => el.child(pill(t.dim ?? "#9a8f86", `${list.length - n("working") - n("blocked") - n("done")} on break`)))
       .child(div().flex_1())
-      .when(!isMusicBoxDisabled(), (el) =>
-        el.child(
-          (() => {
-            const m = shared("nerds.music");
-            const setup = shared("nerds.music-setup");
-            if (setup?.installing) {
-              return h_flex()
-                .id("btn-music")
-                .gap(5)
-                .items_center()
-                .px(6)
-                .py(2)
-                
-                .max_w(170)
-                .cursor_pointer()
-                .bg("#313244")
-                .text_color("#f9e2af")
-                .tooltip(setup.msg || "Installing audio engine... · Click to view")
-                .on_click(() => run("mod.open", { name: "nerds-music" }))
-                .on_mouse_down("right", (_e, cx) => {
-                  cx.stop_propagation();
-                  hideMusicBox(cx);
-                })
-                .child(div().text_size(10).child("⏳"))
-                .child(div().truncate().text_size(11).font_semibold().child("Installing..."));
-            }
-            const isPlaying = Boolean(m?.playing);
-            const isPaused = m?.status === "paused";
-            const isBuffering = m?.status === "buffering";
-            const title = m?.title || "MusicBox";
-
-            const nowSec = Math.floor(Date.now() / 1000);
-            const pauseElapsed = Number(m?.elapsed || 0);
-            const liveElapsed = isPlaying && m?.startTime
-              ? pauseElapsed + Math.max(0, nowSec - m.startTime)
-              : Number(m?.currentElapsed || pauseElapsed);
-            const dur = Number(m?.duration || 0);
-            const timeText = dur > 0 ? `${formatTime(liveElapsed)}/${formatTime(dur)}` : formatTime(liveElapsed);
-            if (isPlaying || isPaused || isBuffering) {
-              const playPauseIcon = isPlaying ? "⏸" : "▶";
-              const playPauseTooltip = isPlaying ? "Pause" : "Resume";
-              return h_flex()
-                .id("btn-music-bar")
-                .gap(3)
-                .items_center()
-                .px(5)
-                .py(2)
-                
-                .bg("#181825")
-                .border_1()
-                .border_color("#313244")
-                .on_mouse_down("right", (_e, cx) => {
-                  cx.stop_propagation();
-                  hideMusicBox(cx);
-                })
-                .child(
-                  div()
-                    .cursor_pointer()
-                    .w(22)
-                    .h(20)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    
-                    .text_size(13.5)
-                    .text_color(t.dim)
-                    .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                    .tooltip("Previous track / station")
-                    .on_click((_e, cx) => this.musicAction("prev", cx))
-                    .child("⏮")
-                )
-                .child(
-                  div()
-                    .cursor_pointer()
-                    .w(22)
-                    .h(20)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    
-                    .text_size(14)
-                    .text_color(isPlaying ? "#a6e3a1" : "#89b4fa")
-                    .hover((s) => s.bg(t.hover))
-                    .tooltip(playPauseTooltip)
-                    .on_click((_e, cx) => this.musicAction(isPlaying ? "pause" : "resume", cx))
-                    .child(isBuffering ? "⏳" : playPauseIcon)
-                )
-                .child(
-                  div()
-                    .cursor_pointer()
-                    .w(22)
-                    .h(20)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    
-                    .text_size(13.5)
-                    .text_color("#f38ba8")
-                    .hover((s) => s.bg(t.hover))
-                    .tooltip("Stop playback")
-                    .on_click((_e, cx) => this.musicAction("stop", cx))
-                    .child("⏹")
-                )
-                .child(
-                  div()
-                    .cursor_pointer()
-                    .w(22)
-                    .h(20)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    
-                    .text_size(13.5)
-                    .text_color(t.dim)
-                    .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                    .tooltip("Next track / station")
-                    .on_click((_e, cx) => this.musicAction("next", cx))
-                    .child("⏭")
-                )
-                .child(
-                  h_flex()
-                    .cursor_pointer()
-                    .items_center()
-                    .gap(5)
-                    .px(6)
-                    .py(2)
-                    
-                    .max_w(250)
-                    .hover((s) => s.bg(t.hover))
-                    .tooltip(`Pixel MusicBox: ${title} (${timeText}) · Open controls · Right-click to hide from status bar`)
-                    .on_click(() => run("mod.open", { name: "nerds-music" }))
-                    .child(svg("mods/nerds-status/boombox.svg").size(14).flex_none())
-                    .child(div().truncate().text_size(11.5).font_semibold().text_color(t.foreground).child(title))
-                    .child(
-                      div()
-                        .text_size(10)
-                        .font_family(MONO)
-                        .text_color(isPlaying ? "#89b4fa" : t.dim)
-                        .child(timeText)
-                    )
-                );
-            }
-            return chip(h_flex(), t)
-              .id("btn-music")
-              .tooltip("Open Pixel MusicBox · Right-click to hide from status bar")
-              .on_click(() => run("mod.open", { name: "nerds-music" }))
-              .on_mouse_down("right", (_e, cx) => {
-                cx.stop_propagation();
-                hideMusicBox(cx);
-              })
-              .child("MUSICBOX");
-          })()
-        )
-      )
+      .child((() => {
+        const on = spectrumOn();
+        const toggle = (cx) => {
+          setShared(SPECTRUM_KEY, !on);
+          cx.notify();
+        };
+        if (!on || this.spectrumError || !this.bars) {
+          return chip(h_flex().gap(6), t)
+            .id("btn-music")
+            .tooltip(this.spectrumError ? `MusicBox can't listen: ${this.spectrumError} · Click to turn off`
+              : on ? "Listening… · Click to turn off" : "Show the spectrum of what Windows is playing")
+            .on_click((_e, cx) => toggle(cx))
+            .child(svg("mods/nerds-status/boombox.svg").size(13))
+            .child(this.spectrumError ? "MUSICBOX !" : "MUSICBOX");
+        }
+        const color = (v) => (v > 85 ? "#f38ba8" : v > 60 ? "#f9e2af" : "#89b4fa");
+        return chip(h_flex().gap(6), t)
+          .id("btn-music")
+          .tooltip("MusicBox: what Windows is playing · Click to turn off")
+          .on_click((_e, cx) => toggle(cx))
+          .child(svg("mods/nerds-status/boombox.svg").size(13))
+          .child(h_flex().h(SPECTRUM_BAR_H).gap(1).items_end()
+            .children(this.bars.map((v) => div().w(3).h(Math.max(1, Math.round((Math.min(100, v) / 100) * SPECTRUM_BAR_H))).bg(color(v)))));
+      })())
       .child(
         chip(h_flex(), t)
           .id("btn-switcher")
