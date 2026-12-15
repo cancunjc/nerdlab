@@ -45,7 +45,7 @@ La lista completa de mejoras y notas de desarrollo está en [`nerdlab/README.md`
 
 ## Instalar desde un release
 
-1. Descarga **`NerdLab-setup.exe`** de la página de [Releases](../../releases) y ejecútalo.
+1. Entra en la [página de descarga](https://cancunjc.github.io/nerdlab/download.html), descarga **`NerdLab-setup.exe`** y ejecútalo.
    Instala en `%LOCALAPPDATA%\Programs\nerdlab` todo lo necesario (incluido `herdr-core`),
    crea el acceso directo del menú Inicio y «Abrir con NerdLab» en el menú contextual.
    Se desinstala desde Aplicaciones instaladas y conserva tus datos de `%APPDATA%\nerdlab`.
