@@ -58,7 +58,7 @@ La lista completa de mejoras y notas de desarrollo está en [`nerdlab/README.md`
 NerdLab se actualiza solo desde sus releases de **GitHub** (no usa el updater ni la
 telemetría de Herdr):
 
-- Comprueba al abrir (unos segundos después) y cada 6 horas las releases públicas de
+- Comprueba al abrir (unos segundos después) y cada 10 minutos las releases públicas de
   `github.com/cancunjc/nerdlab`, descarga `nerdlab.exe`, verifica su SHA-256 y avisa
   cuando está listo.
 - En la paleta de comandos: **«Check for NerdLab updates…»** muestra la versión, las notas

@@ -3,7 +3,7 @@
 // in `<app home>/updater.json` (`{ "api": "https://gitlab.example/api/v4/projects/..." }`).
 //
 // The watcher block (size 0, in main and nerds) checks GitHub a little after
-// opening and every 6 hours: the newest release tag `vX.Y.Z` newer than
+// opening and every 10 minutes: the newest release tag `vX.Y.Z` newer than
 // nerdlab-version.json (written by the app) whose assets include `nerdlab.exe`
 // and `nerdlab.exe.sha256`. In auto mode it downloads the exe to
 // `<app home>/update`, checks its SHA-256 and says it is ready. The dialog
@@ -26,7 +26,7 @@ const PRIVACY = "nerdlab.privacy";
 const autoChecks = () => (shared(PRIVACY) ?? {}).autoUpdates !== false;
 const setAutoChecks = (on) => setShared(PRIVACY, { ...(shared(PRIVACY) ?? {}), autoUpdates: on });
 const DEFAULT_API = "https://api.github.com/repos/cancunjc/nerdlab/releases";
-const CHECK_EVERY = 6 * 60 * 60 * 1000;
+const CHECK_EVERY = 10 * 60 * 1000;
 
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const message = (e) => String(e?.message ?? e).trim();
