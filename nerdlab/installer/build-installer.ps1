@@ -76,7 +76,10 @@ if ($LASTEXITCODE -ne 0) { throw "ISCC fallo ($LASTEXITCODE)" }
 
 $setup = Join-Path $dist 'NerdLab-setup.exe'
 if (-not (Test-Path -LiteralPath $setup)) { throw "No se genero $setup" }
-Copy-Item -LiteralPath $built -Destination (Join-Path $dist 'nerdlab.exe') -Force
+$distExe = Join-Path $dist 'nerdlab.exe'
+if ((Resolve-Path -LiteralPath $built).Path -ne $distExe) {
+    Copy-Item -LiteralPath $built -Destination $distExe -Force
+}
 $hash = { param($p) (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
 Set-Content -LiteralPath (Join-Path $dist 'nerdlab.exe.sha256') -Value ("{0}  nerdlab.exe" -f (& $hash (Join-Path $dist 'nerdlab.exe'))) -Encoding ASCII
 Set-Content -LiteralPath (Join-Path $dist 'NerdLab-setup.exe.sha256') -Value ("{0}  NerdLab-setup.exe" -f (& $hash $setup)) -Encoding ASCII
