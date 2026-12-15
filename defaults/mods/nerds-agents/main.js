@@ -15,9 +15,39 @@ import { Editor } from "./editor.js";
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
 import { snapshot, clashes, hire, agentTaskArgv } from "./crew.js";
 import { bootstrapWorktree } from "./worktree-setup.js";
+import { planWalk } from "./walk.js"; // NERDLAB: walks around the other desks to the cooler
 
 // The figure editor, as a dialog; `space` opens it on that space's pick.
 const openFigures = (space) => openOverlay({ mod: "nerds-agents", kind: "dialog", frame: "none", width: 860, height: 640, props: { figures: true, ...(space ? { space } : {}) } });
+
+// NERDLAB: timed walk segments for a break: each leg takes its share of BREAK_WALK, out and back.
+function timedWalk(legs, startAt) {
+  if (!legs.length) return [];
+  const total = legs.reduce((n, l) => n + l.len, 0);
+  if (total <= 0) return [];
+  const out = [];
+  let acc = 0, prev = 0;
+  for (let i = 0; i < legs.length; i++) {
+    acc += (legs[i].len / total) * BREAK_WALK;
+    const end = i === legs.length - 1 ? BREAK_WALK : Math.round(acc);
+    out.push({ at: startAt + prev, left: legs[i].to.left, top: legs[i].to.top, ms: Math.max(40, end - prev) });
+    prev = end;
+  }
+  return out;
+}
+function walkPlan(route, out) {
+  if (!route || route.length < 2) return null;
+  const legs = [];
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1], b = route[i];
+    const len = Math.hypot(b.left - a.left, b.top - a.top);
+    if (len > 0.01) legs.push({ from: a, to: b, len });
+  }
+  if (!legs.length) return null;
+  const there = timedWalk(legs, out.at);
+  const back = timedWalk(legs.slice().reverse().map((l) => ({ from: l.to, to: l.from, len: l.len })), out.until);
+  return { steps: [...there, ...back], end: out.until + BREAK_WALK };
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -503,7 +533,29 @@ export default class Agents extends View {
       if (now < this.nextAt) return;
       this.nextAt = now + 3000;
       const c = this.breakerList.filter((x) => this.drag?.addr !== x);
-      if (c.length) { this.out = { addr: c[Math.floor(Math.random() * c.length)], at: now, until: now + 9000, phase: 0 }; cx.notify(); }
+      if (c.length) {
+        const out = { addr: c[Math.floor(Math.random() * c.length)], at: now, until: now + 9000, phase: 0 };
+        this.out = out;
+        // NERDLAB: plan the walk around the other nerds and wake the render at every corner, then clear at the end.
+        const walk = this.walkEnv && this.walkDesks ? walkPlan(planWalk(this.walkEnv, this.walkDesks, out.addr), out) : null;
+        if (walk) {
+          out.walkSteps = walk.steps;
+          const token = out;
+          for (let i = 1; i < walk.steps.length; i++) {
+            cx.timer.after(Math.max(0, Math.round(walk.steps[i].at - Date.now())), (cx) => {
+              if (this.out !== token) return;
+              cx.notify();
+            });
+          }
+          cx.timer.after(Math.max(0, Math.round(walk.end - Date.now())), (cx) => {
+            if (this.out !== token) return;
+            this.out = null;
+            this.nextAt = Date.now() + 14000 + Math.random() * 18000;
+            cx.notify();
+          });
+        }
+        cx.notify();
+      }
     });
     // Each agent's last state and when it changed (ms), kept across restarts.
     this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
@@ -1909,6 +1961,8 @@ export default class Agents extends View {
     const seated = list.slice(0, pick.cols * pick.rows);
     const shownSet = new Set(seated.map((x) => x.address));
     const order = stable.filter((x) => shownSet.has(x));
+    // NERDLAB: the nerd on a break is drawn over the other desks (never hidden under them).
+    const outAddr = this.out?.addr && breakers.includes(this.out.addr) && seated.some((x) => x.address === this.out.addr) ? this.out.addr : null;
     // macOS desktop grid: a fixed cols x rows grid of cells, one desk per cell. A dragged desk moves freely and lands in the
     // nearest free cell; desks never placed by hand fill the free cells left to right, top to bottom.
     const gCols = pick.cols, gRows = pick.rows;
@@ -1946,6 +2000,8 @@ export default class Agents extends View {
     const posOf = new Map();
     // Every seated desk's spot (NERDLAB: for the neighbours who cheer a finished desk).
     const deskAt = seated.map((x) => { const o = this.petpos[x.address]; return x.address === dragging && o ? [o[0] * sz.width, o[1] * sz.height] : cellXY(cellOf.get(x.address)); });
+    // NERDLAB: where everyone is, for planning a walk around the other desks.
+    this.walkDesks = seated.map((x, i) => ({ addr: x.address, left: deskAt[i][0], top: deskAt[i][1] }));
     // NERDLAB: when a desk finishes, its neighbours in the row turn to it and clap for a few seconds.
     const cheerLook = new Map();
     this.cheerEnd = 0;
@@ -1962,6 +2018,7 @@ export default class Agents extends View {
     // NERDLAB: lamps on and screens lighting faces from dusk; a break goes to the cooler; a snoozing desk is the kitten's bed.
     const evening = ["dusk", "night"].includes(phaseOf(new Date()).name);
     const wallLo = sceneLayout(sz.width, sz.height);
+    this.walkEnv = { W: sz.width, H: sz.height, horizon, PET, petW, cooler: wallLo.cooler };
     const deskK = (PET * 1.75) / 116, deskX0 = Math.round(petW / 2 - 60 * deskK);
     this.sleepyDesk = null;
     const pets = seated.map((a, i) => {
@@ -2008,6 +2065,17 @@ export default class Agents extends View {
       const out = this.out?.addr === a.address && breakers.includes(a.address) ? this.out : null;
       const away = Boolean(out) && now < out.until, walking = Boolean(out) && (now < out.at + BREAK_WALK || now >= out.until);
       const dx = Math.round(wallLo.cooler.x - petW * 0.78 - left), dy = Math.round(horizon + 2 - PET * 1.12 - top);
+      // NERDLAB: follow the planned route around the other nerds; the fallback is the old straight glide.
+      let wx = 0, wy = 0, wms = BREAK_WALK;
+      const steps = out?.walkSteps;
+      if (steps?.length) {
+        let cur = steps[0];
+        for (const s of steps) { if (now >= s.at) cur = s; else break; }
+        wx = Math.round(cur.left - left);
+        wy = Math.round(cur.top - top);
+        const elapsed = now - cur.at;
+        wms = elapsed > 0 && elapsed < cur.ms ? Math.max(60, Math.round(cur.ms - elapsed)) : cur.ms;
+      } else if (away) { wx = dx; wy = dy; }
       const flags = ["desk", out ? "away" : null, walking ? "walk" : null, a.status === "working" && waited >= TIRED_MS ? "tired" : null,
         evening ? "night" : null, cheerLook.get(a.address) ?? null, cheerLook.has(a.address) ? "clap" : null].filter(Boolean);
       if (!this.sleepyDesk && (isSnooze || isUrge) && !out) this.sleepyDesk = { addr: a.address, x: left + petW / 2 };
@@ -2022,9 +2090,9 @@ export default class Agents extends View {
           .children([[6, 0, 6, 4], [3, 4, 6, 4], [0, 8, 10, 4], [4, 12, 5, 4], [2, 16, 4, 2]].map(([x, y, w, h]) => div().absolute().left(kk(x)).top(kk(y)).w(kk(w)).h(kk(h)).bg(cl.kind === "file" ? "#ff5370" : "#f9b84a")))
           .loop("opacity", { from: 0.25, to: 1, period: 520, easing: "ease-in-out" })))
         .child(div().id(`walker-${a.address}`).absolute()
-          .left(away ? dx : 0).top(away ? dy : 0)
+          .left(wx).top(wy)
           // Glide out and back, but not while it is being dragged, so it follows the pointer exactly.
-          .when(this.drag?.addr !== a.address, (el) => el.transition("left", BREAK_WALK).transition("top", BREAK_WALK))
+          .when(this.drag?.addr !== a.address, (el) => el.transition("left", wms).transition("top", wms))
           .child(figureFor(a.space_name, out ? "idle" : isNudged ? "done" : a.status, PET, unseen, `${castSpecies(a, speciesOf(progOf(a)))}:${flags.join(":")}`, pace)))
         // Shipped: pixel confetti rains over the desk until someone looks at it.
         .when(a.status === "done", (el) => el.children([["#f9e2af", 0.10, 900], ["#f38ba8", 0.22, 1300], ["#a6e3a1", 0.34, 1000], ["#89b4fa", 0.46, 1500], ["#cba6f7", 0.58, 1100], ["#fab387", 0.70, 1400], ["#94e2d5", 0.82, 950]]
@@ -2195,7 +2263,12 @@ export default class Agents extends View {
       .when(list.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
       .when(list.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#a6e3a1").child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
       .children(links)
-      .children(this.drag?.moved ? [...pets.filter((_, i) => seated[i].address !== this.drag.addr), ...pets.filter((_, i) => seated[i].address === this.drag.addr)] : pets)
+      .children((() => {
+        const front = this.drag?.moved ? this.drag.addr : outAddr;
+        if (!front) return pets;
+        const top = pets.filter((_, i) => seated[i].address === front);
+        return top.length ? [...pets.filter((_, i) => seated[i].address !== front), ...top] : pets;
+      })())
       // NERDLAB: the kitten napping curled up on the right end of a snoozing desk (visitors.js "desk" routine).
       .children((this.visitors?.view() ?? []).filter((v) => v.kind === "cat" && v.pose === "desknap").flatMap((v) => {
         const p = posOf.get(v.desk);
