@@ -115,6 +115,33 @@
           ]
         },
         {
+          "id": "musicbox-watch",
+          "type": "block",
+          "content": {
+            "mod": "nerds-music-panel",
+            "props": {
+              "role": "watch"
+            }
+          },
+          "size": {
+            "px": 0
+          }
+        },
+        {
+          "id": "musicbox",
+          "type": "block",
+          "content": {
+            "mod": "nerds-music-panel",
+            "props": {
+              "role": "panel"
+            }
+          },
+          "size": {
+            "px": 64
+          },
+          "hidden": true
+        },
+        {
           "id": "sidebar-footer",
           "type": "block",
           "content": {
