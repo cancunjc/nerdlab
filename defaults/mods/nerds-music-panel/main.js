@@ -4,7 +4,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, shared, setShared, layout, appHome, home, exec, readTextFile, writeTextFile, window, checking, props, run, closeOverlay, notify } from "herdr";
+import { theme, shared, setShared, layout, appHome, home, exec, readTextFile, writeTextFile, window, checking, props, run, closeOverlay, notify, openOverlay, settings } from "herdr";
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 const BARS_KEY = "nerds.spectrum";
@@ -13,7 +13,7 @@ const FRAME_MS = 40;
 const STATUS_MS = 250;
 const BAR_COLORS = ["#89b4fa", "#f9e2af", "#f38ba8"];
 // Wide: Spotify with art/controls or just bars. Rail: compact cover + play/pause or just bars.
-const HEIGHT = { wide: { spotify: 132, bars: 64 }, narrow: { spotify: 96, bars: 60 } };
+const HEIGHT = { wide: { spotify: 148, bars: 64 }, narrow: { spotify: 96, bars: 60 } };
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -70,6 +70,18 @@ export default class MusicBoxSidebar extends View {
     this.deadlineText = undefined;
     this.seq = 0;
     this.progressWidth = 0;
+    this.volumeWidth = 0;
+    this.volumeHeight = 0;
+    this.lastVolumePointer = null;
+    this.draggingVolume = false;
+    this.volumePreview = null;
+    this.volumePreviewAt = 0;
+    this.pendingVolume = null;
+    this.volumeTimer = false;
+    this.lastVolumeSent = null;
+    this.lastVolumeSentAt = 0;
+    this.mutePreview = null;
+    this.mutePreviewAt = 0;
     this.resizeBusyUntil = 0;
     this.lastHeightCheck = 0;
     this.liveSig = undefined;
@@ -83,10 +95,10 @@ export default class MusicBoxSidebar extends View {
     cx.timer.every(FRAME_MS, (cx) => this.tick(cx));
   }
 
-  prefix() { return this.role === "popover" ? "mbp" : "mb"; }
+  prefix() { return this.role === "popover" ? "mbp" : this.role === "volume" ? "mbv" : "mb"; }
 
   active() {
-    if (this.role === "popover") return Boolean(shared(BARS_KEY));
+    if (this.role === "popover" || this.role === "volume") return Boolean(shared(BARS_KEY));
     return panelWanted();
   }
 
@@ -258,14 +270,46 @@ export default class MusicBoxSidebar extends View {
       .children(shown.map((v) => div().flex_1().h(Math.max(1, Math.round((Math.min(100, Math.max(0, v)) / 100) * maxH))).bg(barColor(v))));
   }
 
+  greenLevel(v, cells) {
+    const x = Math.min(100, Math.max(0, Number(v) || 0));
+    if (x <= 0) return 0;
+    return Math.min(cells, Math.max(1, Math.ceil(Math.pow(x / 100, 0.45) * cells)));
+  }
+
   greenBars(maxH, count) {
     const values = Array.isArray(this.bars) && this.bars.length ? this.bars : Array(count).fill(0);
     const shown = Array.from({ length: count }, (_, i) => {
       const idx = Math.min(values.length - 1, Math.round((i / Math.max(1, count - 1)) * (values.length - 1)));
       return values[idx] ?? 0;
     });
-    return h_flex().h(maxH).gap(1).items_end()
-      .children(shown.map((v) => div().w(2).h(Math.max(1, Math.round((Math.min(100, Math.max(0, v)) / 100) * maxH))).bg("#a6e3a1")));
+    const levels = 4;
+    return h_flex().h(maxH).gap(2).items_end()
+      .children(shown.map((v) => {
+        const lit = this.greenLevel(v, levels);
+        return v_flex().gap(1).items_end()
+          .children(Array.from({ length: levels }, (_, i) => {
+            const row = levels - 1 - i;
+            const on = row < lit;
+            return div().w(2).h(Math.max(1, Math.floor((maxH - (levels - 1)) / levels)))
+              .bg(on ? (row === levels - 1 ? "#c9f5c0" : "#a6e3a1") : (row === 0 ? "#a6e3a155" : "#a6e3a122"));
+          }));
+      }));
+  }
+
+  greenEqualizer() {
+    const count = 24, cells = 4, cellH = 4;
+    const values = Array.isArray(this.bars) && this.bars.length ? this.bars : Array(count).fill(0);
+    return h_flex().w_full().h(cells * cellH + (cells - 1)).gap(2).items_end()
+      .children(values.map((v) => {
+        const lit = this.greenLevel(v, cells);
+        return v_flex().flex_1().gap(1).items_center()
+          .children(Array.from({ length: cells }, (_, i) => {
+            const row = cells - 1 - i;
+            const on = row < lit;
+            const color = on ? (row === cells - 1 ? "#c9f5c0" : "#a6e3a1") : (row === 0 ? "#a6e3a13a" : "#a6e3a114");
+            return div().w_full().h(cellH).bg(color);
+          }));
+      }));
   }
 
   meta(status) {
@@ -321,7 +365,112 @@ export default class MusicBoxSidebar extends View {
       .child(div().font_family(MONO).text_size(8).text_color(t.dim).flex_none().child(`${fmtTime(pos)} / ${fmtTime(duration)}`));
   }
 
-  controls(t, status, narrow) {
+  setVolumePreview(pct, cx) {
+    this.volumePreview = pct;
+    this.volumePreviewAt = Date.now();
+    this.mutePreview = null;
+    cx.notify();
+    if (pct === this.lastVolumeSent && Date.now() - this.lastVolumeSentAt < 250) return;
+    this.pendingVolume = pct;
+    if (!this.volumeTimer) {
+      this.volumeTimer = true;
+      cx.timer.after(55, () => { this.volumeTimer = false; this.flushVolume(); });
+    }
+  }
+
+  volumeFromY(y, cx) {
+    const height = this.volumeHeight;
+    if (!(height > 0)) return;
+    const pct = Math.max(0, Math.min(100, Math.round((1 - y / height) * 100)));
+    this.setVolumePreview(pct, cx);
+  }
+
+  effectiveVolume(status) {
+    let volume = Math.max(0, Math.min(100, Number(status?.volume ?? 100)));
+    let muted = Boolean(status?.muted);
+    if (this.mutePreview != null) {
+      if (Date.now() - this.mutePreviewAt > 1200 || muted === this.mutePreview) this.mutePreview = null;
+      else muted = this.mutePreview;
+    }
+    if (this.volumePreview != null) {
+      if (Date.now() - this.volumePreviewAt > 1200 || (volume === this.volumePreview && !muted)) this.volumePreview = null;
+      else { volume = this.volumePreview; muted = false; }
+    }
+    return { volume, muted };
+  }
+
+  volumeButton(t, status, cx) {
+    const p = this.prefix();
+    const { volume, muted } = this.effectiveVolume(status);
+    return h_flex().id(`${p}-volume-btn`).relative().h(24).w(28).flex_none().items_center().justify_center().rounded(3)
+      .cursor_pointer().bg(t.chrome).hover((s) => s.bg(t.hover))
+      .tooltip(`${muted ? "Muted" : `Spotify volume: ${volume}%`} · Click for the volume bar`)
+      .on_mouse_down("left", (e, c) => { c.stop_propagation(); this.lastVolumePointer = e.position; })
+      .on_click(() => this.openVolumePopup())
+      .child(svg(`mods/nerds-music-panel/${muted ? "mute" : "volume"}.svg`).size(12).text_color(muted ? t.dim : t.muted));
+  }
+
+  openVolumePopup() {
+    const z = Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1;
+    const point = this.lastVolumePointer;
+    const width = 60, height = 176;
+    const px = (point?.x ?? 100) / z;
+    const py = (point?.y ?? 0) / z;
+    const at = { x: Math.max(8, px - width / 2), y: Math.max(8, py - height - 10) };
+    openOverlay({ mod: "nerds-music-panel", kind: "popup", frame: "none", width, height, at, props: { role: "volume" } });
+  }
+
+  flushVolume() {
+    if (this.pendingVolume == null) return;
+    const pct = this.pendingVolume;
+    this.pendingVolume = null;
+    if (pct === this.lastVolumeSent && Date.now() - this.lastVolumeSentAt < 250) return;
+    this.lastVolumeSent = pct;
+    this.lastVolumeSentAt = Date.now();
+    this.sendCommand(`vol:${pct}`);
+  }
+
+  renderVolume() {
+    const t = theme();
+    const status = this.liveStatus() ?? { volume: 0, muted: false };
+    const { volume, muted } = this.effectiveVolume(status);
+    const pct = muted ? 0 : volume;
+    const toggleMute = () => {
+      this.mutePreview = !muted;
+      this.mutePreviewAt = Date.now();
+      this.volumePreview = null;
+      this.sendCommand("mute");
+    };
+    const dropVolume = () => {
+      if (!this.draggingVolume) return;
+      this.draggingVolume = false;
+      this.flushVolume();
+    };
+    return v_flex().id("musicbox-volume").size_full().bg(t.popover).border(1).border_color(t.surface).rounded(8).p(8).gap(5).items_center()
+      .child(div().font_family(MONO).font_bold().text_size(8.5).text_color(muted ? t.dim : "#a6e3a1").child(muted ? "MUTE" : `${volume}%`))
+      .child(h_flex().id("mbv-bar").relative().w(26).h(110).items_center().justify_center().cursor_pointer().tooltip(`Spotify volume: ${volume}%`)
+        .on_mouse_down("left", (e, c) => {
+          c.stop_propagation();
+          this.draggingVolume = true;
+          this.volumeFromY(e.local_position?.y ?? 0, c);
+        })
+        .on_window_mouse_move((e, c) => {
+          if (!this.draggingVolume) return;
+          if (e.pressed_button !== "left") { dropVolume(); return; }
+          this.volumeFromY(e.local_position?.y ?? 0, c);
+        })
+        .on_window_mouse_up("left", (_e, c) => { dropVolume(); c.notify(); })
+        .on_size_change((size) => { this.volumeHeight = size.height; })
+        .child(v_flex().relative().w(14).h_full().bg(t.raised).rounded(3).overflow_hidden().justify_end()
+          .child(div().w_full().h(`${pct}%`).bg(muted ? t.dim : "#a6e3a1"))))
+      .child(h_flex().id("mbv-mute").size(20).flex_none().items_center().justify_center().rounded(3).cursor_pointer()
+        .hover((s) => s.bg(t.hover)).tooltip(muted ? "Unmute Spotify" : "Mute Spotify")
+        .on_mouse_down("left", (_e, c) => c.stop_propagation())
+        .on_click(toggleMute)
+        .child(svg(`mods/nerds-music-panel/${muted ? "mute" : "volume"}.svg`).size(12).text_color(muted ? t.dim : t.muted)));
+  }
+
+  controls(t, status, narrow, volumeButton = null) {
     const ctl = { playPause: true, next: true, prev: true, ...(status.controls ?? {}) };
     const p = this.prefix();
     const button = (id, icon, tip, action, enabled, primary) => {
@@ -339,10 +488,15 @@ export default class MusicBoxSidebar extends View {
     const toggleIcon = status.playing ? "pause" : "play";
     const toggle = button("toggle", toggleIcon, status.playing ? "Pause" : "Play", "toggle", ctl.playPause !== false, true);
     if (narrow) return h_flex().w_full().items_center().justify_center().child(toggle);
-    return h_flex().w_full().items_center().justify_center().gap(10)
+    const transport = h_flex().items_center().justify_center().gap(10)
       .child(button("prev", "prev", "Previous", "prev", ctl.prev !== false, false))
       .child(toggle)
       .child(button("next", "next", "Next", "next", ctl.next !== false, false));
+    if (!volumeButton) return h_flex().w_full().items_center().justify_center().child(transport);
+    return h_flex().w_full().items_center()
+      .child(div().w(28).flex_none())
+      .child(h_flex().flex_1().items_center().justify_center().child(transport))
+      .child(volumeButton);
   }
 
   subtleButton(t, id, label, action, primary) {
@@ -360,12 +514,11 @@ export default class MusicBoxSidebar extends View {
       .child(div().font_family(MONO).font_bold().text_size(9.5).text_color(t.muted).child("MUSICBOX"))
       .child(div().flex_1())
       .when(Boolean(m), (el) => el.child(h_flex().items_center().gap(4).tooltip(m.state)
-        .child(this.greenBars(12, 10))
         .child(div().size(5).bg(m.stateColor))
         .child(div().font_family(MONO).font_bold().text_size(8.5).text_color(m.stateColor).child("SPOTIFY"))));
   }
 
-  renderSpotify(t, status, narrow) {
+  renderSpotify(t, status, narrow, cx) {
     const m = this.meta(status);
     const coverSize = narrow ? 28 : 48;
     const art = this.artElement(t, status, coverSize, narrow ? 3 : 4, m.tip);
@@ -376,14 +529,15 @@ export default class MusicBoxSidebar extends View {
         .child(this.greenBars(10, 6))
         .child(this.controls(t, status, true));
     }
-    return v_flex().id("musicbox-panel").size_full().bg(t.chrome).border_t(1).border_color(t.surface).px(10).pt(6).pb(8).gap(5)
+    return v_flex().id("musicbox-panel").size_full().bg(t.chrome).border_t(1).border_color(t.surface).px(10).pt(7).pb(8).gap(5)
       .child(this.renderHeader(t, m))
       .child(h_flex().w_full().gap(8).items_center()
         .child(art)
         .child(v_flex().flex_1().min_w(0).gap(1)
           .child(this.infoElement(t, status, m, false))
           .child(this.progressElement(t, status, m.stateColor))))
-      .child(this.controls(t, status, false));
+      .child(this.greenEqualizer())
+      .child(this.controls(t, status, false, this.volumeButton(t, status, cx)));
   }
 
   renderPopover() {
@@ -412,6 +566,7 @@ export default class MusicBoxSidebar extends View {
           .child(v_flex().flex_1().min_w(0).gap(1)
             .child(this.infoElement(t, status, m, true))
             .child(this.progressElement(t, status, m.stateColor))))
+        .child(this.greenEqualizer())
         .child(this.controls(t, status, false))
         .child(h_flex().w_full().items_center().gap(6)
           .child(offButton())
@@ -456,16 +611,17 @@ export default class MusicBoxSidebar extends View {
       }));
   }
 
-  render() {
+  render(cx) {
     if (checking()) return div();
     if (this.role === "watch") return div();
     if (this.role === "context") return this.renderContext();
+    if (this.role === "volume") return this.renderVolume();
     if (this.role === "popover") return this.renderPopover();
     if (!panelWanted()) return div();
     const t = theme();
     const narrow = (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
     const status = this.liveStatus();
-    if (status) return this.renderSpotify(t, status, narrow);
+    if (status) return this.renderSpotify(t, status, narrow, cx);
     const error = this.liveError();
     const errorTip = error ? `Spotify controls unavailable: ${error}` : undefined;
     if (narrow) {

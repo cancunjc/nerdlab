@@ -17,6 +17,161 @@ param(
 $ErrorActionPreference = 'Stop'
 $utf8 = [System.Text.UTF8Encoding]::new($false)
 
+# Spotify's per-app volume in the Windows volume mixer (Core Audio session volume).
+$coreAudioCode = @'
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace MBVolume {
+    [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDeviceEnumerator {
+        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice endpoint);
+    }
+    [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IMMDevice {
+        [PreserveSig] int Activate(ref Guid iid, uint clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+    }
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionManager2 {
+        [PreserveSig] int GetAudioSessionControl(ref Guid audioSessionGuid, uint streamFlags, out IntPtr sessionControl);
+        [PreserveSig] int GetSimpleAudioVolume(ref Guid audioSessionGuid, uint streamFlags, out ISimpleAudioVolume audioVolume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessionEnum);
+        [PreserveSig] int RegisterSessionNotification(IntPtr sessionNotification);
+        [PreserveSig] int UnregisterSessionNotification(IntPtr sessionNotification);
+        [PreserveSig] int RegisterDuckNotification([MarshalAs(UnmanagedType.LPWStr)] string sessionId, IntPtr duckNotification);
+        [PreserveSig] int UnregisterDuckNotification(IntPtr duckNotification);
+    }
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionEnumerator {
+        [PreserveSig] int GetCount(out int sessionCount);
+        [PreserveSig] int GetSession(int sessionIndex, out IAudioSessionControl session);
+    }
+    [ComImport, Guid("F4B1A599-7266-4319-A8CA-E70ACB11E8CD"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionControl {
+        [PreserveSig] int GetState(out int state);
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string name, ref Guid eventContext);
+        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string path);
+        [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string path, ref Guid eventContext);
+        [PreserveSig] int GetGroupingParam(out Guid groupingParam);
+        [PreserveSig] int SetGroupingParam(ref Guid groupingParam, ref Guid eventContext);
+        [PreserveSig] int RegisterAudioSessionNotification(IntPtr notification);
+        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr notification);
+    }
+    [ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IAudioSessionControl2 {
+        [PreserveSig] int GetState(out int state);
+        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string name);
+        [PreserveSig] int SetDisplayName([MarshalAs(UnmanagedType.LPWStr)] string name, ref Guid eventContext);
+        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string path);
+        [PreserveSig] int SetIconPath([MarshalAs(UnmanagedType.LPWStr)] string path, ref Guid eventContext);
+        [PreserveSig] int GetGroupingParam(out Guid groupingParam);
+        [PreserveSig] int SetGroupingParam(ref Guid groupingParam, ref Guid eventContext);
+        [PreserveSig] int RegisterAudioSessionNotification(IntPtr notification);
+        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr notification);
+        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string id);
+        [PreserveSig] int GetProcessId(out uint pid);
+        [PreserveSig] int IsSystemSoundsSession();
+        [PreserveSig] int SetDuckingPreference([MarshalAs(UnmanagedType.Bool)] bool optOut);
+    }
+    [ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ISimpleAudioVolume {
+        [PreserveSig] int SetMasterVolume(float level, ref Guid eventContext);
+        [PreserveSig] int GetMasterVolume(out float level);
+        [PreserveSig] int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid eventContext);
+        [PreserveSig] int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+    }
+
+    public static class SpotifyVolume {
+        static readonly Guid IID_IAudioSessionManager2 = new Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F");
+        static bool IsSpotify(uint pid) {
+            try {
+                if (pid == 0) return false;
+                using (var p = Process.GetProcessById((int)pid))
+                    return string.Equals(p.ProcessName, "Spotify", StringComparison.OrdinalIgnoreCase);
+            } catch { return false; }
+        }
+        static void Collect(Action<IAudioSessionControl2, ISimpleAudioVolume> action) {
+            IMMDeviceEnumerator enumerator = null;
+            IMMDevice device = null;
+            IAudioSessionManager2 manager = null;
+            IAudioSessionEnumerator sessions = null;
+            try {
+                var type = Type.GetTypeFromCLSID(new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E"));
+                enumerator = (IMMDeviceEnumerator)Activator.CreateInstance(type);
+                if (enumerator.GetDefaultAudioEndpoint(0, 0, out device) != 0) return;
+                object obj;
+                Guid iid = IID_IAudioSessionManager2;
+                if (device.Activate(ref iid, 23, IntPtr.Zero, out obj) != 0) return;
+                manager = (IAudioSessionManager2)obj;
+                if (manager.GetSessionEnumerator(out sessions) != 0) return;
+                int count = 0;
+                if (sessions.GetCount(out count) != 0) return;
+                for (int i = 0; i < count; i++) {
+                    IAudioSessionControl ctl = null;
+                    if (sessions.GetSession(i, out ctl) != 0 || ctl == null) continue;
+                    try {
+                        var ctl2 = ctl as IAudioSessionControl2;
+                        if (ctl2 == null) continue;
+                        uint pid;
+                        if (ctl2.GetProcessId(out pid) != 0 || !IsSpotify(pid)) continue;
+                        var vol = ctl as ISimpleAudioVolume;
+                        if (vol != null) action(ctl2, vol);
+                    } finally {
+                        if (Marshal.IsComObject(ctl)) Marshal.ReleaseComObject(ctl);
+                    }
+                }
+            } finally {
+                if (sessions != null) Marshal.ReleaseComObject(sessions);
+                if (manager != null) Marshal.ReleaseComObject(manager);
+                if (device != null) Marshal.ReleaseComObject(device);
+                if (enumerator != null) Marshal.ReleaseComObject(enumerator);
+            }
+        }
+        public static int Get(out bool muted) {
+            int pct = -1;
+            bool m = false;
+            Collect(delegate(IAudioSessionControl2 ctl, ISimpleAudioVolume vol) {
+                float level;
+                if (pct < 0 && vol.GetMasterVolume(out level) == 0) pct = (int)Math.Round(level * 100f);
+                if (!m) { bool mm; if (vol.GetMute(out mm) == 0) m = mm; }
+            });
+            muted = m;
+            return pct;
+        }
+        public static bool Set(int percent) {
+            if (percent < 0) percent = 0;
+            if (percent > 100) percent = 100;
+            bool ok = false;
+            float level = percent / 100f;
+            Guid ctx = Guid.Empty;
+            Collect(delegate(IAudioSessionControl2 ctl, ISimpleAudioVolume vol) {
+                if (vol.SetMasterVolume(level, ref ctx) == 0) ok = true;
+                if (percent > 0) vol.SetMute(false, ref ctx);
+            });
+            return ok;
+        }
+        public static int ToggleMute() {
+            int seen = 0;
+            bool first = false;
+            Collect(delegate(IAudioSessionControl2 ctl, ISimpleAudioVolume vol) {
+                if (seen == 0) { bool m; if (vol.GetMute(out m) == 0) first = m; }
+                seen++;
+            });
+            if (seen == 0) return -1;
+            bool next = !first;
+            Guid ctx = Guid.Empty;
+            Collect(delegate(IAudioSessionControl2 ctl, ISimpleAudioVolume vol) { vol.SetMute(next, ref ctx); });
+            return next ? 1 : 0;
+        }
+    }
+}
+'@
+try { Add-Type -TypeDefinition $coreAudioCode -Language CSharp -ErrorAction Stop } catch {}
+
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
@@ -40,6 +195,14 @@ function Now-Ms {
 }
 function Json($value) {
     return ($value | ConvertTo-Json -Compress -Depth 6)
+}
+function Read-SpotifyVolume {
+    try {
+        $muted = $false
+        $pct = [MBVolume.SpotifyVolume]::Get([ref]$muted)
+        if ($pct -ge 0) { return @{ percent = [int]$pct; muted = [bool]$muted } }
+    } catch {}
+    return $null
 }
 
 if ($Action -eq 'check') {
@@ -159,23 +322,32 @@ while ((Now-Ms) -lt (Read-Deadline)) {
                         $lastPoll = 0
                     } else {
                         try {
-                            if (-not $manager) { $manager = Get-Manager }
-                            $target = Select-Spotify $manager
-                            if ($target) {
-                                if ($what -like 'seek:*') {
-                                    $seekMs = [int64]$what.Substring(5)
-                                    if ($seekMs -lt 0) { $seekMs = 0 }
-                                    $null = Await ($target.TryChangePlaybackPositionAsync([int64]($seekMs * 10000))) ([bool])
-                                } else {
-                                    switch ($what) {
-                                        'toggle' { $null = Await ($target.TryTogglePlayPauseAsync()) ([bool]) }
-                                        'play' { $null = Await ($target.TryPlayAsync()) ([bool]) }
-                                        'pause' { $null = Await ($target.TryPauseAsync()) ([bool]) }
-                                        'next' { $null = Await ($target.TrySkipNextAsync()) ([bool]) }
-                                        'prev' { $null = Await ($target.TrySkipPreviousAsync()) ([bool]) }
-                                    }
-                                }
+                            if ($what -like 'vol:*') {
+                                $pct = [int]$what.Substring(4)
+                                $null = [MBVolume.SpotifyVolume]::Set($pct)
                                 $lastPoll = 0
+                            } elseif ($what -eq 'mute') {
+                                $null = [MBVolume.SpotifyVolume]::ToggleMute()
+                                $lastPoll = 0
+                            } else {
+                                if (-not $manager) { $manager = Get-Manager }
+                                $target = Select-Spotify $manager
+                                if ($target) {
+                                    if ($what -like 'seek:*') {
+                                        $seekMs = [int64]$what.Substring(5)
+                                        if ($seekMs -lt 0) { $seekMs = 0 }
+                                        $null = Await ($target.TryChangePlaybackPositionAsync([int64]($seekMs * 10000))) ([bool])
+                                    } else {
+                                        switch ($what) {
+                                            'toggle' { $null = Await ($target.TryTogglePlayPauseAsync()) ([bool]) }
+                                            'play' { $null = Await ($target.TryPlayAsync()) ([bool]) }
+                                            'pause' { $null = Await ($target.TryPauseAsync()) ([bool]) }
+                                            'next' { $null = Await ($target.TrySkipNextAsync()) ([bool]) }
+                                            'prev' { $null = Await ($target.TrySkipPreviousAsync()) ([bool]) }
+                                        }
+                                    }
+                                    $lastPoll = 0
+                                }
                             }
                         } catch {}
                     }
@@ -197,6 +369,8 @@ while ((Now-Ms) -lt (Read-Deadline)) {
             playing = $false
             position = 0
             duration = 0
+            volume = $null
+            muted = $false
             cover = $null
             controls = @{ playPause = $false; next = $false; prev = $false }
             updated = $lastPoll
@@ -233,6 +407,11 @@ while ((Now-Ms) -lt (Read-Deadline)) {
                 $payload.playing = ($status -eq 'Playing')
                 $payload.position = $position
                 $payload.duration = $duration
+                $vol = Read-SpotifyVolume
+                if ($vol) {
+                    $payload.volume = $vol.percent
+                    $payload.muted = $vol.muted
+                }
                 $payload.cover = $coverRel
                 $controls = $playback.Controls
                 $payload.controls = @{

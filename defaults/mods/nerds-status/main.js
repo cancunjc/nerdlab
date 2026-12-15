@@ -134,7 +134,7 @@ export default class WorkspaceStatus extends View {
   openMusicboxPopover() {
     const on = spectrumOn();
     const spotify = on ? this.liveSpotify() : null;
-    const height = !on ? 108 : spotify ? 176 : 132;
+    const height = !on ? 108 : spotify ? 200 : 132;
     const width = 340;
     openOverlay({ mod: "nerds-music-panel", kind: "popup", frame: "none", width, height, at: this.popupAt(this.lastMusicPointer, width, height), props: { role: "popover" } });
   }
