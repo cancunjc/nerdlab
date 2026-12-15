@@ -6,18 +6,19 @@
 // opening and every 10 minutes: the newest release tag `vX.Y.Z` newer than
 // nerdlab-version.json (written by the app) whose assets include `nerdlab.exe`
 // and `nerdlab.exe.sha256`. In auto mode it downloads the exe to
-// `<app home>/update`, checks its SHA-256 and says it is ready. The dialog
-// (palette "Check for NerdLab updates…", props { ui: true }) shows the version,
-// notes and buttons; "Restart to update" starts a helper that waits for this
-// window to close, copies the checked exe over nerdlab.exe and opens it again
-// (terminals keep running in herdr-core).
+// `<app home>/update`, checks its SHA-256, shows a popup with a 3, 2, 1
+// countdown, then installs it and restarts NerdLab (a helper waits for this
+// window to close, copies the checked exe over nerdlab.exe and opens it again;
+// terminals keep running in herdr-core). The dialog (palette "Check for
+// NerdLab updates…", props { ui: true }) shows the version, notes and buttons.
 // Privacy: the dialog's "Auto-check" switch turns the automatic checks off
-// (shared "nerdlab.privacy".autoUpdates = false); then GitLab is only asked
-// when the person opens the dialog or clicks Check now.
+// (shared "nerdlab.privacy".autoUpdates = false); then the update server is
+// only asked when the person opens the dialog or clicks Check now (and that
+// manual check does not auto-restart).
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView, Scrollbar } from "gpui-base";
-import { props, closeOverlay, openOverlay, theme, appHome, readTextFile, writeTextFile, exec, notify,
+import { props, closeOverlay, openOverlay, theme, appHome, readTextFile, writeTextFile, exec,
   run, shared, setShared, checking, nextCommand } from "herdr";
 
 const SELF = "nerdlab-updater";
@@ -42,6 +43,9 @@ const newer = (a, b) => {
 };
 const stageDir = () => `${appHome()}/update`;
 const readyFile = () => `${stageDir()}/ready.json`;
+// Shared by the copies in this VM: the countdown popup, whether the helper is
+// already being started, and a version the person dismissed with Escape.
+const bus = globalThis[Symbol.for("nerdlab.updater")] ??= { popup: null, applying: false, dismissed: null };
 
 function setState(cx, patch) {
   setShared(STATE, { ...(shared(STATE) ?? {}), ...patch });
@@ -146,11 +150,10 @@ async function checkForUpdate(cx, quiet) {
     if (!ready) {
       const made = await downloadRelease(latest);
       setState(cx, { downloading: false, ready: made });
-      if (!quiet) return;
-      notify({ title: `NerdLab v${made.version} is ready`, level: "info", timeout: 12000,
-        body: "Open the palette's “Check for NerdLab updates…” and click Restart to update." });
-    } else if (!quiet) {
+      if (quiet && autoChecks()) openRestartPopup();
+    } else {
       setState(cx, { downloading: false });
+      if (quiet && autoChecks() && bus.dismissed !== ready.version) openRestartPopup();
     }
   } catch (e) {
     setState(cx, { checking: false, downloading: false, error: message(e), checkedAt: Date.now() });
@@ -161,11 +164,22 @@ function openDialog() {
   openOverlay({ mod: SELF, kind: "dialog", width: 560, height: 420, props: { ui: true } });
 }
 
+// The automatic popup (props { restart: true }): 3, 2, 1, then install and restart.
+function openRestartPopup() {
+  if (bus.popup || bus.applying || checking()) return;
+  bus.popup = openOverlay({ mod: SELF, kind: "dialog", width: 400, height: 240, props: { restart: true } });
+}
+
 async function applyUpdate(cx) {
+  bus.applying = true;
   const st = shared(STATE) ?? {};
   const ready = st.ready ?? (await readReady());
   const info = await localInfo();
-  if (!ready || !info.pid || !info.exe) { setState(cx, { error: "No update is ready to install" }); return; }
+  if (!ready || !info.pid || !info.exe) {
+    bus.applying = false;
+    setState(cx, { error: "No update is ready to install" });
+    return false;
+  }
   const script = `${stageDir()}/apply-update.ps1`;
   const lines = [
     "param([int]$WaitPid, [string]$Exe, [string]$Staged, [string]$Ready)",
@@ -187,15 +201,29 @@ async function applyUpdate(cx) {
     await ps(launch, 15000);
     closeOverlay(props().overlay);
     run("window.close");
+    return true;
   } catch (e) {
+    bus.applying = false;
     setState(cx, { error: message(e) });
+    return false;
   }
 }
 
 export default class Updater extends View {
   init(_props, cx) {
     this.ui = Boolean(props()?.ui);
+    this.restart = Boolean(props()?.restart);
     this.handle = cx.focus_handle();
+    if (this.restart) {
+      this.overlay = props().overlay;
+      this.count = 3;
+      this.failed = false;
+      if (checking()) return;
+      this.handle.focus();
+      cx.timer.every(1000, (cx) => this.tick(cx));
+      cx.timer.after(60, () => this.handle.focus());
+      return;
+    }
     if (checking()) return;
     if (this.ui) {
       this.handle.focus();
@@ -220,8 +248,48 @@ export default class Updater extends View {
     }
   }
 
+  close() {
+    if (!this.restart) return;
+    if (bus.popup === this.overlay) bus.popup = null;
+    if (!bus.applying) {
+      const version = shared(STATE)?.ready?.version;
+      if (version) bus.dismissed = version;
+    }
+  }
+
+  // 3 → 2 → 1, then install the checked exe, close the window and open the new version.
+  tick(cx) {
+    if (this.failed || bus.applying) return;
+    const st = shared(STATE) ?? {};
+    if (!st.ready) return;
+    if (this.count > 1) { this.count--; cx.notify(); return; }
+    this.count = 0;
+    cx.notify();
+    bus.applying = true;
+    cx.spawn(async (cx) => {
+      const ok = await applyUpdate(cx);
+      if (!ok) { bus.applying = false; this.failed = true; cx.notify(); }
+    });
+  }
+
+  renderRestart() {
+    const t = theme(), s = shared(STATE) ?? {};
+    const version = s.ready?.version ?? s.latest?.version ?? "";
+    return v_flex().id("nerdlab-updater-restart").track_focus(this.handle).size_full().p(18).gap(8).items_center()
+      .bg(t.popover).text_color(t.foreground)
+      .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(props().overlay); cx.stopPropagation(); } })
+      .child(div().font_semibold().text_size(15).child(`NerdLab v${version} is ready`))
+      .child(div().text_size(12.5).text_color(t.muted).child(this.failed
+        ? "The update could not be installed. Open “Check for NerdLab updates…” to try again."
+        : "Installing and restarting in"))
+      .when(!this.failed, (el) => el.child(div().font_semibold().text_size(64).text_color(t.accent).child(String(Math.max(0, this.count)))))
+      .when(Boolean(s.error), (el) => el.child(div().text_size(11.5).text_color(t.ansi1).child(s.error)))
+      .child(div().text_size(11).text_color(t.dim).child("Your terminals keep running in herdr-core."));
+  }
+
   render(cx) {
     const t = theme();
+    if (this.restart) return this.renderRestart();
     if (!this.ui) return div().size(0);
     const s = shared(STATE) ?? {};
     const current = s.current ?? "…";

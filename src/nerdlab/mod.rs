@@ -15,7 +15,7 @@ use std::path::PathBuf;
 
 /// NerdLab's own version (independent of the Herdr version in Cargo.toml).
 /// Keep it in sync with the release tag (v0.1.x) and the updater mod.
-pub const VERSION: &str = "0.1.3";
+pub const VERSION: &str = "0.1.4";
 
 /// NerdLab's own arguments: `--open <folder>` (the Explorer's right-click
 /// menu) and `mcp` (an MCP server for AI agents). The exit code, or `None` for

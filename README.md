@@ -54,11 +54,13 @@ NerdLab se actualiza solo desde sus releases de **GitHub** (no usa el updater ni
 telemetría de Herdr):
 
 - Comprueba al abrir (unos segundos después) y cada 10 minutos las releases públicas de
-  `github.com/cancunjc/nerdlab`, descarga `nerdlab.exe`, verifica su SHA-256 y avisa
-  cuando está listo.
+  `github.com/cancunjc/nerdlab`, descarga `nerdlab.exe` y verifica su SHA-256.
+- Cuando está listo muestra un **popup con cuenta atrás 3, 2, 1**, instala la nueva versión,
+  cierra la ventana y relanza NerdLab automáticamente (las terminales siguen vivas en
+  `herdr-core`). Escape durante la cuenta atrás cancela el reinicio en esa sesión.
 - En la paleta de comandos: **«Check for NerdLab updates…»** muestra la versión, las notas
-  y el botón **Restart to update** (reinicia la ventana; las terminales siguen vivas en
-  `herdr-core`).
+  y también permite reiniciar a mano; el interruptor **Auto-check** apaga las comprobaciones
+  automáticas.
 - El endpoint se puede cambiar en `%APPDATA%\nerdlab\updater.json`, por ejemplo para usar
   releases de GitLab: `{ "api": "https://gitlab.example/api/v4/projects/<id>/releases" }`.
   El workflow de release también puede publicar en GitLab si se configura el secret
