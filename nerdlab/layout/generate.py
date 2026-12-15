@@ -187,7 +187,7 @@ def icons_option():
     return {
         "kind": "choice",
         "label": "File icons",
-        "description": "NerdLab: icons by file type in the Files panel, or Herdr's plain ones.",
+        "description": "NerdLab: icons by file type in the Files panel, or NerdLab's plain ones.",
         "default": "material",
         "choices": [{"value": "material", "label": "By type"}, {"value": "plain", "label": "Plain"}],
     }

@@ -733,7 +733,7 @@ impl AppWindow {
         w.publish_layout_options();
         w.show_layout_notes(window, cx);
         if let Some((n, gone)) = missing {
-            let note = json!({ "title": format!("{n} needs mods that aren't here"), "body": format!("Showing Herdr instead. Missing: {}. Your {n} layout file is still there.", gone.join(", ")), "level": "info", "timeout": 12000 });
+            let note = json!({ "title": format!("{n} needs mods that aren't here"), "body": format!("Showing NerdLab instead. Missing: {}. Your {n} layout file is still there.", gone.join(", ")), "level": "info", "timeout": 12000 });
             w.open_overlay(mods::new_overlay_id(), json!({ "kind": "toast", "notification": note }), window, cx);
         }
 
@@ -901,7 +901,7 @@ impl AppWindow {
                     if failures == 3 && let (Some(message), Some(id)) = (message, notice.as_ref()) {
                         if this.update_in(cx, |this, window, cx| {
                             this.open_overlay(id.clone(), json!({"kind":"toast", "notification":{
-                                "title":message, "body":"Herdr will reconnect automatically. Your last layout is kept.", "level":"warning"
+                                "title":message, "body":"NerdLab will reconnect automatically. Your last layout is kept.", "level":"warning"
                             }}), window, cx);
                         }).is_err() { return; }
                     }
@@ -1408,7 +1408,7 @@ impl AppWindow {
     /// What installing layouts kept of the person's own, as toasts.
     fn show_layout_notes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         for clone in mods::take_sync_notes() {
-            let n = json!({ "title": format!("Your edits are in {clone}"), "body": "Herdr's own layouts and mods can't be changed: clone one to make it yours.", "level": "info", "timeout": 12000 });
+            let n = json!({ "title": format!("Your edits are in {clone}"), "body": "NerdLab's own layouts and mods can't be changed: clone one to make it yours.", "level": "info", "timeout": 12000 });
             self.open_overlay(mods::new_overlay_id(), json!({ "kind": "toast", "notification": n }), window, cx);
         }
     }
@@ -3849,7 +3849,7 @@ impl AppWindow {
                     Err(e) => return self.fail(format!("layout: {e}")),
                 };
                 if layout_sync::without_clicks(&self.chrome, &n) != self.chrome {
-                    return self.fail("Only supported click/look fields can change on Herdr's own layouts: clone one for other changes");
+                    return self.fail("Only supported click/look fields can change on NerdLab's own layouts: clone one for other changes");
                 }
                 let mut state = layout_sync::State::between(&self.file_chrome, &n);
                 if n.look.theme == self.chrome.look.theme {
@@ -3914,7 +3914,7 @@ impl AppWindow {
             "layout.reset" => {
                 let name = Self::owned(a, "name").unwrap_or_else(|| self.layout_name.clone());
                 let Some((_, text)) = LAYOUTS.iter().find(|(n, _)| *n == name) else {
-                    return self.fail(format!("{name:?} isn't a layout Herdr ships"));
+                    return self.fail(format!("{name:?} isn't a layout NerdLab ships"));
                 };
                 // Theirs is kept under a name nothing else has (never over an older one).
                 if layout_path(&name).exists() {
@@ -4063,14 +4063,14 @@ impl AppWindow {
                         Ok(true) => {}
                         Ok(false) => return self.fail("no update is ready yet"),
                         Err(error) => {
-                            let reason = format!("Couldn't replace Herdr's files: {error}.");
-                            return self.fail(if cfg!(windows) { format!("Close Herdr's terminals (or restart Windows) and try again. {reason}") } else { reason });
+                            let reason = format!("Couldn't replace NerdLab's files: {error}.");
+                            return self.fail(if cfg!(windows) { format!("Close NerdLab's terminals (or restart Windows) and try again. {reason}") } else { reason });
                         }
                     }
                     self.drain_documents(window, cx);
                 }
                 if !crate::update::relaunch() && !updating {
-                    return self.fail("cannot restart Herdr; close and reopen it to switch");
+                    return self.fail("cannot restart NerdLab; close and reopen it to switch");
                 }
                 cx.quit();
             }
@@ -5233,7 +5233,7 @@ impl AppWindow {
                 .text_xs()
                 .text_color(c("blocked"))
                 .overflow_y_scroll()
-                .child(format!("{} did not load:\n\n{}\n\nFix the files; Herdr retries on save.", inst.name, error.as_deref().unwrap_or("?")))
+                .child(format!("{} did not load:\n\n{}\n\nFix the files; NerdLab retries on save.", inst.name, error.as_deref().unwrap_or("?")))
                 .into_any_element(),
             None => div().into_any_element(),
         }
@@ -5635,11 +5635,11 @@ impl AppWindow {
         let ready = crate::update::ready();
         let available = crate::update::available_for_notification();
         match (ready, available, core) {
-            (Some(a), _, Some(c)) => Some(format!("Herdr {a} is ready · herdr-core {c} is available")),
-            (Some(a), _, None) => Some(format!("Herdr {a} is ready")),
-            (None, Some(a), Some(c)) => Some(format!("Herdr {a} and herdr-core {c} are available")),
-            (None, Some(a), None) => Some(format!("Herdr {a} is available")),
-            (None, None, Some(c)) => Some(format!("herdr-core {c} is available")),
+            (Some(a), _, Some(c)) => Some(format!("NerdLab {a} is ready · core {c} is available")),
+            (Some(a), _, None) => Some(format!("NerdLab {a} is ready")),
+            (None, Some(a), Some(c)) => Some(format!("NerdLab {a} and core {c} are available")),
+            (None, Some(a), None) => Some(format!("NerdLab {a} is available")),
+            (None, None, Some(c)) => Some(format!("core {c} is available")),
             (None, None, None) => None,
         }
     }

@@ -47,25 +47,25 @@ mod nerdlab;
 use gpui::*;
 
 const HELP: &str = "\
-herdr-app: the Herdr desktop app. With no arguments it opens the window.
+nerdlab: the NerdLab desktop app. With no arguments it opens the window.
 
 Usage:
-  herdr-app                        open the window
-  herdr-app ls                     spaces, their tabs and terminals, in the open window
-  herdr-app do <command> [args]    run a command: --name api --argv '[\"pi\"]', or one JSON object
-  herdr-app feedback <text>        draft feedback for the person to review and send
-  herdr-app commands               every command, its arguments, what it does
-  herdr-app status                 what the window shows, and any errors
-  herdr-app shot [file.png]        save the current window frame (default: herdr-shot.png)
-  herdr-app check <mod folder>     load a mod once and report what's wrong
-  herdr-app --skill                Agent Skill: driving the window, and where hc fits
-  herdr-app --version
+  nerdlab                          open the window
+  nerdlab ls                       spaces, their tabs and terminals, in the open window
+  nerdlab do <command> [args]      run a command: --name api --argv '[\"pi\"]', or one JSON object
+  nerdlab feedback <text>          draft feedback for the person to review and send
+  nerdlab commands                 every command, its arguments, what it does
+  nerdlab status                   what the window shows, and any errors
+  nerdlab shot [file.png]          save the current window frame (default: herdr-shot.png)
+  nerdlab check <mod folder>       load a mod once and report what's wrong
+  nerdlab --skill                  Agent Skill: driving the window, and where hc fits
+  nerdlab --version
 
-The terminals run in herdr-core (`hc`), which keeps them alive when the
+The terminals run in the background core (`hc`), which keeps them alive when the
 window closes. `hc --help`: start, read, wait on and talk to terminals and
 agents. The app shows them and arranges them in spaces and tabs.
 
-Home: ~/.config/herdr-app (HERDR_APP_HOME picks another).
+Home: NerdLab's data folder (HERDR_APP_HOME picks another).
 ";
 
 /// The folder tests put their scratch data in: `HERDR_TEST_TMPDIR` if set, else /var/tmp.
@@ -151,7 +151,7 @@ fn main() {
         None => {}
         Some("-h" | "--help" | "help") => return print!("{HELP}"),
         Some("--skill") => return print!("{}", include_str!("SKILL.md")),
-        Some("-V" | "--version" | "version") => return println!("herdr-app {}", env!("CARGO_PKG_VERSION")),
+        Some("-V" | "--version" | "version") => return println!("nerdlab {}", env!("CARGO_PKG_VERSION")), // NERDLAB: own name
         Some(other) => {
             eprint!("herdr-app: unknown argument {other:?}\n\n{HELP}");
             std::process::exit(2);
@@ -287,6 +287,6 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| cx.new(|cx| window::AppWindow::new(core, requests, window, cx)))
-                .expect("cannot open the Herdr window");
+                .expect("cannot open the NerdLab window");
             cx.activate(true);
 }

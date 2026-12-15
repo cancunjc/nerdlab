@@ -1,6 +1,6 @@
 // The "Pond figures" dialog: build figure sets and choose one per space.
 // Opened from the duck button in the Agents header, or by right-clicking a figure.
-// Everything it changes is saved to ~/.config/herdr-app/pond-agents.json at once.
+// Everything it changes is saved to pond-agents.json in NerdLab's data folder at once.
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
@@ -45,7 +45,7 @@ export class Editor {
 
   // Starts an agent in a new tab with everything about this set, to fix its
   // pictures the way the person asks: backgrounds, animated SVGs, sizes.
-  // `convert`: an animated SVG to turn into a picture Herdr plays, for `slot`.
+  // `convert`: an animated SVG to turn into a picture NerdLab plays, for `slot`.
   tweakWithAI(cx, convert = null) {
     if (!this.agent) return;
     const c = config();
@@ -59,12 +59,12 @@ export class Editor {
     const usedBy = Object.entries(c.spaces).filter(([, v]) => v === this.setId).map(([k]) => k);
     const own = (this.pictures ?? []).filter((p) => p.own).map((p) => `- ${home}/${p.path}`);
     const job = convert ? [
-      `The main job: ${home}/${convert.path} is an animated SVG for the "${convert.slot}" slot. Herdr can't play SVG animations, so make an animated WebP (or GIF) that keeps its animation exactly: same timing, looping, transparent background, about 128 px tall. Every frame must be a whole frame (e.g. img2webp -kmin 0 -kmax 1); Herdr glitches on WebP frames that only carry what changed. Then set that slot to { "image": "<new file>", "motion": "own", "source": "${convert.path}" }. Tell me your plan and which tools you'd use first.${convert.error ? ` The editor's own conversion failed with: ${convert.error}` : ""}`,
+      `The main job: ${home}/${convert.path} is an animated SVG for the "${convert.slot}" slot. NerdLab can't play SVG animations, so make an animated WebP (or GIF) that keeps its animation exactly: same timing, looping, transparent background, about 128 px tall. Every frame must be a whole frame (e.g. img2webp -kmin 0 -kmax 1); NerdLab glitches on WebP frames that only carry what changed. Then set that slot to { "image": "<new file>", "motion": "own", "source": "${convert.path}" }. Tell me your plan and which tools you'd use first.${convert.error ? ` The editor's own conversion failed with: ${convert.error}` : ""}`,
       ``,
     ] : [];
     const task = [
       ...job,
-      `I want to tweak the pictures of my Herdr "pond-agents" figure set "${set.name}" (id "${this.setId}"). Before changing anything, look at the pictures below, tell me briefly what you see (backgrounds, animations, sizes, how they'd look at 27-45 px on a dark sidebar), then ask me what I want done. Don't edit until I answer.`,
+      `I want to tweak the pictures of my NerdLab "pond-agents" figure set "${set.name}" (id "${this.setId}"). Before changing anything, look at the pictures below, tell me briefly what you see (backgrounds, animations, sizes, how they'd look at 27-45 px on a dark sidebar), then ask me what I want done. Don't edit until I answer.`,
       ``,
       `The set, one figure per agent state:`,
       ...lines,
@@ -77,7 +77,7 @@ export class Editor {
       `How it works:`,
       `- Settings file: ${configPath()}, JSON { "default": setId, "spaces": { spaceName: setId }, "sets": { setId: { "name", "slots": { working, blocked, waiting, done, idle } } } }. The app reloads it within seconds; keep it valid JSON and keep my other sets.`,
       `- A figure is { "image": "<path relative to ${home}>", "motion": "own"|"none"|"bob"|"hop"|"wiggle"|"shake"|"pulse", "source"?: "<original it was made from>" }, or { "text": ["frame", ...], "ms": 180-800, "motion": ... } for emoji/text, or { "duck": "stab"|"angry"|"scowl"|"happy"|"content", "still"?: true } for the built-in duck.`,
-      `- Herdr plays GIF and animated WebP by themselves ("motion": "own" adds nothing on top). Their frames must be whole frames: WebPs whose frames only carry what changed lose parts of the picture. SVG draws still: CSS keyframes and SMIL don't run, only the first pose shows. To keep an SVG's animation, render it to an animated WebP/GIF; or split it into still per-state poses, each with a "motion".`,
+      `- NerdLab plays GIF and animated WebP by themselves ("motion": "own" adds nothing on top). Their frames must be whole frames: WebPs whose frames only carry what changed lose parts of the picture. SVG draws still: CSS keyframes and SMIL don't run, only the first pose shows. To keep an SVG's animation, render it to an animated WebP/GIF; or split it into still per-state poses, each with a "motion".`,
       `- Pictures render square, 27-45 px tall, on a dark background, so transparent backgrounds and tightly cropped, square-ish art work best. PNG, JPEG, GIF, WebP and SVG load.`,
       `- Write new files into ${home}/${OWN_DIR}/${this.setId}/ and never overwrite my originals. Then point this set's slots at them in the settings file. Use whatever tools are on this machine (e.g. python, ImageMagick, rsvg-convert, ffmpeg); ask before installing anything.`,
     ].join("\n");
@@ -304,10 +304,10 @@ export class Editor {
         .child(div().w(70).text_size(12).text_color(t.muted).child("Motion"))
         .when(ownable, (el) => el.child(this.chip(t, "motion-own", busy ? "Converting…" : OWN_MOTION.label, spec.motion === "own",
           (cx) => (busy ? null : spec.source && spec.motion !== "own" ? this.patchSpec(cx, { motion: "own" }) : this.keepOwn(cx, spec.image)))
-          .tooltip(pic?.needsConvert ? "Keep this SVG's own animation: turns it into a moving picture Herdr can play" : "Play the picture's own animation, nothing added")))
+          .tooltip(pic?.needsConvert ? "Keep this SVG's own animation: turns it into a moving picture NerdLab can play" : "Play the picture's own animation, nothing added")))
         .children(MOTIONS.map((m) => this.chip(t, `motion-${m.id}`, m.label, (spec.motion ?? "none") === m.id, (cx) => this.patchSpec(cx, { motion: m.id })))))
       .when(Boolean(pic?.needsConvert) && !busy && !failed && spec.motion !== "own", (el) => el.child(div().pl(78).text_size(11.5).text_color(t.dim)
-        .child("This SVG moves by itself, but Herdr shows SVGs still. Own animation keeps the movement.")))
+        .child("This SVG moves by itself, but NerdLab shows SVGs still. Own animation keeps the movement.")))
       .when(busy, (el) => el.child(div().pl(78).text_size(11.5).text_color(t.muted)
         .child("Turning the SVG's animation into a moving picture… a few seconds.")))
       .when(Boolean(failed), (el) => el.child(h_flex().pl(78).gap(8).items_center().flex_wrap()
@@ -463,6 +463,6 @@ export class Editor {
           .on_click(() => closeOverlay(props().overlay)).child(svg(ICON("x")).size(14))))
       .child(this.tab === "sets" ? this.setsTab(t, c) : this.spacesTab(t, c))
       .child(h_flex().h(30).px(16).flex_none().items_center().border_t(1).border_color(t.border).text_size(11).text_color(this.error ? t.blocked : t.dim)
-        .child(this.error ?? "Saved as you go to ~/.config/herdr-app/pond-agents.json"));
+        .child(this.error ?? `Saved as you go to ${configPath()}`));
   }
 }
