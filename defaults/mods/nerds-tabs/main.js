@@ -67,7 +67,8 @@ export default class Tabs extends View {
   init(_props, cx) {
     this.drag = null; this.widths = {};
     this.frame = 0; this.spin = false;
-    cx.timer.every(110, (cx) => { if (this.spin) { this.frame = (this.frame + 1) % 8; cx.notify(); } });
+    // NERDLAB: no spinner frames while the window is minimized or hidden.
+    cx.timer.every(110, (cx) => { if (this.spin && window()?.visible !== false) { this.frame = (this.frame + 1) % 8; cx.notify(); } });
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};

@@ -33,7 +33,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { props, closeOverlay, theme, agents, panes, focused, home, appHome, exec, run, checking, window, layout,
-  notify, shared, setShared, watchFolder, nextCommand, settings } from "herdr";
+  notify, shared, setShared, watchFolder, nextCommand, settings, readTextFile, writeTextFile } from "herdr";
 import * as L from "./limits.js";
 import * as P from "./providers.js";
 import { panel } from "./panel.js";
@@ -109,11 +109,39 @@ function codexDue(now) {
   return now - bus.codexAt >= every - 1000;
 }
 
-async function readCodex() {
+async function readCodexOnce() {
   const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
     "-File", `${appHome()}/mods/nerdlab-usage/codex.ps1`, "-Root", codexRoot()], { timeout: 60000 });
   if (r.code !== 0) throw new Error((r.stderr || "Couldn't read Codex's sessions").trim().split(/\r?\n/)[0]);
   return JSON.parse(r.stdout);
+}
+
+// NERDLAB: codex.ps1 stays running (-Serve) while readings keep coming, so a reading
+// costs no new PowerShell and unchanged rollouts aren't read again. It answers a
+// request file with an answer file; it ends on its own once requests stop for
+// SERVE_IDLE (the app closed, or Codex isn't installed and readings are rare).
+const SERVE_IDLE = 3 * 60 * 1000;
+const serveDir = () => `${appHome()}/data/nerdlab-usage`;
+
+// `cx`: an async cx, for its sleep (mods have no setTimeout).
+async function readCodex(cx) {
+  if (window()?.platform !== "windows") return readCodexOnce();
+  const ask = `${serveDir()}/codex-ask.json`, out = `${serveDir()}/codex-out.json`;
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  await writeTextFile(ask, JSON.stringify({ id, until: Date.now() + SERVE_IDLE }), await readTextFile(ask).catch(() => null));
+  if (!bus.codexServer) {
+    bus.codexServer = exec("powershell", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+      "-File", `${appHome()}/mods/nerdlab-usage/codex.ps1`, "-Root", codexRoot(), "-Serve", serveDir()], { timeout: 24 * 3600 * 1000 })
+      .catch(() => null).finally(() => { bus.codexServer = null; });
+  }
+  // A first reading of many rollouts can take a while; a later one is quick.
+  for (const until = Date.now() + 45000; Date.now() < until; await cx.sleep(200)) {
+    try {
+      const answer = JSON.parse((await readTextFile(out)) ?? "null");
+      if (answer?.id === id) return answer.result;
+    } catch { /* being replaced: read again */ }
+  }
+  return readCodexOnce();
 }
 
 // Antigravity: the same quota reader the Nerds office uses (agy-quota.py), with this
@@ -158,7 +186,7 @@ function codexPanes() {
 
 // One reading for every copy at a time: Claude's (a small file) always, Codex's and
 // Antigravity's when due or asked.
-function poll(force = false) {
+function poll(cx, force = false) {
   return bus.inflight ??= (async () => {
     try {
       if (!bus.loaded) {
@@ -170,7 +198,7 @@ function poll(force = false) {
       const now = Date.now();
       if (force || codexDue(now)) {
         bus.codexAt = Date.now();
-        try { bus.codex = await readCodex(); bus.error = null; } catch (e) { bus.error = String(e?.message ?? e); }
+        try { bus.codex = await readCodex(cx); bus.error = null; } catch (e) { bus.error = String(e?.message ?? e); }
       }
       if (force || agyDue(now)) {
         bus.agyAt = Date.now();
@@ -222,7 +250,7 @@ export default class Usage extends View {
     if (checking()) return;
     cx.notify();
     cx.spawn(async (cx) => {
-      try { await poll(force); } catch { /* the next tick tries again */ }
+      try { await poll(cx, force); } catch { /* the next tick tries again */ }
       cx.notify();
     });
   }
@@ -262,8 +290,8 @@ export default class Usage extends View {
       }
     });
     watch(`${home()}/.claude/statusline`, "claude");
-    cx.spawn(async () => {
-      await poll(bus.codex === undefined || bus.agyAt == null).catch(() => {});
+    cx.spawn(async (cx) => {
+      await poll(cx, bus.codex === undefined || bus.agyAt == null).catch(() => {});
       if (bus.codex?.present) watch(codexRoot(), "codex");
     });
     cx.spawn(async () => {

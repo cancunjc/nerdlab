@@ -77,6 +77,9 @@ const awakeIn = (dock) => { const team = find(layout(), "team"); return (dock ==
 
 // A cx whose timers and tasks (and theirs, all the way down) land in `tasks`, to cancel them at once.
 // Timer ticks also skip while `awake()` is false, so two copies never overlap during a switch.
+// NERDLAB: repeating ticks (git scans, session reads, animations) also skip while the window is
+// minimized or hidden; one-shot timers still fire, so a walk or a hint always ends. Desk states
+// are tracked on render, not on a tick, so nothing that happens meanwhile is missed.
 function tracked(cx, tasks, awake) {
   const keep = (task) => {
     if (tasks.length > 200) tasks.splice(0, tasks.length, ...tasks.filter((x) => !x.is_done()));
@@ -85,8 +88,9 @@ function tracked(cx, tasks, awake) {
   };
   const wrap = (body) => (c) => body(tracked(c, tasks, awake));
   const tick = (body) => (c) => { if (awake()) return body(tracked(c, tasks, awake)); };
+  const shownTick = (body) => (c) => { if (window()?.visible !== false && awake()) return body(tracked(c, tasks, awake)); };
   const timer = {
-    every: (ms, body, opts) => keep(cx.timer.every(ms, tick(body), opts)),
+    every: (ms, body, opts) => keep(cx.timer.every(ms, shownTick(body), opts)),
     after: (ms, body, opts) => keep(cx.timer.after(ms, tick(body), opts)),
   };
   return new Proxy(cx, {

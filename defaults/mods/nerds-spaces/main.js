@@ -176,9 +176,10 @@ export default class Spaces extends View {
     this.renameError = null;
     this.lineNames = [];
     this.refreshMachines(cx);
-    cx.timer.every(15000, cx => this.refreshMachines(cx));
+    // NERDLAB: neither runs while the window is minimized or hidden (git and hc processes).
+    cx.timer.every(15000, cx => { if (window()?.visible !== false) this.refreshMachines(cx); });
     // Refresh only when the refs could have changed (see `due`).
-    cx.timer.every(250, (cx) => this.checkNew(cx));
+    cx.timer.every(250, (cx) => { if (window()?.visible !== false) this.checkNew(cx); });
   }
 
   checkNew(cx) {

@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, InputState, Input } from "gpui-base";
-import { panes, props, run, theme, home, layout, shared, setShared, appHome, readTextFile, writeTextFile } from "herdr";
+import { panes, props, run, theme, home, layout, shared, setShared, appHome, readTextFile, writeTextFile, window } from "herdr";
 import { agentOf, duckMood, duckWidth, mood } from "./duck.js";
 import { castSpecies, loadCast } from "./cutout.js"; // Nerds: cut-out cast
 
@@ -54,7 +54,8 @@ export default class CompanyPane extends View {
     if (!shared("nerds.cast")) cx.spawn(async () => { await loadCast(); }); // Nerds
     cx.timer.every(110, (cx) => {
       const p = this.me();
-      if (p?.status === "working") {
+      // NERDLAB: no animation frames while the window is minimized or hidden.
+      if (p?.status === "working" && window()?.visible !== false) {
         this.frame = (this.frame + 1) % 8;
         cx.notify();
       }
