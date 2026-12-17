@@ -90,7 +90,7 @@ pub fn open(need: Need, requests: async_channel::Receiver<Request>, cx: &mut App
 impl Setup {
     /// All discovery, version probes and connection handshakes run off the UI thread.
     fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.run("Connecting to the background core…", || Ok((None, None)), window, cx);
+        self.run("Connecting to herdr-core…", || Ok((None, None)), window, cx);
     }
 
     /// Runs `work` and reconnects off the UI thread, then applies the result once.
@@ -136,18 +136,18 @@ impl Setup {
     }
 
     fn install(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.run("Installing the background core…", || crate::core_bin::install().map(|bin| (Some(bin), None)), window, cx);
+        self.run("Installing herdr-core…", || crate::core_bin::install().map(|bin| (Some(bin), None)), window, cx);
     }
 
     fn update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.run("Updating the background core… your terminals keep running.", || crate::core_bin::update().map(|_| (None, None)), window, cx);
+        self.run("Updating herdr-core… your terminals keep running.", || crate::core_bin::update().map(|_| (None, None)), window, cx);
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if matches!(self.state, State::Busy(_)) { return; }
-        self.state = State::Busy("Choosing the core…");
+        self.state = State::Busy("Choosing herdr-core…");
         cx.notify();
-        let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Use this core".into()) });
+        let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Use this herdr-core".into()) });
         cx.spawn_in(window, async move |this, cx| {
             let paths = paths.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -155,7 +155,7 @@ impl Setup {
                 cx.notify();
                 let Ok(Ok(Some(paths))) = paths else { return; };
                 let Some(bin) = paths.into_iter().next() else { return; };
-                this.run("Checking the core…", move || choose_core(bin).map(|(bin, warning)| (Some(bin), warning)), window, cx);
+                this.run("Checking herdr-core…", move || choose_core(bin).map(|(bin, warning)| (Some(bin), warning)), window, cx);
             });
         })
         .detach();
@@ -182,33 +182,33 @@ impl Setup {
         match &self.need {
             Need::Install => (
                 match wsl {
-                    Some(d) => format!("NerdLab needs its background core in {d}"),
-                    None => "NerdLab needs its background core".into(),
+                    Some(d) => format!("NerdLab needs herdr-core in {d}"),
+                    None => "NerdLab needs herdr-core".into(),
                 },
                 match wsl {
-                    Some(d) => format!("The background core runs your terminals and agents, and keeps them alive when this window closes. NerdLab couldn't find it in WSL ({d})."),
-                    None => "The background core runs your terminals and agents, and keeps them alive when this window closes. NerdLab couldn't find it on this computer.".into(),
+                    Some(d) => format!("herdr-core runs your terminals and agents, and keeps them alive when this window closes. NerdLab couldn't find it in WSL ({d})."),
+                    None => "herdr-core runs your terminals and agents, and keeps them alive when this window closes. NerdLab couldn't find it on this computer.".into(),
                 },
                 format!("Install it for me puts it in {place} (with hc), like its own installer: {installer}"),
             ),
             Need::Connect(error) => (
-                wsl.map_or_else(|| "NerdLab can't connect to its background core".into(), |d| format!("NerdLab can't reach WSL ({d}) or its background core")),
+                wsl.map_or_else(|| "NerdLab can't connect to herdr-core".into(), |d| format!("NerdLab can't reach WSL ({d}) or its herdr-core")),
                 error.clone(),
                 "Once you've resolved this, try again.".into(),
             ),
             Need::Fix(Mismatch::TooOld { have, need }) => (
-                "NerdLab needs a newer background core".into(),
+                "NerdLab needs a newer herdr-core".into(),
                 format!("Yours is {have}; this NerdLab needs {need} or newer. Updating keeps your terminals running."),
                 "Or update it yourself: hc update".into(),
             ),
             Need::Fix(Mismatch::Missing(methods)) => (
-                "Herdr needs a newer herdr-core".into(),
-                format!("Your background core can't do everything this NerdLab needs ({}). Updating keeps your terminals running.", methods.join(", ")),
+                "NerdLab needs a newer herdr-core".into(),
+                format!("Your herdr-core can't do everything this NerdLab needs ({}). Updating keeps your terminals running.", methods.join(", ")),
                 "Or update it yourself: hc update".into(),
             ),
             Need::Fix(Mismatch::Newer { generation }) => (
-                "This NerdLab is older than its background core".into(),
-                format!("Your background core speaks a newer protocol (generation {generation}) than this NerdLab understands. Update NerdLab; your terminals keep running."),
+                "This NerdLab is older than your herdr-core".into(),
+                format!("Your herdr-core speaks a newer protocol (generation {generation}) than this NerdLab understands. Update NerdLab; your terminals keep running."),
                 format!("Update NerdLab: {APP_INSTALL}"),
             ),
         }
@@ -238,7 +238,7 @@ fn choose_core(bin: PathBuf) -> Result<(PathBuf, Option<String>), String> {
         crate::core_bin::version(&bin)
     };
     if version.is_none() {
-        return Err(format!("{} isn't a NerdLab core (it should answer `--version` with `hc …`)", bin.display()));
+        return Err(format!("{} isn't herdr-core (it should answer `--version` with `hc …`)", bin.display()));
     }
     let warning = settings::remember_core(&bin.to_string_lossy()).err().map(|e| format!("Cannot save settings: {e}"));
     Ok((bin, warning))
@@ -285,7 +285,7 @@ impl Render for Setup {
             Need::Fix(_) => div()
                 .flex()
                 .gap(px(10.0))
-                .child(button("update", "Update NerdLab core", true).when(!busy, |d| d.on_click(cx.listener(|this, _, w, cx| this.update(w, cx)))))
+                .child(button("update", "Update herdr-core", true).when(!busy, |d| d.on_click(cx.listener(|this, _, w, cx| this.update(w, cx)))))
                 .when(wsl, |d| d.child(button("use-windows", "Continue without WSL", false).when(!busy, |d| d.on_click(cx.listener(|this, _, _, cx| this.use_windows(cx)))))),
         };
         div()
