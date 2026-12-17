@@ -40,6 +40,20 @@ export function castSpecies(a, programSpecies = "crab") {
   const id = stored()[key]?.id ?? hashPick(key);
   return `cast:${id}:${programSpecies}`;
 }
+// The character this desk has now (its stored pick, else its stable default).
+export const castIdOf = (a) => stored()[castKey(a)]?.id ?? hashPick(castKey(a));
+// The person's pick for one desk: `id` null goes back to the automatic one.
+export function pickCast(a, id) {
+  const key = castKey(a);
+  if (!key) return false;
+  const map = { ...stored() };
+  if (id == null) delete map[key];
+  else if (CAST_IDS.includes(id)) map[key] = { id, at: Date.now(), own: true };
+  else return false;
+  setShared(KEY, map);
+  writeTextFile(file(), JSON.stringify(map, null, 2), null).catch(() => {});
+  return true;
+}
 // Sub-agents (interns) are not desks of their own: a stable pick from their address, repeats allowed.
 export const internSpecies = (address, programSpecies = "crab") => `cast:${hashPick(String(address ?? ""))}:${programSpecies}`;
 
@@ -58,13 +72,17 @@ export function assignCast() {
   const map = { ...stored() };
   let changed = false;
   const holder = new Map();
+  // A character picked from the agent menu is kept as it is (repeats allowed).
+  for (const k of live) if (map[k]?.own && CAST_IDS.includes(map[k].id)) holder.set(map[k].id, k);
   for (const k of [...live].sort((x, y) => (map[x]?.at ?? Infinity) - (map[y]?.at ?? Infinity))) {
+    if (map[k]?.own) continue;
     const id = map[k]?.id;
     if (!CAST_IDS.includes(id)) continue;
-    if (holder.has(id) && holder.size < CAST_IDS.length) { delete map[k]; continue; }
+    if (holder.has(id) && holder.size < CAST_IDS.length) { delete map[k]; changed = true; continue; }
     holder.set(id, k);
   }
   for (const k of live) {
+    if (map[k]?.own && CAST_IDS.includes(map[k].id)) continue;
     if (map[k] && CAST_IDS.includes(map[k].id) && holder.get(map[k].id) === k) continue;
     const free = CAST_IDS.filter((id) => !holder.has(id));
     const pool = free.length ? free : CAST_IDS;

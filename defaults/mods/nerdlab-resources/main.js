@@ -170,6 +170,9 @@ export default class Resources extends View {
     this.before = null;
     this.error = null;
     this.busy = false;
+    // NERDLAB: opened from an agent's right-click menu, the panel shows only that agent.
+    const p = props() ?? {};
+    this.focusAddress = typeof p.agent === "string" && p.agent ? p.agent : null;
     this.windows = window()?.platform === "windows";
     if (checking() || !this.windows) return;
     this.sample(cx);
@@ -229,8 +232,15 @@ export default class Resources extends View {
     const used = sys ? (sys.totalKb - sys.freeKb) * 1024 : 0;
     const total = sys ? sys.totalKb * 1024 : 0;
     const data = this.now ? measure(this.now, this.before) : null;
+    const focus = this.focusAddress;
+    const focusItem = focus && data ? data.groups.flatMap((g) => g.items).find((it) => it.address === focus) ?? null : null;
+    const shownGroups = data ? (focus ? data.groups.map((g) => {
+      const items = g.items.filter((it) => it.address === focus);
+      const cpu = items.reduce((n, it) => n + (it.cpu ?? 0), 0);
+      return { ...g, items, ws: items.reduce((n, it) => n + it.ws, 0), cpu, hasCpu: items.some((it) => it.cpu != null) };
+    }).filter((g) => g.items.length) : data.groups) : [];
     const usedPct = total ? Math.round((used / total) * 100) : 0;
-    const terminalsWs = data ? data.groups.reduce((n, g) => n + g.ws, 0) : 0;
+    const terminalsWs = data ? shownGroups.reduce((n, g) => n + g.ws, 0) : 0;
 
     const bar = (part, whole, color) => div().relative().w(70).flex_none().h(5).rounded(3).bg(t.hover).overflow_hidden()
       .child(div().absolute().top(0).left(0).h_full().rounded(3).bg(color).w(`${whole ? Math.min(100, (part / whole) * 100) : 0}%`));
@@ -258,12 +268,17 @@ export default class Resources extends View {
         .child(div().w(96).flex_none()))
       .children(g.items.map((item) => itemRow(g, item)));
 
+    const focusName = focusItem?.name ?? focus;
     const header = v_flex().flex_none().gap(6)
       .child(h_flex().items_center().gap(8)
-        .child(div().flex_1().font_semibold().text_size(14).child("Resources"))
+        .child(div().flex_1().min_w(0).truncate().font_semibold().text_size(14).child(focus ? `Resources · ${focusName}` : "Resources"))
+        .when(Boolean(focus), (el) => el.child(button(t, "res-show-all", "Show all", false, (_e, cx) => { this.focusAddress = null; cx.notify(); },
+          "Show every space and terminal")))
         .when(this.busy, (el) => el.child(div().text_size(11).text_color(t.dim).child("updating…"))))
       .child(div().text_size(11.5).text_color(t.dim)
-        .child("RAM (working set) and CPU of each space and terminal, with every process it started. Sleep frees a Claude agent and Wake resumes it."))
+        .child(focus
+          ? "RAM (working set) and CPU of this agent, with every process it started. Sleep frees a Claude agent and Wake resumes it."
+          : "RAM (working set) and CPU of each space and terminal, with every process it started. Sleep frees a Claude agent and Wake resumes it."))
       .when(Boolean(sys), (el) => el.child(h_flex().gap(10).items_center().text_size(11.5)
         .child(div().text_color(t.muted).child(`This computer: ${fmtMem(used)} of ${fmtMem(total)} used (${usedPct}%)`))
         .child(div().relative().flex_1().h(6).rounded(3).bg(t.hover).overflow_hidden()
@@ -274,8 +289,9 @@ export default class Resources extends View {
       .child(v_flex().id("res-list").size_full().overflow_y_scroll().gap(8)
         .when(Boolean(this.error), (el) => el.child(div().p(8).rounded(6).bg(t.raised).text_size(12).text_color(t.ansi1).child(`Couldn't read processes: ${this.error}`)))
         .when(!data && !this.error, (el) => el.child(div().py(18).text_center().text_size(12).text_color(t.dim).child("Reading processes…")))
-        .when(Boolean(data) && data.groups.length === 0, (el) => el.child(div().py(18).text_center().text_size(12).text_color(t.dim).child("No local terminals.")))
-        .children(data ? data.groups.map(groupBlock) : []))
+        .when(Boolean(data) && shownGroups.length === 0, (el) => el.child(div().py(18).text_center().text_size(12).text_color(t.dim)
+          .child(focus ? "No local processes for this agent." : "No local terminals.")))
+        .children(shownGroups.map(groupBlock)))
       .child(Scrollbar.vertical("res-list").absolute().inset_0());
 
     const footer = h_flex().flex_none().gap(8).items_center().text_size(11).text_color(t.dim)

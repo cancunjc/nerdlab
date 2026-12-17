@@ -12,6 +12,7 @@ import { Visitors, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, a pla
 // NERDLAB: a break walks to the cooler and back (ms each way); neighbours cheer a finished desk this long; tired after this much work.
 const BREAK_WALK = 2400, CHEER_MS = 7000, TIRED_MS = 2 * 3600000;
 import { Editor } from "./editor.js";
+import AgentMenu from "./agent-menu.js"; // NERDLAB: right-click menu for one agent
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
 import { snapshot, clashes, hire, agentTaskArgv } from "./crew.js";
 import { bootstrapWorktree } from "./worktree-setup.js";
@@ -19,6 +20,8 @@ import { planWalk } from "./walk.js"; // NERDLAB: walks around the other desks t
 
 // The figure editor, as a dialog; `space` opens it on that space's pick.
 const openFigures = (space) => openOverlay({ mod: "nerds-agents", kind: "dialog", frame: "none", width: 860, height: 640, props: { figures: true, ...(space ? { space } : {}) } });
+// NERDLAB: the right-click menu of one agent, at the pointer.
+const openAgentMenu = (address) => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 300, height: 330, props: { agentMenu: true, address } });
 
 // NERDLAB: timed walk segments for a break: each leg takes its share of BREAK_WALK, out and back.
 function timedWalk(legs, startAt) {
@@ -402,6 +405,7 @@ export default class Agents extends View {
   init(_props, cx) {
     if (props()?.needsYou || props()?.workload || props()?.today) return;
     if (props()?.sortMenu) return;
+    if (props()?.agentMenu) { this.agentMenu = new AgentMenu(cx); return; }
     if (props()?.figures) { this.editor = new Editor(cx); return; }
     // NERDLAB: a docked copy starts when it comes on screen and stops when it leaves (see awakeIn).
     const dock = props()?.dock;
@@ -933,9 +937,13 @@ export default class Agents extends View {
     });
   }
 
-  // A figure that opens the figure editor on its space when right-clicked.
+  // NERDLAB: right-click opens the agent menu (or the figure editor if it isn't a listed agent).
   figure(space, status, height, waited, id, k) {
-    return div().id(id).on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openFigures(space); })
+    return div().id(id).on_mouse_down("right", (_e, cx) => {
+      cx.stop_propagation();
+      if (agents().some((a) => a.address === k.address)) openAgentMenu(k.address);
+      else openFigures(space);
+    })
       .child(figureFor(space, status, height, waited, castSpecies(k, speciesOf(progOf(k)))));
   }
 
@@ -1756,6 +1764,7 @@ export default class Agents extends View {
     if (props()?.needsYou) return this.needsYou(t);
     if (props()?.workload) return this.workloadView(t);
     if (props()?.today) return this.todayView(t);
+    if (this.agentMenu) return this.agentMenu.render(cx);
     if (this.editor) return this.editor.render(cx);
     if (props()?.dock && !this.awake) return div(); // NERDLAB: the office's other, hidden copy idles
     const collapsed = props()?.dock !== "team" && narrow(); // NERDLAB: the Team panel is never the rail
@@ -1946,9 +1955,10 @@ export default class Agents extends View {
           cx.notify();
         })
         .on_click(() => run("pane.focus", { pane: a.pane }))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openAgentMenu(a.address); })
         .child(div().id(`agent-fold-${a.address}`)
-          .tooltip(`${a.program?.name ? `${a.program.name} · ` : ""}${a.status} · right-click to change figures`)
-          .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openFigures(a.space_name); })
+          .tooltip(`${a.program?.name ? `${a.program.name} · ` : ""}${a.status} · right-click for agent actions`)
+          .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openAgentMenu(a.address); })
           .when(subs.length > 0, el => el.on_click((_e, cx) => {
             cx.stop_propagation();
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
@@ -2053,7 +2063,15 @@ export default class Agents extends View {
     const stable = list.map((x) => x.address).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
     const seated = list.slice(0, pick.cols * pick.rows);
     const shownSet = new Set(seated.map((x) => x.address));
-    const order = stable.filter((x) => shownSet.has(x));
+    let order = stable.filter((x) => shownSet.has(x));
+    // NERDLAB: with All Spaces on, desks of the same space are filled next to each other,
+    // in the spaces list order (within a space, the same stable order as before).
+    if (allSpaces) {
+      const spaceById = new Map(seated.map((x) => [x.address, x.space]));
+      const spaceRank = new Map(spaces().map((s, i) => [s.id, i]));
+      const rankIn = (addr) => spaceRank.get(spaceById.get(addr)) ?? Number.MAX_SAFE_INTEGER;
+      order = [...order].sort((x, y) => rankIn(x) - rankIn(y) || x.localeCompare(y, undefined, { numeric: true }));
+    }
     // NERDLAB: the nerd on a break is drawn over the other desks (never hidden under them).
     const outAddr = this.out?.addr && breakers.includes(this.out.addr) && seated.some((x) => x.address === this.out.addr) ? this.out.addr : null;
     // macOS desktop grid: a fixed cols x rows grid of cells, one desk per cell. A dragged desk moves freely and lands in the
@@ -2269,8 +2287,8 @@ export default class Agents extends View {
           this.drag = { addr: a.address, pane: a.pane, dx: e.local_position?.x ?? 0, dy: e.local_position?.y ?? 0, sx: e.position.x, sy: e.position.y, moved: false };
         })
         .on_mouse_up("left", (_e, cx) => endDrag(cx))
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openFigures(a.space_name); })
-        .tooltip(`${a.program?.name ?? ""} · ${isUrge ? `idle for ${duration(waited)} · click to focus` : isSnooze ? `snoozing (${duration(waited)}) · click to focus` : a.status} · ${text}${allSpaces && a.space_name && text !== a.space_name ? ` [${a.space_name}]` : ""}${branch ? ` · ${branch}` : ""}${clTip ? ` · ${clTip}` : ""}${ctx ? ` · ${vitalsTip(ctx)}` : ""}${act.interns.length ? ` · ${act.interns.length} sub-agent${act.interns.length > 1 ? "s" : ""}` : ""}${act.jobs ? ` · ${act.jobs} shell job${act.jobs > 1 ? "s" : ""}${act.long ? ` (${act.long} over a minute)` : ""}` : ""} · drag to move`)
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openAgentMenu(a.address); })
+        .tooltip(`${a.program?.name ?? ""} · ${isUrge ? `idle for ${duration(waited)} · click to focus` : isSnooze ? `snoozing (${duration(waited)}) · click to focus` : a.status} · ${text}${allSpaces && a.space_name && text !== a.space_name ? ` [${a.space_name}]` : ""}${branch ? ` · ${branch}` : ""}${clTip ? ` · ${clTip}` : ""}${ctx ? ` · ${vitalsTip(ctx)}` : ""}${act.interns.length ? ` · ${act.interns.length} sub-agent${act.interns.length > 1 ? "s" : ""}` : ""}${act.jobs ? ` · ${act.jobs} shell job${act.jobs > 1 ? "s" : ""}${act.long ? ` (${act.long} over a minute)` : ""}` : ""} · drag to move · right-click for actions`)
         .child(seat)
         .child(div().h(below)); // NERDLAB: the desk's front below the box, so the cell's hit area covers the sheet
     });
