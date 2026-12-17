@@ -208,9 +208,11 @@ installs only when signed, while no agent works, or on the next start) and the U
 panel's Antigravity switch (its quota, read from Google), saved in shared
 `"nerdlab.privacy"` (`autoUpdates`, `antigravity`; `false` is off).
 More from the palette: Resources (RAM and CPU per space, `nerdlab-resources`);
-and Sleeping agents (`nerdlab-sleep`; its auto-sleep, off by default, puts Claude
+Sleeping agents (`nerdlab-sleep`; its auto-sleep, off by default, puts Claude
 agents nobody has looked at for a while to sleep in place, and opening their
-tab resumes them).
+tab resumes them); and Automations (`nerdlab-automations`: prompts for Claude Code
+or Codex on a schedule while the app is open, in shared
+`"nerdlab.automations"`, created off).
 `sheet-pane` draws pane headers. There is no
 status row; the agent count sits in the Agents heading (with how many need
 you when agents are grouped by space), and pane headers

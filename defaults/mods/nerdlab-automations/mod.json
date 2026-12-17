@@ -1,0 +1,3 @@
+{ "place": "none", "title": "Automations", "overlay": { "kind": "dialog", "width": 720, "height": 640 },
+  "palette": [{ "title": "Automations (scheduled prompts)", "command": "mod.open", "args": { "name": "nerdlab-automations" },
+    "words": "automations automatizaciones schedule scheduled cron programar horario tarea diaria nightly recurrente prompt claude codex" }] }

@@ -848,6 +848,16 @@
               "content": {
                 "mod": "nerdlab-updater"
               }
+            },
+            {
+              "id": "nerdlab-automations",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-automations"
+              }
             }
           ]
         },

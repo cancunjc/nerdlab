@@ -312,6 +312,16 @@
               "content": {
                 "mod": "nerdlab-updater"
               }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-automations",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-automations"
+              }
             }
           ]
         },
