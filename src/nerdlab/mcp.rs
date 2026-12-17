@@ -1,6 +1,7 @@
 //! `nerdlab mcp`: an MCP server on stdin/stdout, so Claude or another AI can
 //! drive the NerdLab window. It talks to the open window over the socket
-//! `herdr-app do` uses (src/control.rs), so it can do whatever that can.
+//! `herdr-app do` uses (src/control.rs), so it can do whatever that can, and
+//! reads and types into terminals through `hc` (NerdLab's own core session).
 
 use base64::Engine;
 use serde_json::{Value, json};
@@ -42,7 +43,7 @@ fn answer(line: &str) -> Option<Value> {
         "initialize" => Ok(json!({
             "protocolVersion": params.get("protocolVersion").and_then(Value::as_str).unwrap_or("2025-06-18"),
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "nerdlab", "version": env!("CARGO_PKG_VERSION") },
+            "serverInfo": { "name": "nerdlab", "version": super::VERSION },
             "instructions": MANUAL,
         })),
         "ping" => Ok(json!({})),
@@ -95,6 +96,31 @@ fn tools() -> Value {
             "inputSchema": none,
         },
         {
+            "name": "herdr_read",
+            "description": "Read a terminal's screen and the history above it, as text (hc read). Terminal ids (t7) come from herdr_ls.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "terminal": { "type": "string", "description": "The terminal: t7, its name, or machine/t7" },
+                    "lines": { "type": "integer", "description": "Lines of history above the screen (default 100, at most 2000)" },
+                },
+                "required": ["terminal"],
+            },
+        },
+        {
+            "name": "herdr_send",
+            "description": "Type text into a terminal and press Enter (hc send): a prompt for an agent, or a command for a shell. It waits for a person's unfinished draft and never answers an agent's dialog.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "terminal": { "type": "string", "description": "The terminal: t7, its name, or machine/t7" },
+                    "text": { "type": "string", "description": "What to type before Enter" },
+                    "only_if_idle": { "type": "boolean", "description": "Only type if the agent there is idle (default false)" },
+                },
+                "required": ["terminal", "text"],
+            },
+        },
+        {
             "name": "herdr_open_folder",
             "description": "Make a space in a folder on this computer and show it, opening NerdLab first if it is closed.",
             "inputSchema": {
@@ -117,6 +143,7 @@ fn call(name: &str, args: Value) -> Value {
         "herdr_status" => request(&json!({ "status": true })),
         "herdr_screenshot" => return screenshot(),
         "herdr_open_folder" => open_folder(&args),
+        "herdr_read" | "herdr_send" => return terminal_tool(name, &args),
         _ => Err(format!("unknown tool {name}")),
     };
     match reply {
@@ -163,6 +190,35 @@ fn screenshot() -> Value {
     }
 }
 
+/// `herdr_read` and `herdr_send`, through `hc`: its answer as text.
+fn terminal_tool(name: &str, args: &Value) -> Value {
+    let Some(terminal) = args.get("terminal").and_then(Value::as_str).filter(|t| !t.trim().is_empty()) else {
+        return text("terminal is required (an id like t7 from herdr_ls)", true);
+    };
+    let mut hc = crate::core_bin::command();
+    if name == "herdr_read" {
+        let lines = args.get("lines").and_then(Value::as_u64).unwrap_or(100).min(2000);
+        hc.args(["read", terminal, "--lines", &lines.to_string()]);
+    } else {
+        let Some(typed) = args.get("text").and_then(Value::as_str) else {
+            return text("text is required", true);
+        };
+        hc.arg("send");
+        if args.get("only_if_idle").and_then(Value::as_bool) == Some(true) {
+            hc.args(["--if", "idle"]);
+        }
+        hc.args([terminal, typed]);
+    }
+    match hc.stdin(std::process::Stdio::null()).output() {
+        Ok(out) if out.status.success() => {
+            let said = String::from_utf8_lossy(&out.stdout).trim_end().to_owned();
+            text(if said.is_empty() && name == "herdr_send" { "sent" } else { said.as_str() }, false)
+        }
+        Ok(out) => text(String::from_utf8_lossy(&out.stderr).trim(), true),
+        Err(e) => text(&format!("cannot run hc: {e}"), true),
+    }
+}
+
 fn open_folder(args: &Value) -> Result<Value, String> {
     let folder = args
         .get("folder")
@@ -198,7 +254,8 @@ mod tests {
         assert!(answer(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
         let list = ask(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#);
         let names: Vec<_> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["herdr_commands", "herdr_do", "herdr_ls", "herdr_status", "herdr_screenshot", "herdr_open_folder"]);
+        assert_eq!(names, ["herdr_commands", "herdr_do", "herdr_ls", "herdr_status", "herdr_screenshot", "herdr_read", "herdr_send", "herdr_open_folder"]);
+        assert_eq!(init["result"]["serverInfo"]["version"], crate::nerdlab::VERSION);
         assert_eq!(ask(r#"{"jsonrpc":"2.0","id":3,"method":"nope"}"#)["error"]["code"], -32601);
         assert_eq!(ask("not json")["error"]["code"], -32700);
     }
@@ -212,5 +269,10 @@ mod tests {
         assert_eq!(missing["result"]["isError"], true);
         let folder = ask(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"herdr_open_folder","arguments":{"folder":"no/such/folder/anywhere"}}}"#);
         assert_eq!(folder["result"]["isError"], true);
+        // No terminal, or nothing to type: refused before hc runs.
+        let read = ask(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"herdr_read","arguments":{}}}"#);
+        assert_eq!(read["result"]["isError"], true);
+        let send = ask(r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"herdr_send","arguments":{"terminal":"t1"}}}"#);
+        assert_eq!(send["result"]["isError"], true);
     }
 }
