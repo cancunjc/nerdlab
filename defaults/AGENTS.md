@@ -207,8 +207,8 @@ NerdLab's own background connections can be turned off: Auto-check in the
 installs only when signed, while no agent works, or on the next start) and the Usage
 panel's Antigravity switch (its quota, read from Google), saved in shared
 `"nerdlab.privacy"` (`autoUpdates`, `antigravity`; `false` is off).
-More from the palette:
-Sleeping agents (`nerdlab-sleep`; its auto-sleep, off by default, puts Claude
+More from the palette: Resources (RAM and CPU per space, `nerdlab-resources`);
+and Sleeping agents (`nerdlab-sleep`; its auto-sleep, off by default, puts Claude
 agents nobody has looked at for a while to sleep in place, and opening their
 tab resumes them).
 `sheet-pane` draws pane headers. There is no
