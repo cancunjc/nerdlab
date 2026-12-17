@@ -322,6 +322,16 @@
               "content": {
                 "mod": "nerdlab-automations"
               }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-accounts",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-accounts"
+              }
             }
           ]
         },

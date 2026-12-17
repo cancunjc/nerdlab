@@ -210,9 +210,13 @@ panel's Antigravity switch (its quota, read from Google), saved in shared
 More from the palette: Resources (RAM and CPU per space, `nerdlab-resources`);
 Sleeping agents (`nerdlab-sleep`; its auto-sleep, off by default, puts Claude
 agents nobody has looked at for a while to sleep in place, and opening their
-tab resumes them); and Automations (`nerdlab-automations`: prompts for Claude Code
+tab resumes them); Automations (`nerdlab-automations`: prompts for Claude Code
 or Codex on a schedule while the app is open, in shared
-`"nerdlab.automations"`, created off).
+`"nerdlab.automations"`, created off); and Claude accounts
+(`nerdlab-accounts`: a `CLAUDE_CONFIG_DIR` folder per account in
+`claude-accounts/` here; new local terminals get the chosen one and carry its
+id in the `nerdlab.account` label). Those folders link to `~/.claude`: never
+delete one recursively.
 `sheet-pane` draws pane headers. There is no
 status row; the agent count sits in the Agents heading (with how many need
 you when agents are grouped by space), and pane headers

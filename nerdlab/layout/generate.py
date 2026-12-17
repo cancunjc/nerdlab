@@ -45,6 +45,8 @@ Qué hace:
     releases de GitHub (comprueba al abrir y cada 10 min).
 12. `nerdlab-automations` (mod `nerdlab-automations`), de tamaño 0: prompts
     programados para Claude Code y Codex mientras la app está abierta.
+13. `nerdlab-accounts` (mod `nerdlab-accounts`), de tamaño 0: mantiene al día la
+    configuración de la cuenta de Claude elegida.
 Límite de la app: una opción "choice" admite de 2 a 6 valores.
 """
 import copy
@@ -56,7 +58,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "defaults" / "layouts" / "main.json"
 ICONS = REPO / "defaults" / "icons"
 OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # opciones propias, al final de "options"
-ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater", "nerdlab-automations")  # nodos propios
+ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater", "nerdlab-automations", "nerdlab-accounts")  # nodos propios
 TABS_ROW = "nerdlab-tabs-row"
 TRANSPARENT = "#00000000"
 
@@ -274,6 +276,8 @@ def main():
     row["children"].append({"id": "nerdlab-updater", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-updater"}})
     # 12. nerdlab-automations (sin tamaño): corre los prompts programados.
     row["children"].append({"id": "nerdlab-automations", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-automations"}})
+    # 13. nerdlab-accounts (sin tamaño): la configuración de la cuenta de Claude elegida.
+    row["children"].append({"id": "nerdlab-accounts", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-accounts"}})
 
     # 4. Glow (antes de reflejar, para que también cubra main-right).
     options["glow"] = glow_option()

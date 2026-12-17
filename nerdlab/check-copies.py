@@ -31,6 +31,7 @@ SAME = [
     ["nerdlab-worktree/worktree-setup.js", "nerdlab-merge/worktree-setup.js", "nerds-agents/worktree-setup.js"],
     ["nerdlab-git/sh.js", "sheet-tabs/sh.js"],
     ["nerds-agents/agy-quota.py", "nerdlab-usage/agy-quota.py"],
+    ["nerdlab-accounts/argv.js", "nerdlab-sleep/argv.js"],
 ]
 
 # Verbatim copies of an upstream mod file: copy -> original.

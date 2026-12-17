@@ -6,6 +6,7 @@
 
 import { div, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
+import { run, shared } from "herdr";
 import * as L from "./limits.js";
 import * as P from "./providers.js";
 
@@ -32,12 +33,22 @@ function windowRow(t, w, samples, now, mono) {
     .when(warn, (el) => el.child(div().pl(36).text_size(11).text_color(f.level === "out" ? t.ansi1 : t.ansi3).child(`⚠ ${f.line}`)));
 }
 
+// Claude's block: the account new agents use; a click opens Claude accounts (nerdlab-accounts).
+function accountButton(t) {
+  const a = shared("nerdlab.claude.accounts");
+  const name = a?.list?.find((x) => x.id === a.active)?.name ?? (a?.list?.length ? "System default" : "Accounts");
+  return div().id("pu-account").flex_none().max_w(140).truncate().px(6).py(1).rounded(4).border_1().border_color(t.border).cursor_pointer()
+    .text_size(10.5).text_color(t.muted).hover((s) => s.bg(t.hover)).tooltip("Claude accounts: which one new agents use")
+    .on_click(() => run("mod.open", { name: "nerdlab-accounts" })).child(name);
+}
+
 function providerBlock(t, p, samples, now, mono) {
   const meta = [p.plan, p.source, p.at ? `updated ${ago(p.at, now)}` : null].filter(Boolean).join(" · ");
   return v_flex().flex_none().gap(4).px(14).py(10).border_b(1).border_color(t.border)
     .child(h_flex().gap(8).items_center()
       .child(image(p.icon).size(16).flex_none())
-      .child(div().flex_1().font_semibold().text_size(13).child(p.name)))
+      .child(div().flex_1().font_semibold().text_size(13).child(p.name))
+      .when(p.id === "claude", (el) => el.child(accountButton(t))))
     .child(v_flex().gap(2).when(p.stale, (el) => el.opacity(0.45))
       .children(p.windows.map((w) => windowRow(t, w, samples, now, mono))))
     .child(div().truncate().text_size(11).text_color(p.stale ? t.ansi3 : t.dim).child(p.stale ? `stale · ${meta}` : meta));

@@ -1,5 +1,6 @@
 //! NerdLab additions that need Rust. Each hook in upstream code is marked `NERDLAB:`.
 
+pub mod accounts;
 pub mod awake;
 pub mod commands;
 pub mod desk_art;

@@ -17,8 +17,9 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, panes, terminals, agents, focused, exec, home, readTextFile,
+import { run, props, closeOverlay, theme, spaces, panes, terminals, agents, focused, exec, home, appHome, readTextFile,
   notify, openOverlay, checking, window, knownAgents, shared, setShared, nextCommand } from "herdr";
+import { inAccount } from "./argv.js";
 
 const SELF = "nerdlab-sleep";
 const RECORDS = "nerdlab.sleep.records";
@@ -172,7 +173,8 @@ async function prepare(addresses) {
     const tab = space?.tabs?.find((t) => t.id === a.tab);
     const folder = pane?.cwd ?? session.cwd ?? space?.folder ?? null;
     const title = a.pane_name || (tab?.named ? tab.name : null) || a.title || pane?.name || "Claude";
-    items.push({ agent: a, session: session.session, folder, title, spaceId: a.space, spaceName: a.space_name, status: a.status, term: session.term });
+    items.push({ agent: a, session: session.session, folder, title, spaceId: a.space, spaceName: a.space_name, status: a.status, term: session.term,
+      account: session.term.labels?.["nerdlab.account"] || null });
   }
   return { items, skipped };
 }
@@ -195,6 +197,7 @@ async function sleepItems(items, cx) {
         spaceName: item.spaceName,
         folder: item.folder,
         session: item.session,
+        account: item.account,
         sleptAt: Date.now(),
         memory,
       });
@@ -301,7 +304,7 @@ async function hibernate(item, minutes, cx) {
     const renamed = Boolean(tab && !tab.named && alone);
     saveRecords([{
       id, address: a.address, title: item.title, spaceId: item.spaceId, spaceName: item.spaceName,
-      folder: item.folder, session: item.session, sleptAt: Date.now(), memory,
+      folder: item.folder, session: item.session, account: item.account, sleptAt: Date.now(), memory,
       auto: true, idleMinutes: minutes, tabId: a.tab, placeholder, renamedTab: renamed,
     }, ...loadRecords()].slice(0, 100));
     // End it now (frees its memory at once, and Undo close can't bring back a stale copy).
@@ -322,7 +325,12 @@ async function hibernate(item, minutes, cx) {
 const recordArgv = async (record) => {
   const launchers = await knownAgents().catch(() => []);
   const launcher = launchers.find((a) => a.key === "claude")?.run;
-  return [...(launcher?.length ? launcher : ["claude"]), "--resume", record.session];
+  const argv = [...(launcher?.length ? launcher : ["claude"]), "--resume", record.session];
+  // Back in the Claude account it was using, if another one is chosen now (nerdlab-accounts).
+  const chosen = shared("nerdlab.claude.accounts")?.active ?? null;
+  if (record.account === undefined || record.account === chosen) return argv;
+  const windows = window()?.platform === "windows", slash = windows ? "\\" : "/";
+  return inAccount(argv, record.account ? [appHome(), "claude-accounts", record.account].join(slash) : null, windows);
 };
 
 // Resume an auto-slept agent where its placeholder is (the placeholder goes).
