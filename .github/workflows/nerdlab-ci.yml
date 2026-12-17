@@ -1,0 +1,74 @@
+name: nerdlab-ci
+
+# Pruebas de NerdLab en Windows en cada push a main (la rama local nerdlab) y en
+# cada pull request: copias en sync, sintaxis de los mods, cargo test y
+# `herdr-app check` de los mods propios. El ci.yml de upstream (Linux) queda
+# borrado en el fork; este tiene otro nombre para no chocar con el suyo.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  ZIG_VERSION: "0.16.0"
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Copies in sync
+        run: python -I nerdlab/check-copies.py
+
+      - name: Mod syntax
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem defaults/mods -Recurse -Filter *.js) {
+            node --check $f.FullName
+            if ($LASTEXITCODE -ne 0) { $bad++ }
+          }
+          if ($bad) { throw "$bad mod file(s) with syntax errors" }
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ci-windows-${{ env.RUST_TOOLCHAIN }}-zig${{ env.ZIG_VERSION }}
+
+      - name: Windows build dependencies
+        run: '"LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8'
+
+      - name: cargo test
+        run: .\nerdlab\build.ps1 -Test
+
+      - name: Check NerdLab's mods
+        run: |
+          $env:HERDR_APP_HOME = Join-Path $env:RUNNER_TEMP 'nerdlab-check-home'
+          $bad = 0
+          foreach ($mod in Get-ChildItem defaults/mods -Directory | Where-Object { $_.Name -like 'nerdlab-*' -or $_.Name -like 'nerds-*' }) {
+            .\target\debug\herdr-app.exe check $mod.FullName
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::$($mod.Name) failed its check"; $bad++ }
+          }
+          if ($bad) { throw "$bad mod(s) failed their check" }

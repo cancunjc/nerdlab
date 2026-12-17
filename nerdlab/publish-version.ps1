@@ -1,11 +1,17 @@
 # Publica una versión de NerdLab en GitHub. Es la UNICA forma de publicar
-# versiones (ver CLAUDE.md): actualiza VERSION, compila release + instalador,
-# commitea, crea el tag vX.Y.Z, empuja main y el tag, y sube la release.
+# versiones (ver CLAUDE.md): corre las pruebas, actualiza VERSION, compila
+# release + instalador, firma el manifiesto de actualizacion, commitea, crea el
+# tag vX.Y.Z, empuja main y el tag, y sube la release.
 #
 # Uso (desde cualquier sitio, en una rama nerdlab limpia):
 #   .\nerdlab\publish-version.ps1              # sube el patch: 1.0.0 -> 1.0.1
 #   .\nerdlab\publish-version.ps1 -Version 1.1.0
 #   .\nerdlab\publish-version.ps1 -SkipBuild   # solo si dist\ ya esta compilado
+#   .\nerdlab\publish-version.ps1 -SkipTests   # sin cargo test (ya pasaron en este commit)
+#
+# Requiere la clave de firma de actualizaciones (NERDLAB_UPDATE_KEY o
+# %USERPROFILE%\.nerdlab\update-signing.key, ver update-key.ps1): sin manifiesto
+# firmado, el updater de NerdLab no instala la release.
 #
 # Requiere GITHUB_PAT en el entorno para empujar sin pedir credenciales y crear
 # la release por API (si falta, el push usa Git Credential Manager y la release
@@ -15,7 +21,8 @@
 
 param(
     [string] $Version = "",
-    [switch] $SkipBuild
+    [switch] $SkipBuild,
+    [switch] $SkipTests
 )
 
 $ErrorActionPreference = 'Stop'
@@ -79,6 +86,21 @@ $notesPath = Join-Path $repo 'nerdlab\release-notes.md'
 $notes = [string][IO.File]::ReadAllText($notesPath)
 if (-not $notes.Trim()) { throw 'nerdlab\release-notes.md esta vacio.' }
 
+if (-not $env:NERDLAB_UPDATE_KEY -and -not (Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.nerdlab\update-signing.key'))) {
+    throw 'Falta la clave de firma de actualizaciones (NERDLAB_UPDATE_KEY o %USERPROFILE%\.nerdlab\update-signing.key; ver update-key.ps1).'
+}
+
+# Antes de tocar nada: las copias en sync y las pruebas (lo mismo que nerdlab-ci.yml).
+& python -I (Join-Path $PSScriptRoot 'check-copies.py')
+if ($LASTEXITCODE -ne 0) { throw 'Hay copias desincronizadas (ver arriba).' }
+if (-not $SkipTests) {
+    Write-Host 'Corriendo cargo test...'
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & (Join-Path $PSScriptRoot 'build.ps1') -Test } finally { $ErrorActionPreference = $prevEap }
+    if ($LASTEXITCODE -ne 0) { throw "cargo test fallo ($LASTEXITCODE); no se publica." }
+}
+
 $newText = [regex]::Replace($modText, '(pub const VERSION: &str = ")[0-9]+\.[0-9]+\.[0-9]+(";)', { param($m) $m.Groups[1].Value + $Version + $m.Groups[2].Value })
 [IO.File]::WriteAllText($modPath, $newText, [Text.UTF8Encoding]::new($false))
 
@@ -88,7 +110,9 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -ne 0) { throw "build-installer fallo ($LASTEXITCODE)" }
 }
 
-$assets = @('nerdlab.exe', 'nerdlab.exe.sha256', 'NerdLab-setup.exe', 'NerdLab-setup.exe.sha256')
+& (Join-Path $PSScriptRoot 'sign-update.ps1') -Version $Version -Dist (Join-Path $repo 'dist')
+
+$assets = @('nerdlab.exe', 'nerdlab.exe.sha256', 'NerdLab-setup.exe', 'NerdLab-setup.exe.sha256', 'nerdlab-update.txt', 'nerdlab-update.txt.sig')
 foreach ($f in $assets) {
     if (-not (Test-Path -LiteralPath (Join-Path $repo "dist\$f"))) { throw "Falta dist\$f; corre sin -SkipBuild." }
 }
@@ -131,13 +155,13 @@ if ($env:GITHUB_PAT) {
             $wc.Headers.Add('Content-Type', 'application/octet-stream')
             $null = $wc.UploadFile("https://uploads.github.com/repos/$repoSlug/releases/$($rel.id)/assets?name=$f", 'POST', $path)
         }
-        Write-Host "Release subida con los 4 assets."
+        Write-Host "Release subida con los $($assets.Count) assets."
     }
 } else {
-    Write-Host 'Sin GITHUB_PAT: la release y los assets los crea el workflow .github/workflows/release.yml al recibir el tag.'
+    Write-Host 'Sin GITHUB_PAT: la release y los assets los crea el workflow .github/workflows/nerdlab-release.yml al recibir el tag.'
 }
 
 Write-Host "Publicada NerdLab v$Version ($commit)."
 Write-Host "Release: $releaseUrl"
-Write-Host "Workflow: https://github.com/$repoSlug/actions/workflows/release.yml"
+Write-Host "Workflow: https://github.com/$repoSlug/actions/workflows/nerdlab-release.yml"
 Write-Host 'Recuerda: si esta version cambia lo que la app conecta a la red, actualiza privacy.html en gh-pages (ver CLAUDE.md).'

@@ -1,8 +1,14 @@
-name: release
+name: nerdlab-release
 
 # Un tag vX.Y.Z (que coincide con src/nerdlab/mod.rs VERSION) compila NerdLab en
 # Windows, firma con SignPath si hay secrets, arma el instalador con herdr-core
-# empaquetado y publica la release en GitHub y (si hay GITLAB_TOKEN) en GitLab.
+# empaquetado, firma el manifiesto de actualizacion (secret NERDLAB_UPDATE_KEY,
+# obligatorio: sin el, el updater rechaza la release) y publica la release en
+# GitHub y (si hay GITLAB_TOKEN) en GitLab.
+#
+# Se llama nerdlab-release.yml, no release.yml, a proposito: el release.yml de
+# upstream queda borrado en el fork, y un cambio suyo en un merge es un
+# conflicto modify/delete que se resuelve con `git rm`.
 on:
   push:
     tags: ["v*"]
@@ -139,6 +145,14 @@ jobs:
             "> Sin firma Authenticode (SignPath no configurado). Windows puede mostrar el aviso de SmartScreen." | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
           }
 
+      - name: Sign update manifest
+        env:
+          NERDLAB_UPDATE_KEY: ${{ secrets.NERDLAB_UPDATE_KEY }}
+        run: |
+          if (-not $env:NERDLAB_UPDATE_KEY) { throw "Falta el secret NERDLAB_UPDATE_KEY (ver nerdlab/update-key.ps1): sin manifiesto firmado el updater no instala la release" }
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          .\nerdlab\sign-update.ps1 -Version $v -Dist dist
+
       - name: Create GitHub release
         if: startsWith(github.ref_name, 'v')
         env:
@@ -148,7 +162,8 @@ jobs:
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) { gh release delete $tag -y }
           gh release create $tag --title "NerdLab $tag" --notes-file nerdlab/release-notes.md `
-            dist/nerdlab.exe dist/nerdlab.exe.sha256 dist/NerdLab-setup.exe dist/NerdLab-setup.exe.sha256
+            dist/nerdlab.exe dist/nerdlab.exe.sha256 dist/NerdLab-setup.exe dist/NerdLab-setup.exe.sha256 `
+            dist/nerdlab-update.txt dist/nerdlab-update.txt.sig
 
       - name: Check GitLab token
         id: gitlab
@@ -157,7 +172,7 @@ jobs:
         run: |
           if ($env:GITLAB_TOKEN) { "enabled=true" >> $env:GITHUB_OUTPUT } else { "enabled=false" >> $env:GITHUB_OUTPUT }
 
-      - name: Publish GitLab release (auto-update source)
+      - name: Publish GitLab release (mirror)
         if: startsWith(github.ref_name, 'v') && steps.gitlab.outputs.enabled == 'true'
         env:
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
@@ -168,8 +183,8 @@ jobs:
           $v = $tag.TrimStart("v")
           .\nerdlab\scripts\publish-gitlab.ps1 -Tag $tag -Version $v -BodyFile "nerdlab\release-notes.md" `
             -HostUrl $env:GITLAB_URL -Project $env:GITLAB_PROJECT `
-            -Files "dist\nerdlab.exe", "dist\nerdlab.exe.sha256", "dist\NerdLab-setup.exe", "dist\NerdLab-setup.exe.sha256"
+            -Files "dist\nerdlab.exe", "dist\nerdlab.exe.sha256", "dist\NerdLab-setup.exe", "dist\NerdLab-setup.exe.sha256", "dist\nerdlab-update.txt", "dist\nerdlab-update.txt.sig"
 
-      - name: Warn if GitLab release was skipped
+      - name: Note if GitLab release was skipped
         if: startsWith(github.ref_name, 'v') && steps.gitlab.outputs.enabled != 'true'
-        run: 'Write-Host "::warning::GITLAB_TOKEN no configurado: no se publico la release en GitLab (el auto-update la necesita)"'
+        run: 'Write-Host "GITLAB_TOKEN no configurado: no se publico la copia de la release en GitLab (el auto-update usa GitHub)"'
