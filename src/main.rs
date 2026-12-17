@@ -151,7 +151,7 @@ fn main() {
         None => {}
         Some("-h" | "--help" | "help") => return print!("{HELP}"),
         Some("--skill") => return print!("{}", include_str!("SKILL.md")),
-        Some("-V" | "--version" | "version") => return println!("nerdlab {}", env!("CARGO_PKG_VERSION")), // NERDLAB: own name
+        Some("-V" | "--version" | "version") => return println!("nerdlab {} (Herdr {})", nerdlab::VERSION, env!("CARGO_PKG_VERSION")), // NERDLAB: own name and version
         Some(other) => {
             eprint!("herdr-app: unknown argument {other:?}\n\n{HELP}");
             std::process::exit(2);

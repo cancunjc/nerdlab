@@ -106,7 +106,7 @@ pub fn set_core(version: Option<String>, managed: Option<String>) {
 }
 
 fn checks_app() -> Option<PathBuf> {
-    // NERDLAB: never update from releases.herdr.dev; nerdlab-updater does it from GitLab.
+    // NERDLAB: never update from releases.herdr.dev; nerdlab-updater does it from GitHub.
     if crate::nerdlab::privacy::upstream_updates_off() {
         return None;
     }

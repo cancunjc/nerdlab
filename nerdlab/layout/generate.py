@@ -42,7 +42,7 @@ Qué hace:
    agentes que te necesitan y reanudar Claude Code tras un reinicio.
 10. `nerdlab-sleep` (mod `nerdlab-sleep`), de tamaño 0: dormir/despertar agentes.
 11. `nerdlab-updater` (mod `nerdlab-updater`), de tamaño 0: auto-update desde las
-    releases de GitLab (comprueba al abrir y cada 6 h).
+    releases de GitHub (comprueba al abrir y cada 10 min).
 Límite de la app: una opción "choice" admite de 2 a 6 valores.
 """
 import copy
@@ -268,7 +268,7 @@ def main():
     row["children"].append({"id": "nerdlab-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-watch"}})
     # 10. nerdlab-sleep (sin tamaño): dormir y despertar agentes Claude Code (claude --resume).
     row["children"].append({"id": "nerdlab-sleep", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-sleep"}})
-    # 11. nerdlab-updater (sin tamaño): auto-update desde GitLab.
+    # 11. nerdlab-updater (sin tamaño): auto-update desde GitHub.
     row["children"].append({"id": "nerdlab-updater", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-updater"}})
 
     # 4. Glow (antes de reflejar, para que también cubra main-right).

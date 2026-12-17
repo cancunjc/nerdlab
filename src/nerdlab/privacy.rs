@@ -3,7 +3,7 @@
 //! NerdLab never sends anonymous usage reports to Herdr's telemetry server
 //! and never checks or downloads Herdr's updates (which would install the
 //! official app over the fork). NerdLab updates itself through its own
-//! updater mod (`nerdlab-updater`), which reads the fork's GitLab releases.
+//! updater mod (`nerdlab-updater`), which reads the fork's GitHub releases.
 
 /// True: never send reports to telemetry.herdr.dev (not even when built with
 /// `HERDR_APP_RELEASE`).

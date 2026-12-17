@@ -1,6 +1,6 @@
 # Firmar NerdLab con SignPath (Windows / Authenticode)
 
-El workflow `.github/workflows/release.yml` está preparado para firmar `nerdlab.exe`
+El workflow `.github/workflows/nerdlab-release.yml` está preparado para firmar `nerdlab.exe`
 y `NerdLab-setup.exe` con [SignPath](https://signpath.io) cuando estén configurados
 los secrets. Sin ellos, el workflow publica los binarios sin firmar y lo avisa en el
 resumen de la ejecución.
@@ -34,7 +34,8 @@ En `Settings → Secrets and variables → Actions` de `cancunjc/nerdlab`:
 | `SIGNPATH_ORGANIZATION_ID` | sí | ID de la organización en SignPath |
 | `SIGNPATH_PROJECT_SLUG` | no | por defecto `nerdlab` |
 | `SIGNPATH_SIGNING_POLICY_SLUG` | no | por defecto `test-signing`; usar `release-signing` cuando SignPath la apruebe |
-| `GITLAB_TOKEN` | no | token de GitLab para publicar también la release en GitLab (auto-update) |
+| `NERDLAB_UPDATE_KEY` | **sí** | clave que firma el manifiesto de actualización (`nerdlab-update.txt`): el contenido de `%USERPROFILE%\.nerdlab\update-signing.key` que crea `nerdlab\update-key.ps1`. Sin ella el workflow falla: el updater no instala releases sin firmar. No es de SignPath |
+| `GITLAB_TOKEN` | no | token de GitLab para publicar también una copia de la release en GitLab |
 
 En `Settings → Variables → Actions` (opcional, para GitLab):
 
@@ -43,8 +44,8 @@ En `Settings → Variables → Actions` (opcional, para GitLab):
 | `GITLAB_URL` | `https://gitlab.com` |
 | `GITLAB_PROJECT` | `cancunjc/nerdlab` |
 
-El proyecto GitLab debe ser **público** y tener el mismo código/tags que GitHub
-(el updater descarga `nerdlab.exe` y su `.sha256` desde sus release assets links).
+El proyecto GitLab debe ser **público** y tener el mismo código/tags que GitHub. El
+updater lee GitHub; GitLab solo sirve si alguien apunta su `updater.json` ahí.
 Si GitLab está en otro host, crear el proyecto con ese path o ajustar el workflow.
 
 ## 3. Cómo firma el release
@@ -58,9 +59,9 @@ Al pushear un tag `v*`:
 4. Si SignPath está configurado, firma también el instalador
    (`artifact-configuration-slug: nerdlab-installer`).
 5. Calcula `nerdlab.exe.sha256` y `NerdLab-setup.exe.sha256` **de los archivos finales**.
-6. Crea la release de GitHub con los cuatro assets.
-7. Si existe `GITLAB_TOKEN`, publica la misma release en GitLab con esos assets para
-   que la consuma el auto-update.
+6. Escribe y firma `nerdlab-update.txt` (`nerdlab\sign-update.ps1`, secret `NERDLAB_UPDATE_KEY`).
+7. Crea la release de GitHub con los seis assets.
+8. Si existe `GITLAB_TOKEN`, publica una copia de la release en GitLab con esos assets.
 
 La primera vez con SignPath usar `SIGNPATH_SIGNING_POLICY_SLUG=test-signing` para
 probar el circuito completo; cuando SignPath apruebe la política de release, cambiar
