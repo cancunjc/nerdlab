@@ -12,7 +12,11 @@ const LINES = "200";
 const ASK = "On stdin is the end of a terminal on Windows: the commands someone ran and what they printed. "
   + "Explain why the last command failed (or what the last error means) and how to fix it; if nothing failed, say briefly what the output says. "
   + "Be brief and concrete: the cause first, then the fix, with the exact command when there is one. "
-  + "You may read files in the current folder, but do not change or run anything. Answer in Spanish, in Markdown.";
+  + "You may read files in the current folder, but do not change or run anything.";
+// The answer comes in the person's first preferred Windows language (Settings > Language), else the
+// display language, in Markdown.
+const LANGUAGE = "' Answer in ' + $(try { [Globalization.CultureInfo]::GetCultureInfo((Get-WinUserLanguageList)[0].LanguageTag).EnglishName } "
+  + "catch { (Get-UICulture).EnglishName }) + ', in Markdown.'";
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const message = (e) => String(e?.message ?? e).trim().split(/\r?\n/).pop();
 
@@ -41,7 +45,7 @@ export default class Explain extends View {
         const file = `${home()}/AppData/Local/Temp/nerdlab-explain-${Date.now()}.txt`;
         await writeTextFile(file, read.stdout, null);
         const ps = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
-          + `$f = ${quote(file)}; try { Get-Content -Raw -Encoding UTF8 -LiteralPath $f | claude -p --model sonnet ${quote(ASK)} } `
+          + `$f = ${quote(file)}; try { Get-Content -Raw -Encoding UTF8 -LiteralPath $f | claude -p --model sonnet (${quote(ASK)} + ${LANGUAGE}) } `
           + "finally { Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue }";
         const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-Command", ps], { cwd: this.cwd ?? undefined, timeout: 240000 });
         if (r.code !== 0 || !r.stdout.trim()) throw new Error(r.stderr || r.stdout || "claude -p gave no answer");
