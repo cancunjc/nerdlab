@@ -4,8 +4,16 @@
 // session id, folder, title and how much memory it used. Waking opens a tab in
 // the same space (or a new one in that folder) with `claude --resume <session>`.
 // The watcher block (size 0, always shown) listens to the palette commands:
-//   sleepAgent, sleepTab, sleepSpace, open.
+//   sleepAgent, sleepTab, sleepSpace, open, sleepRequested (nerdlab-resources).
 // Overlay roles: panel (the list of sleeping agents) and confirm (busy agents).
+//
+// Auto-sleep (idea from Orca's agent hibernation, stablyai/orca, MIT; written
+// anew), off by default, set in the Sleeping agents panel: a Claude Code agent
+// that finished its turn, isn't pinned, has no live sub-agents, and whose tab
+// nobody has looked at for N minutes (default 30) is put to sleep in place: a
+// placeholder pane (role "placeholder") takes its spot, and when its tab is
+// shown again the watcher resumes it there with claude --resume. Only sessions
+// whose transcript exists are slept, so the resume has something to load.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
@@ -15,7 +23,36 @@ import { run, props, closeOverlay, theme, spaces, panes, terminals, agents, focu
 const SELF = "nerdlab-sleep";
 const RECORDS = "nerdlab.sleep.records";
 const CLAUDE_LABEL = "nerdlab.claude";
+const REQUEST = "nerdlab.sleep.request";
+const AUTO = "nerdlab.sleep.auto";
+// Minutes the −/+ buttons step through (1 minute to 24 hours).
+const STEPS = [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1080, 1440];
+const AUTO_CHECK_EVERY = 30; // seconds between auto-sleep checks
 const bus = globalThis[Symbol.for("nerdlab.sleep")] ??= { busy: false };
+bus.active ??= new Map(); // address -> last time it was working, waiting, shown or focused
+bus.waking ??= new Set(); // record ids being woken in place
+bus.failed ??= new Set(); // addresses whose placeholder couldn't be made: not tried again
+
+function loadAuto() {
+  const live = shared(AUTO);
+  if (live && typeof live === "object") return live;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(AUTO) ?? "null"); } catch {}
+  const value = { enabled: Boolean(saved?.enabled), minutes: STEPS.includes(saved?.minutes) ? saved.minutes : 30 };
+  setShared(AUTO, value);
+  return value;
+}
+function saveAuto(value) {
+  setShared(AUTO, value);
+  try { localStorage.setItem(AUTO, JSON.stringify(value)); } catch {}
+}
+const pause = (cx, ms) => new Promise((resolve) => cx.timer.after(ms, () => resolve()));
+const fmtMinutes = (m) => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`);
+
+// Tabs on screen now: the shown tab of the shown space.
+function shownTabs() {
+  return new Set(spaces().filter((s) => s.active).map((s) => s.tabs?.find((t) => t.active)?.id).filter(Boolean));
+}
 
 const labelValue = (term, key) => {
   const labels = term?.labels;
@@ -30,6 +67,9 @@ function savedSession(term) {
     return value && /^[0-9a-f-]{36}$/i.test(value.session ?? "") ? value : null;
   } catch { return null; }
 }
+
+// Closed but kept a minute for Undo close (src/nerdlab/app_window.rs): not running any more.
+const isParked = (term) => Boolean(labelValue(term, "nerdlab.closed")) && !labelValue(term, "herdr.space");
 
 function isClaudeForeground(fg) {
   return Boolean(fg) && (/^claude(\.exe)?$/i.test(fg.name ?? "")
@@ -173,6 +213,167 @@ async function sleepItems(items, cx) {
   }
 }
 
+// Which of these Claude sessions have a transcript under <config>/projects (what --resume loads).
+async function withTranscript(sessions, configDir) {
+  const ids = sessions.filter((s) => /^[0-9a-f-]{36}$/i.test(s));
+  if (!ids.length) return new Set();
+  const dir = configDir || `${home()}/.claude`;
+  try {
+    if (window()?.platform === "windows") {
+      const list = ids.map((s) => `'${s}'`).join(",");
+      const r = await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+        `foreach ($s in @(${list})) { if (Test-Path -Path (Join-Path '${dir.replace(/'/g, "''")}' "projects\\*\\$s.jsonl")) { $s } }`], { timeout: 15000 });
+      return new Set((r.stdout ?? "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean));
+    }
+    const r = await exec("sh", ["-c", `for s in "$@"; do ls "$0"/projects/*/"$s".jsonl >/dev/null 2>&1 && echo "$s"; done`, dir, ...ids], { timeout: 15000 });
+    return new Set((r.stdout ?? "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean));
+  } catch { return new Set(); }
+}
+
+// Remember who's active: working or waiting agents and agents on screen reset their idle clock.
+function trackActivity() {
+  const now = Date.now();
+  const shown = shownTabs();
+  for (const a of agents()) {
+    if (a.address.includes("/")) continue;
+    if (a.status === "working" || a.status === "blocked" || a.focused || shown.has(a.tab) || !bus.active.has(a.address)) {
+      bus.active.set(a.address, now);
+    }
+  }
+}
+
+// Agents that may sleep now (see the header for the rules).
+function autoCandidates(minutes) {
+  const now = Date.now();
+  const shown = shownTabs();
+  const live = terminals();
+  // Automations that continue their last session need that terminal (nerdlab-automations).
+  const automations = shared("nerdlab.automations");
+  const reused = new Set((Array.isArray(automations) ? automations : []).filter((x) => x?.enabled && x.reuse).map((x) => x.lastTerminal));
+  return agents().filter((a) => {
+    if (reused.has(a.address)) return false;
+    if (a.address.includes("/") || a.pinned || a.focused || shown.has(a.tab) || bus.failed.has(a.address)) return false;
+    if (a.status !== "done" && a.status !== "idle") return false;
+    if (!isClaudeAgent(a)) return false;
+    if (live.some((t) => t.parent === a.address && t.state === "live")) return false;
+    const since = Math.max(bus.active.get(a.address) ?? now, a.since ?? 0);
+    return now - since >= minutes * 60e3;
+  });
+}
+
+async function autoSleep(cx) {
+  const auto = loadAuto();
+  if (!auto.enabled || bus.busy) return;
+  const candidates = autoCandidates(auto.minutes);
+  if (!candidates.length) return;
+  const { items } = await prepare(candidates.map((a) => a.address));
+  const resumable = await withTranscript(items.map((x) => x.session));
+  // Check again: one may have started working or been shown while we looked.
+  const still = new Set(autoCandidates(auto.minutes).map((a) => a.address));
+  const ready = items.filter((x) => resumable.has(x.session) && still.has(x.agent.address));
+  for (const item of ready) await hibernate(item, auto.minutes, cx);
+}
+
+// Put one agent to sleep in place: a placeholder pane takes its spot in the tab.
+async function hibernate(item, minutes, cx) {
+  if (bus.busy) return;
+  bus.busy = true;
+  try {
+    const a = item.agent;
+    const space = spaces().find((s) => s.id === a.space);
+    const tab = space?.tabs?.find((t) => t.id === a.tab);
+    const memory = await memoryOf(item.term?.foreground?.pid ?? item.term?.pid);
+    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const before = new Set(panes().filter((p) => p.mod === SELF).map((p) => p.pane));
+    run("pane.split", { direction: "right", pane: a.pane, mod: SELF, props: { role: "placeholder", id } });
+    // Mods see the new pane once the app publishes it: wait for it (up to 2 s).
+    let placeholder = null;
+    for (let i = 0; i < 20 && !placeholder; i++) {
+      await pause(cx, 100);
+      placeholder = panes().find((p) => p.mod === SELF && p.tab === a.tab && !before.has(p.pane))?.pane ?? null;
+    }
+    if (!placeholder) {
+      bus.failed.add(a.address); // don't split it again on every check
+      notify({ title: "Couldn't sleep an idle agent", body: `${item.title}: no room for its placeholder.`, level: "warning", timeout: 5000 });
+      return;
+    }
+    const alone = (tab?.panes ?? 2) <= 1;
+    const renamed = Boolean(tab && !tab.named && alone);
+    saveRecords([{
+      id, address: a.address, title: item.title, spaceId: item.spaceId, spaceName: item.spaceName,
+      folder: item.folder, session: item.session, sleptAt: Date.now(), memory,
+      auto: true, idleMinutes: minutes, tabId: a.tab, placeholder, renamedTab: renamed,
+    }, ...loadRecords()].slice(0, 100));
+    // End it now (frees its memory at once, and Undo close can't bring back a stale copy).
+    run("terminal.kill", { terminal: a.address });
+    run("pane.close", { pane: a.pane });
+    if (renamed) run("tab.rename", { id: a.tab, name: `💤 ${item.title}` });
+    notify({
+      title: `Slept ${item.title}`,
+      body: `Idle for ${fmtMinutes(minutes)}${memory ? `, about ${fmtMb(memory)} freed` : ""}. It resumes when you open its tab.`,
+      timeout: 5000,
+    });
+    cx?.notify?.();
+  } finally {
+    bus.busy = false;
+  }
+}
+
+const recordArgv = async (record) => {
+  const launchers = await knownAgents().catch(() => []);
+  const launcher = launchers.find((a) => a.key === "claude")?.run;
+  return [...(launcher?.length ? launcher : ["claude"]), "--resume", record.session];
+};
+
+// Resume an auto-slept agent where its placeholder is (the placeholder goes).
+async function wakeInPlace(record, cx) {
+  if (bus.waking.has(record.id)) return;
+  bus.waking.add(record.id);
+  try {
+    const argv = await recordArgv(record);
+    if (!panes().some((p) => p.pane === record.placeholder)) return;
+    run("pane.focus", { pane: record.placeholder });
+    run("terminal.open", { argv, folder: record.folder ?? undefined, place: "right", name: record.title });
+    run("pane.close", { pane: record.placeholder });
+    if (record.renamedTab) run("tab.rename", { id: record.tabId, name: "" });
+    saveRecords(loadRecords().filter((r) => r.id !== record.id));
+    cx?.notify?.();
+  } finally {
+    bus.waking.delete(record.id);
+  }
+}
+
+// Placeholders no record points to any more (dismissed, resumed elsewhere, or made by a
+// sleep that failed half-way) close themselves once seen twice in a row. Closing a tab's
+// last pane would close the tab (or ask to close the space), so a placeholder alone in its
+// tab closes that tab only when its space has others, and otherwise stays.
+function sweepPlaceholders() {
+  if (bus.busy || bus.waking.size) return;
+  const wanted = new Set(loadRecords().map((r) => r.placeholder).filter(Boolean));
+  const all = panes();
+  const stray = all.filter((p) => p.mod === SELF && !wanted.has(p.pane));
+  const previous = bus.stray ?? new Set();
+  bus.stray = new Set(stray.map((p) => p.pane));
+  for (const p of stray) {
+    if (!previous.has(p.pane)) continue;
+    if (all.some((q) => q.tab === p.tab && q.pane !== p.pane)) { run("pane.close", { pane: p.pane }); continue; }
+    const space = spaces().find((s) => s.tabs?.some((t) => t.id === p.tab));
+    if ((space?.tabs?.length ?? 0) > 1) run("tab.close", { id: p.tab, confirmed: true });
+  }
+}
+
+// Auto-slept agents whose tab is on screen again wake where they were.
+function wakeShown(cx) {
+  const records = loadRecords().filter((r) => r.placeholder);
+  if (!records.length) return;
+  const shown = shownTabs();
+  const all = panes();
+  for (const record of records) {
+    const pane = all.find((p) => p.pane === record.placeholder);
+    if (pane && shown.has(pane.tab)) wakeInPlace(record, cx);
+  }
+}
+
 async function startSleep(scope, cx) {
   const { list } = liveAgents(scope);
   if (!list.length) {
@@ -184,7 +385,12 @@ async function startSleep(scope, cx) {
     notify({ title: "Nothing to sleep", body: "Only Claude Code agents can be resumed after sleep.", timeout: 3500 });
     return;
   }
-  const { items, skipped } = await prepare(list.map((a) => a.address));
+  await sleepAddresses(list.map((a) => a.address), scope, cx);
+}
+
+// Sleep these agents (by address): asks first when any is working or waiting.
+async function sleepAddresses(addresses, scope, cx) {
+  const { items, skipped } = await prepare(addresses);
   if (!items.length) {
     notify({ title: "Nothing to sleep", body: "No live Claude session to remember here.", timeout: 3500 });
     return;
@@ -204,14 +410,16 @@ async function startSleep(scope, cx) {
 }
 
 function openPanel() {
-  openOverlay({ mod: SELF, kind: "dialog", width: 560, height: 480, props: { role: "panel" } });
+  openOverlay({ mod: SELF, kind: "dialog", width: 580, height: 560, props: { role: "panel" } });
 }
 
 async function wake(record, cx) {
   if (!record?.session) return;
-  const launchers = await knownAgents().catch(() => []);
-  const launcher = launchers.find((a) => a.key === "claude")?.run;
-  const argv = [...(launcher?.length ? launcher : ["claude"]), "--resume", record.session];
+  if (record.placeholder && panes().some((p) => p.pane === record.placeholder)) {
+    await wakeInPlace(record, cx);
+    return;
+  }
+  const argv = await recordArgv(record);
   const space = spaces().find((s) => s.id === record.spaceId && !s.machine);
   if (space) {
     run("tab.new", { space: space.id, name: record.title, folder: record.folder, argv, focus: true });
@@ -233,6 +441,7 @@ export default class Sleep extends View {
     const p0 = props() ?? {};
     // `mod.open` without role props opens the overlay as the sleeping-agents panel too.
     this.role = p0.role ?? (p0.overlay ? "panel" : null);
+    if (this.role === "placeholder") return;
     if (!this.role) {
       if (checking()) return;
       loadRecords();
@@ -243,13 +452,32 @@ export default class Sleep extends View {
           else if (command === "sleepTab") await startSleep("tab", cx);
           else if (command === "sleepSpace") await startSleep("space", cx);
           else if (command === "open") openPanel();
+          else if (command === "sleepRequested") {
+            // Another mod (nerdlab-resources) names the agents in shared(REQUEST).
+            const request = shared(REQUEST);
+            setShared(REQUEST, null);
+            const addresses = Array.isArray(request?.addresses) ? request.addresses.map(String) : [];
+            if (addresses.length && Date.now() - Number(request.at ?? 0) < 30000) await sleepAddresses(addresses, "agent", cx);
+          }
         }
       });
+      loadAuto();
+      bus.owner = this;
+      let ticks = 0;
+      cx.timer.every(1000, (cx) => {
+        if (bus.owner !== this) return;
+        trackActivity();
+        wakeShown(cx);
+        if (++ticks % AUTO_CHECK_EVERY === 0) autoSleep(cx);
+      });
       cx.timer.every(5000, (cx) => {
+        if (bus.owner === this) sweepPlaceholders();
         const records = loadRecords();
         if (!records.length) return;
-        const liveSessions = new Set(terminals().map(savedSession).filter(Boolean).map((s) => s.session));
-        const kept = records.filter((r) => !liveSessions.has(r.session));
+        const liveSessions = new Set(terminals().filter((t) => t.state === "live" && !isParked(t))
+          .map(savedSession).filter(Boolean).map((s) => s.session));
+        // A just-slept agent's terminal can still look live for a moment.
+        const kept = records.filter((r) => Date.now() - r.sleptAt < 15000 || !liveSessions.has(r.session));
         if (kept.length !== records.length) { saveRecords(kept); cx.notify(); }
       });
       return;
@@ -283,7 +511,9 @@ export default class Sleep extends View {
           .when(Boolean(r.memory), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`~${fmtMb(r.memory)}`))))
         .child(div().text_size(11).text_color(t.dim).truncate()
           .child([r.spaceName, r.folder, `slept ${ago(r.sleptAt)}`].filter(Boolean).join(" · ")))
-        .child(div().text_size(10).text_color(t.dim).truncate().child(`session ${r.session}`)))
+        .child(div().text_size(10).text_color(t.dim).truncate().child([`session ${r.session}`,
+          r.auto ? `auto-slept after ${fmtMinutes(r.idleMinutes ?? 30)} idle${panes().some((p) => p.pane === r.placeholder) ? ", resumes when its tab is opened" : ""}` : null]
+          .filter(Boolean).join(" · "))))
       .child(button(t, `sleep-wake-${r.id}`, "Wake", true, (_e, cx) => { wake(r, cx); }))
       .child(button(t, `sleep-dismiss-${r.id}`, "Dismiss", false, (_e, cx) => {
         saveRecords(loadRecords().filter((x) => x.id !== r.id));
@@ -295,9 +525,10 @@ export default class Sleep extends View {
       })
       .size_full().p(14).gap(10).bg(t.popover).text_size(13).text_color(t.foreground)
       .child(h_flex().items_center().gap(8)
-        .child(div().flex_1().child(this.header(t, "Sleeping agents",
+        .child(div().flex_1().min_w(0).child(this.header(t, "Sleeping agents",
           "Closed to free memory. Wake starts Claude Code again with claude --resume in the same space and folder.")))
         .when(total > 0, (el) => el.child(div().px(7).py(2).rounded(5).bg(t.raised).text_size(11).text_color(t.ansi2).child(`~${fmtMb(total)} freed`))))
+      .child(this.renderAuto(t))
       .child(div().relative().flex_1().min_h(0)
         .child(v_flex().id("sleep-list").size_full().overflow_y_scroll().gap(7)
           .when(records.length === 0, (el) => el.child(div().py(18).items_center().text_center().text_size(12).text_color(t.dim)
@@ -307,6 +538,49 @@ export default class Sleep extends View {
       .child(h_flex().flex_none().justify_between().text_size(11).text_color(t.dim)
         .child(div().child("Wake reopens the agent in its space, or in a new space at that folder."))
         .child(button(t, "sleep-close", "Close", false, () => this.close())));
+  }
+
+  // Auto-sleep switch and idle time (stored with the records, shared by every copy).
+  renderAuto(t) {
+    const auto = loadAuto();
+    const at = STEPS.indexOf(auto.minutes);
+    const step = (by) => (_e, cx) => {
+      const next = STEPS[Math.max(0, Math.min(STEPS.length - 1, at + by))];
+      saveAuto({ ...auto, minutes: next });
+      cx.notify();
+    };
+    const small = (id, label, enabled, action) => div().id(id).size(22).flex().items_center().justify_center().rounded(5)
+      .border_1().border_color(t.border).text_size(13)
+      .when(enabled, (el) => el.cursor_pointer().text_color(t.foreground).hover((s) => s.bg(t.hover)).on_click(action))
+      .when(!enabled, (el) => el.text_color(t.dim))
+      .child(label);
+    return h_flex().id("sleep-auto").flex_none().gap(8).items_center().p(9).rounded(8).bg(t.raised)
+      .child(v_flex().flex_1().min_w(0).gap(2)
+        .child(div().text_size(12.5).font_medium().child("Auto-sleep idle agents"))
+        .child(div().text_size(11).text_color(t.dim).child(auto.enabled
+          ? `Claude Code agents that finished and sit in tabs you haven't opened for ${fmtMinutes(auto.minutes)} sleep in place; opening the tab resumes them.`
+          : "Off. When on, finished Claude Code agents in tabs you don't look at sleep after a while and resume when you open the tab.")))
+      .child(small("sleep-auto-less", "−", auto.enabled && at > 0, step(-1)))
+      .child(div().w(70).flex_none().text_center().text_size(12).text_color(auto.enabled ? t.foreground : t.dim).child(fmtMinutes(auto.minutes)))
+      .child(small("sleep-auto-more", "+", auto.enabled && at < STEPS.length - 1, step(1)))
+      .child(button(t, "sleep-auto-toggle", auto.enabled ? "On" : "Off", auto.enabled, (_e, cx) => {
+        saveAuto({ ...auto, enabled: !auto.enabled });
+        cx.notify();
+      }));
+  }
+
+  // The pane an auto-slept agent left: it wakes on its own when its tab is shown.
+  renderPlaceholder(t) {
+    const id = props()?.id;
+    const record = loadRecords().find((r) => r.id === id);
+    return v_flex().id("nerdlab-sleep-placeholder").size_full().items_center().justify_center().gap(8).p(20)
+      .bg(t.background).text_color(t.foreground)
+      .child(div().text_size(30).child("💤"))
+      .child(div().font_semibold().text_size(14).child(record ? `${record.title} is asleep` : "Nothing sleeping here"))
+      .child(div().text_size(12).text_color(t.dim).text_center().max_w(420).child(record
+        ? `Slept after ${fmtMinutes(record.idleMinutes ?? 30)} idle${record.memory ? `, about ${fmtMb(record.memory)} freed` : ""}. It resumes here with claude --resume.`
+        : "Its agent was resumed somewhere else. This pane closes by itself."))
+      .when(Boolean(record), (el) => el.child(button(t, "sleep-placeholder-wake", "Wake now", true, (_e, cx) => { wakeInPlace(record, cx); })));
   }
 
   renderConfirm(t, cx) {
@@ -340,6 +614,7 @@ export default class Sleep extends View {
     const t = theme();
     if (this.role === "panel") return this.renderPanel(t, cx);
     if (this.role === "confirm") return this.renderConfirm(t, cx);
+    if (this.role === "placeholder") return this.renderPlaceholder(t);
     return div().id("nerdlab-sleep-block").size(0);
   }
 }
