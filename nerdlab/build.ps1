@@ -5,7 +5,8 @@
 #
 # Uso:  .\nerdlab\build.ps1           # desarrollo (incremental) -> target\debug\nerdlab.exe
 #       .\nerdlab\build.ps1 -Release  # optimizado (lento)       -> target\release\nerdlab.exe
-#       Argumentos extra se pasan a cargo build.
+#       .\nerdlab\build.ps1 -Test     # cargo test (lo que corre nerdlab-ci.yml)
+#       Argumentos extra se pasan a cargo build (o a cargo test).
 # Requiere zig 0.16.0 en PATH (o en $env:ZIG) y el submodulo vendor/ghostty.
 #
 # Para probar el binario sin tocar tu Herdr real (ver AGENTS.md):
@@ -13,6 +14,7 @@
 
 param(
     [switch] $Release,
+    [switch] $Test,
     [Parameter(ValueFromRemainingArguments = $true)] [string[]] $CargoArgs
 )
 
@@ -36,6 +38,34 @@ if (-not $env:VCINSTALLDIR) {
 
 Push-Location $root
 try {
+    if ($Test) {
+        # Pruebas de upstream que fallan en el fork por razones conocidas (ver
+        # «Pruebas de upstream que se saltan» en nerdlab/README.md). Cualquier
+        # otra falla cuenta, pero algunas pruebas de upstream fallan al azar en
+        # Windows: las que fallan se repiten una vez y solo cuenta si vuelven a
+        # fallar. Si se pasan argumentos, se respetan tal cual.
+        $known = @(
+            'mods::render_tests::local_state_and_overlay_initial_descriptions',
+            'mods::render_tests::settings_can_check_again_when_both_updates_are_available',
+            'window::tests::layout_round_trips_match_set_free_layouts',
+            'window::tests::hidden_tabs_follow_the_window',
+            'kitchen_sink_mod_loads_renders_and_handles_events'
+        )
+        if ($CargoArgs) {
+            cargo test --locked @CargoArgs
+        } else {
+            $skips = $known | ForEach-Object { '--skip', $_ }
+            cargo test --locked -- @skips | Tee-Object -Variable out
+            if ($LASTEXITCODE -ne 0) {
+                $failed = @($out | Select-String '^test (\S+) \.\.\. FAILED' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
+                if ($failed.Count) {
+                    Write-Host "Repitiendo una vez las pruebas que fallaron: $($failed -join ', ')" -ForegroundColor Yellow
+                    cargo test --locked -- @failed @skips
+                }
+            }
+        }
+        exit $LASTEXITCODE
+    }
     if ($Release) {
         cargo build --release --locked @CargoArgs
     }

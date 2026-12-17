@@ -38,6 +38,29 @@ fn label<'a>(record: &'a Value, name: &str) -> Option<&'a str> {
     record.get("labels").and_then(|l| l.get(name)).and_then(Value::as_str).filter(|s| !s.is_empty())
 }
 
+/// When a parked terminal was closed (Unix seconds): it carries `LABEL` and
+/// is in no space any more. None for any other terminal.
+fn parked_since(record: &Value) -> Option<u64> {
+    let stamp = label(record, LABEL)?;
+    if label(record, "herdr.space").is_some() {
+        return None;
+    }
+    // A stamp that isn't a number still marks it parked; it ends at once.
+    Some(stamp.parse().unwrap_or(0))
+}
+
+/// A parked terminal whose minute is over at `now`.
+fn expired(record: &Value, now: u64) -> bool {
+    parked_since(record).is_some_and(|t| t <= now.saturating_sub(GRACE.as_secs()))
+}
+
+/// Adds a close to the stack, forgetting the oldest beyond `KEEP`.
+fn remember(stack: &mut Vec<Closed>, closed: Closed) {
+    stack.push(closed);
+    let extra = stack.len().saturating_sub(KEEP);
+    stack.drain(..extra);
+}
+
 impl AppWindow {
     /// Called from `close_terminals` with the terminals a close is about to
     /// end: parks the running ones and returns the rest to end now.
@@ -55,12 +78,7 @@ impl AppWindow {
                 (a.clone(), id("herdr.space"), id("herdr.tab"))
             }).collect(),
         };
-        {
-            let mut stack = CLOSED.lock().unwrap();
-            stack.push(closed);
-            let extra = stack.len().saturating_sub(KEEP);
-            stack.drain(..extra);
-        }
+        remember(&mut CLOSED.lock().unwrap(), closed);
         let stamp = now().to_string();
         for address in park {
             // Off the tab first, or the window would adopt it straight back.
@@ -89,18 +107,17 @@ impl AppWindow {
     /// Every tick: awake while an agent works; end parked terminals past their minute.
     pub(super) fn nerdlab_tick(&mut self, cx: &mut Context<Self>) {
         crate::nerdlab::awake::set(self.live.values().any(|r| r.get("status").and_then(Value::as_str) == Some("working")));
-        let limit = now().saturating_sub(GRACE.as_secs());
-        let expired: Vec<String> = self.live.iter()
+        let now = now();
+        let over: Vec<String> = self.live.iter()
             .filter(|(a, r)| {
-                label(r, LABEL).and_then(|s| s.parse::<u64>().ok()).is_some_and(|t| t <= limit)
-                    && label(r, "herdr.space").is_none()
+                expired(r, now)
                     && self.model.pane_of(a).is_none()
                     && !self.changing_terminals.contains(*a)
                     && !self.closing_terminals.contains_key(*a)
             })
             .map(|(a, _)| a.clone())
             .collect();
-        for address in expired {
+        for address in over {
             self.kill_tree(&address, cx);
         }
     }
@@ -150,7 +167,7 @@ impl AppWindow {
     /// Brings back the last close whose terminals are still parked.
     fn nerdlab_reopen(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Result<usize, String> {
         let parked = |this: &Self, a: &str| {
-            this.live.get(a).is_some_and(|r| label(r, LABEL).is_some() && label(r, "herdr.space").is_none())
+            this.live.get(a).is_some_and(|r| parked_since(r).is_some())
                 && this.model.pane_of(a).is_none()
                 && !this.changing_terminals.contains(a)
                 && !this.closing_terminals.contains_key(a)
@@ -196,5 +213,49 @@ impl AppWindow {
             reopened += 1;
         }
         Ok(reopened)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(labels: Value) -> Value {
+        json!({ "labels": labels })
+    }
+
+    #[test]
+    fn parked_only_without_a_space() {
+        assert_eq!(parked_since(&record(json!({ LABEL: "100", "herdr.space": "" }))), Some(100));
+        assert_eq!(parked_since(&record(json!({ LABEL: "100" }))), Some(100));
+        // Brought back: the space label is set again.
+        assert_eq!(parked_since(&record(json!({ LABEL: "100", "herdr.space": "s1" }))), None);
+        assert_eq!(parked_since(&record(json!({ "herdr.space": "" }))), None);
+        assert_eq!(parked_since(&record(json!({ LABEL: "" }))), None);
+        assert_eq!(parked_since(&json!({})), None);
+    }
+
+    #[test]
+    fn expires_after_the_grace_minute() {
+        let parked = record(json!({ LABEL: "1000" }));
+        assert!(!expired(&parked, 1000));
+        assert!(!expired(&parked, 1000 + GRACE.as_secs() - 1));
+        assert!(expired(&parked, 1000 + GRACE.as_secs()));
+        // A broken stamp ends at once; a terminal in a space never does.
+        assert!(expired(&record(json!({ LABEL: "soon" })), 1));
+        assert!(!expired(&record(json!({ LABEL: "0", "herdr.space": "s1" })), u64::MAX));
+        // A clock before the stamp (it went back) doesn't end it early.
+        assert!(!expired(&parked, 10));
+    }
+
+    #[test]
+    fn remembers_the_last_closes() {
+        let mut stack = Vec::new();
+        for i in 0..KEEP + 3 {
+            remember(&mut stack, Closed { terminals: vec![(format!("t{i}"), None, None)] });
+        }
+        assert_eq!(stack.len(), KEEP);
+        assert_eq!(stack.first().unwrap().terminals[0].0, "t3");
+        assert_eq!(stack.last().unwrap().terminals[0].0, format!("t{}", KEEP + 2));
     }
 }

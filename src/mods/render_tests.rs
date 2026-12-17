@@ -610,8 +610,8 @@ fn shipped_initial_descriptions(cx: &mut TestAppContext) {
     let entries = staged.entries();
     let mut count = 0;
     for entry in &entries {
-        // NERDLAB: the nerds-* mods read files and run sh/python at start (agent setups, keys.json), which this fixture doesn't model
-        if entry.starts_with("mods/nerds-") {
+        // NERDLAB: the nerds-* and nerdlab-* mods read files and run sh/python/git at start, which this fixture doesn't model (CI runs `herdr-app check` on them)
+        if entry.starts_with("mods/nerds-") || entry.starts_with("mods/nerdlab-") {
             continue;
         }
         for populated in [false, true] {
