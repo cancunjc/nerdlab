@@ -7,7 +7,7 @@ NerdLab has no accounts, no telemetry, no analytics and no ads. It does not coll
 
 NerdLab only connects to other systems on its own in these cases:
 
-- Update check (gitlab.com): when it starts and every 6 hours, NerdLab asks its GitLab release page whether a newer version exists. Turn it off in the palette: "Check for NerdLab updates..." > Auto-check: Off.
+- Update check (github.com): when it starts and every 10 minutes, NerdLab asks its GitHub release list whether a newer version exists. A newer version is downloaded and only installed if it is signed by NerdLab; it restarts NerdLab when no agent is busy (or on the next start, if you pick Later). Turn the automatic checks off in the palette: "Check for NerdLab updates..." > Auto-check: Off.
 - Antigravity quota (Google): only if you are signed in to Google's Antigravity CLI, NerdLab uses that sign-in to read how much of your quota is left. Turn it off in the Usage panel: Antigravity: Off.
 
 Everything else (AI features through your own Claude Code, git push/pull, diagram and icon downloads, remote machines) only happens when you use that feature.
@@ -18,7 +18,7 @@ NerdLab no tiene cuentas, telemetría, analítica ni anuncios. No recopila, vend
 
 NerdLab solo se conecta por su cuenta en estos casos:
 
-- Buscar actualizaciones (gitlab.com): al abrir y cada 6 horas, NerdLab pregunta a su página de releases en GitLab si hay una versión nueva. Se apaga en la paleta: "Check for NerdLab updates..." > Auto-check: Off.
+- Buscar actualizaciones (github.com): al abrir y cada 10 minutos, NerdLab pregunta a su lista de releases en GitHub si hay una versión nueva. Una versión nueva se descarga y solo se instala si viene firmada por NerdLab; reinicia NerdLab cuando ningún agente está ocupado (o al siguiente arranque, si eliges Later). Las comprobaciones automáticas se apagan en la paleta: "Check for NerdLab updates..." > Auto-check: Off.
 - Cuota de Antigravity (Google): solo si iniciaste sesión en la CLI de Antigravity de Google, NerdLab usa esa sesión para leer cuánta cuota te queda. Se apaga en el panel Usage: Antigravity: Off.
 
 Todo lo demás (funciones de IA con tu propio Claude Code, git push/pull, descargas de diagramas e iconos, máquinas remotas) solo ocurre cuando usas esa función.

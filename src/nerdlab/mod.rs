@@ -10,6 +10,7 @@ pub mod migrate;
 pub mod notify;
 pub mod open;
 pub mod privacy;
+pub mod selfupdate;
 
 use std::path::PathBuf;
 
@@ -19,8 +20,9 @@ pub const VERSION: &str = "1.0.0";
 
 /// NerdLab's own arguments: `--open <folder>` (the Explorer's right-click
 /// menu) and `mcp` (an MCP server for AI agents). The exit code, or `None` for
-/// anything else. A plain launch, about to open the window, also starts the
-/// global key (`hotkey`).
+/// anything else. A plain launch, about to open the window, first installs an
+/// update left staged (`selfupdate`, then it exits), and starts the global key
+/// (`hotkey`).
 pub fn run(args: &[String]) -> Option<i32> {
     own_core();
     carry_old_home();
@@ -29,6 +31,14 @@ pub fn run(args: &[String]) -> Option<i32> {
         Some("--open") => open::run(args),
         Some("mcp") => Some(mcp::serve()),
         None => {
+            // Already open on this home: that window comes to the front, and this
+            // process (about to exit) must not stage, install or claim anything.
+            if crate::control::raise_running() {
+                return Some(0);
+            }
+            if home().is_some_and(|h| selfupdate::apply_staged(&h)) {
+                return Some(0);
+            }
             write_version();
             hotkey::start();
             None
@@ -59,17 +69,15 @@ fn carry_old_home() {
     }
 }
 
-/// The Windows installer bundles herdr-core under `<install>\\core` (herdr-core.exe,
-/// hc.exe, conpty). Put that folder first on PATH so `core_bin::find` picks it
-/// ahead of any other core; a `core` in settings.json still wins.
+/// The Windows installer bundles herdr-core under `<install>\\core\\<version>`
+/// (`<install>\\core` itself in the first installers). Put the newest first on
+/// PATH so `core_bin::find` picks it ahead of any other core; a `core` in
+/// settings.json still wins.
 fn use_bundled_core() {
     if !cfg!(windows) || cfg!(test) {
         return;
     }
-    let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|p| p.join("core"))) else { return };
-    if !dir.join("herdr-core.exe").is_file() {
-        return;
-    }
+    let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().and_then(|p| selfupdate::bundled_core(&p.join("core")))) else { return };
     let old = std::env::var_os("PATH").unwrap_or_default();
     let mut joined = dir.into_os_string();
     if !old.is_empty() {
@@ -81,7 +89,8 @@ fn use_bundled_core() {
 }
 
 /// Writes `%APPDATA%\\nerdlab\\nerdlab-version.json` for the updater mod
-/// (current NerdLab version, Herdr base version and this process's PID).
+/// (current NerdLab version, Herdr base version, this process's PID and exe, and
+/// whether NerdLab-setup.exe installed it: then updates go through the installer).
 fn write_version() {
     if cfg!(test) {
         return;
@@ -92,6 +101,7 @@ fn write_version() {
         "upstream": env!("CARGO_PKG_VERSION"),
         "pid": std::process::id(),
         "exe": std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned()),
+        "installer": selfupdate::from_installer(),
     });
     let _ = std::fs::create_dir_all(&home);
     let _ = std::fs::write(home.join("nerdlab-version.json"), text.to_string());
