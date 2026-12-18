@@ -29,9 +29,14 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $repoSlug = 'cancunjc/nerdlab'
 
+# git writes progress and warnings (such as "LF will be replaced by CRLF") to stderr. With
+# $ErrorActionPreference = 'Stop', Windows PowerShell turns each such line into a terminating error
+# (and stops git halfway, leaving index.lock behind), so only the exit code decides here.
 function Invoke-Git {
     $gitArgs = @($args | ForEach-Object { "$_" })
-    $out = & git -C $repo @gitArgs 2>&1
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { $out = & git -C $repo @gitArgs 2>&1 } finally { $ErrorActionPreference = $prevEap }
     if ($LASTEXITCODE -ne 0) {
         throw ("git " + ($gitArgs -join ' ') + " failed:`n" + (($out | ForEach-Object { "$_" }) -join "`n"))
     }
@@ -41,12 +46,17 @@ function Invoke-Git {
 function Push-Origin {
     param([string[]] $Refspecs)
     $env:GIT_TERMINAL_PROMPT = '0'
-    if ($env:GITHUB_PAT) {
-        $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("x-access-token:$($env:GITHUB_PAT)"))
-        $out = & git -C $repo -c "http.extraHeader=Authorization: Basic $b64" push origin @Refspecs 2>&1
-    } else {
-        $out = & git -C $repo push origin @Refspecs 2>&1
-    }
+    # git push reports to stderr even when it succeeds: see Invoke-Git.
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ($env:GITHUB_PAT) {
+            $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("x-access-token:$($env:GITHUB_PAT)"))
+            $out = & git -C $repo -c "http.extraHeader=Authorization: Basic $b64" push origin @Refspecs 2>&1
+        } else {
+            $out = & git -C $repo push origin @Refspecs 2>&1
+        }
+    } finally { $ErrorActionPreference = $prevEap }
     if ($LASTEXITCODE -ne 0) {
         throw ("git push failed:`n" + (($out | ForEach-Object { "$_" }) -join "`n"))
     }
