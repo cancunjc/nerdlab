@@ -49,6 +49,14 @@ const hiddenKey = (r) => `${r.address}@${r.since}`;
 const message = (e) => String(e?.message ?? e);
 // The terminal's name: the pane's own name, else its title (what the tab bar shows).
 const terminalOf = (a) => a.pane_name || a.title?.trim() || a.program?.name || a.app || "Agent";
+const terminalLabel = (term, key) => {
+  const labels = term?.labels;
+  if (!labels) return undefined;
+  if (Array.isArray(labels)) return labels.find((s) => String(s).startsWith(`${key}=`))?.slice(key.length + 1);
+  return labels[key];
+};
+// Terminals closed but kept a minute for Undo close (src/nerdlab/app_window.rs).
+const parkedNow = () => terminals().filter((t) => terminalLabel(t, "nerdlab.closed") && !terminalLabel(t, "herdr.space")).map((t) => t.address);
 
 // Reads a blocked agent's screen into its request (in place, so the list keeps its order); unchanged, nothing is written.
 async function readRequest(address) {
@@ -120,6 +128,7 @@ export default class Watch extends View {
     if (this.role) return;
     if (checking()) return;
     bus.owner = this;
+    bus.parked ??= new Set(parkedNow());
     cx.timer.every(TICK_MS, (cx) => this.tick(cx));
     cx.spawn(async (cx) => {
       for (;;) {
@@ -136,6 +145,15 @@ export default class Watch extends View {
     const all = agents();
     this.turns(all, cx);
     this.requests(all, cx);
+    const parked = parkedNow();
+    const fresh = parked.filter((a) => !bus.parked.has(a));
+    bus.parked = new Set(parked);
+    if (fresh.length && Date.now() - (bus.parkedAt ?? 0) > 1500) {
+      bus.parkedAt = Date.now();
+      const n = parked.length;
+      notify({ title: n === 1 ? "Terminal closed" : `${n} terminals closed`,
+        body: "Click to undo close (kept for a minute).", level: "info", timeout: 8000, action: { name: "nerdlab.reopen" } });
+    }
     if (Date.now() - bus.sessionsAt >= SESSIONS_EVERY) {
       bus.sessionsAt = Date.now();
       cx.spawn(async () => { try { await this.sessions(); } catch {} });

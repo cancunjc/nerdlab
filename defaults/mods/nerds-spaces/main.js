@@ -355,7 +355,7 @@ export default class Spaces extends View {
 
   menu(w) {
     // A popup is as tall as its items; height is only the most.
-    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 340, props: { tab: "space", target: { id: w.id } } });
+    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 430, props: { tab: "space", target: { id: w.id } } });
   }
 
   orderingDue(now) {
@@ -740,11 +740,23 @@ export default class Spaces extends View {
       changed = true;
     }
     if (changed) setShared("space.colors", kept);
+    const acct = shared("nerdlab.claude.accounts");
+    const acctName = acct?.list?.find((x) => x.id === acct.active)?.name ?? "System default";
+    const tool = (id, path, tip, action) => div().id(id).size(24).flex_none().flex().items_center().justify_center().rounded(5).cursor_pointer()
+      .hover(s => s.bg(t.hover)).tooltip(tip)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click(action).child(svg(path).size(13).text_color(t.muted));
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child(div().font_family(MONO).font_bold().text_size(10).text_color(t.dim).child("SPACES")))
-        .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => run("space.new")).child(plus(t.muted))))
+        .child(h_flex().gap(1).items_center()
+          .when(!collapsed, el => el
+            .child(tool("space-resources", "mods/nerdlab-resources/resources.svg", "Resources: RAM and CPU per space", () => run("mod.open", { name: "nerdlab-resources" })))
+            .child(tool("space-automations", "mods/workspace-chrome/clock.svg", "Automations: scheduled prompts", () => run("mod.open", { name: "nerdlab-automations" })))
+            .child(tool("space-accounts", "mods/nerdlab-accounts/user.svg", `Claude accounts: ${acctName}`, () => run("mod.open", { name: "nerdlab-accounts" })))
+            .child(tool("space-sessions", "mods/nerdlab-sessions/history.svg", "Recent sessions", () => run("mod.open", { name: "nerdlab-sessions" }))))
+          .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => run("space.new")).child(plus(t.muted)))))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always")
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.dragLine = null; this.overLine = null; cx.notify(); })
         .children(this.grouped(t, collapsed)));

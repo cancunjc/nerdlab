@@ -263,6 +263,16 @@ export default class Tabs extends View {
     const button = (id, icon, label, action, round = false, size = round ? 22 : 28) => div().id(id).size(size).flex_none().flex().items_center().justify_center()
       .rounded(round ? size / 2 : 6).when(round, el => el.bg(t.raised)).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
       .accessibility_label(label).tooltip(label).on_mouse_down("left", stop).on_click(action).child(icon);
+    const queued = Array.isArray(shared("nerdlab.queue")) ? shared("nerdlab.queue").length : 0;
+    const openQueue = () => openOverlay({ mod: "nerdlab-compose", props: { queue: true }, kind: "window", key: "nerdlab-queue", keep: true, width: 380, at: { x: 290, y: 60 } });
+    const compose = h_flex().id("tab-compose").relative().size(28).flex_none().items_center().justify_center().rounded(6)
+      .text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
+      .accessibility_label("Compose prompt").tooltip(queued ? `Prompt queue (${queued} queued) · right-click: Compose prompt` : "Compose prompt (Ctrl+Shift+G)")
+      .on_mouse_down("left", stop)
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); run("mod.open", { name: "nerdlab-compose" }); })
+      .on_click(() => { if (queued > 0) openQueue(); else run("mod.open", { name: "nerdlab-compose" }); })
+      .child(svg("mods/nerdlab-compose/compose.svg").size(15))
+      .when(queued > 0, el => el.child(div().absolute().top(0).right(0).min_w(13).h(13).px(3).rounded(7).bg(t.accent).text_color(t.accent_foreground).text_size(8.5).font_medium().items_center().justify_center().child(String(queued))));
     // A full-screen program that paints its own background (black, say) fills the sheet under the
     // active tab: the tab takes that color too, so it still reads as part of the sheet.
     const onSheet = allPanes.filter(p => p.tab === selected);
@@ -369,7 +379,8 @@ export default class Tabs extends View {
         .when(hiddenRight.length > 0, el => el.child(fade("right"))))
       .when(hiddenRight.length > 0, el => el.child(more("right", hiddenRight)))
       .child(div().h(TAB_HEIGHT).self_end().flex_none().flex().items_center()
-        .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 }))))
+        .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(15), "New tab", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 543 })))
+        .child(compose))
       .child(div().flex_1())
       .child(h_flex().h(TAB_HEIGHT).self_end().flex_none().items_center()
         .when(panelIcons && enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))

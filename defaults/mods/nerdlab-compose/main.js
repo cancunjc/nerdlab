@@ -17,7 +17,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, Scrollbar } from "gpui-base";
-import { props, closeOverlay, openOverlay, theme, focused, agents, terminals, run, shared, setShared, hc, exec, checking } from "herdr";
+import { props, closeOverlay, openOverlay, theme, focused, panes, agents, terminals, run, shared, setShared, hc, exec, checking } from "herdr";
 import { agentAt, deskNerd } from "./desk.js";
 
 const QUEUE = "nerdlab.queue"; // [{ id, terminal, text, label }], in order
@@ -43,8 +43,9 @@ export default class Compose extends View {
   init(_props, cx) {
     if (props()?.queue) return this.initQueue(cx);
     const f = focused();
-    this.terminal = f?.terminal ?? null;
-    this.cwd = f?.cwd ?? null;
+    this.terminal = typeof props()?.terminal === "string" ? props().terminal : f?.terminal ?? null;
+    const tp = this.terminal && this.terminal !== f?.terminal ? panes().find((p) => p.terminal === this.terminal) : null;
+    this.cwd = tp?.cwd ?? f?.cwd ?? null;
     this.handle = cx.focus_handle();
     const given = typeof props()?.text === "string" ? props().text : "";
     this.box = TextareaState.new({ placeholder: "Write a prompt. @ picks a file; Ctrl+Enter sends it.", ...(given ? { value: given } : {}) });

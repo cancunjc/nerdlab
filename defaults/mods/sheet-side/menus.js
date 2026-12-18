@@ -123,6 +123,8 @@ export class SidebarMenu {
     } });
     return [
       command("Rename", "square-pen", "space.rename"),
+      { label: "Automations...", icon: "clock", action: () => { closeOverlay(props().overlay); openOverlay({ mod: "nerdlab-automations", kind: "dialog", width: 720, height: 640, props: { space: id } }); } }, // NERDLAB: automations for this space
+      { label: "Resume Claude sessions", icon: "clock", action: () => { closeOverlay(props().overlay); run("nerdlab-watch.resume"); } }, // NERDLAB: resume sessions from the space menu
       { label: "Space icon…", icon: "square-pen", action: () => { closeOverlay(props().overlay); openOverlay({ mod: "nerdlab-space-icons", kind: "dialog", width: 460, height: 600, props: { space: id } }); } }, // NERDLAB: space icon picker
       ...(this.git ? [worktree("New worktree", "new"), worktree("Open worktree", "open")] : []),
       ...(this.git ? [{ label: "Worktree scripts…", icon: "square-pen", action: () => { closeOverlay(props().overlay); openOverlay({ mod: "nerdlab-worktree", kind: "dialog", width: 760, height: 640, props: { scripts: true, space: id } }); } }] : []), // NERDLAB: worktree setup/teardown scripts

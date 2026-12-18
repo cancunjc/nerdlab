@@ -255,6 +255,7 @@ export default class Automations extends View {
       });
       return;
     }
+    this.space = typeof props()?.space === "string" ? props().space : null; // opened from a space's menu
     this.handle = cx.focus_handle();
     this.handle.focus();
     this.step = "list";
@@ -286,6 +287,10 @@ export default class Automations extends View {
   edit(a, cx) {
     this.draft = JSON.parse(JSON.stringify(a ?? blank()));
     this.isNew = !a;
+    if (!a && this.space) {
+      const s = spaces().find((x) => x.id === this.space);
+      if (s) this.draft.target = { kind: "space", space: s.id, name: s.name };
+    }
     const d = this.draft;
     const field = (placeholder, value) => InputState.new({ placeholder, value: String(value ?? "") });
     this.inputs = {
@@ -401,13 +406,17 @@ export default class Automations extends View {
   }
 
   renderList(t) {
-    const list = load();
+    const all = load();
+    const space = this.space ? spaces().find((s) => s.id === this.space) : null;
+    const list = this.space ? all.filter((a) => a.target?.kind === "space" && a.target.space === this.space) : all;
     const runnerGone = !checking() && Date.now() - (bus.beat ?? 0) > 60e3;
     return v_flex().size_full().gap(10)
       .child(h_flex().flex_none().items_center().gap(8)
         .child(v_flex().flex_1().min_w(0).gap(2)
           .child(div().font_semibold().text_size(14).child("Automations"))
-          .child(div().text_size(11.5).text_color(t.dim).child("Prompts for Claude Code or Codex on a schedule, while NerdLab is open.")))
+          .child(div().text_size(11.5).text_color(t.dim).child(space
+            ? `Scheduled prompts for ${space.name}. New automations start in this space.`
+            : "Prompts for Claude Code or Codex on a schedule, while NerdLab is open.")))
         .child(this.button(t, "auto-new", "New automation", "primary", (cx) => this.edit(null, cx))))
       .when(Boolean(this.error), (el) => el.child(div().text_size(12).text_color(t.blocked).child(this.error)))
       .when(runnerGone, (el) => el.child(div().p(8).rounded(6).bg(t.raised).text_size(11.5).text_color(t.ansi3)
@@ -415,7 +424,7 @@ export default class Automations extends View {
       .child(div().relative().flex_1().min_h(0)
         .child(v_flex().id("auto-list").size_full().overflow_y_scroll().gap(8)
           .when(!list.length, (el) => el.child(v_flex().py(30).gap(6).items_center().text_color(t.dim)
-            .child(div().text_size(13).child("No automations yet."))
+            .child(div().text_size(13).child(space ? `No automations for ${space.name} yet.` : "No automations yet."))
             .child(div().text_size(11.5).child("For example: every weekday at 9, ask Claude to summarize yesterday's commits."))))
           .children(list.map((a) => this.row(t, a))))
         .child(Scrollbar.vertical("auto-list").absolute().inset_0()))

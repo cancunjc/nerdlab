@@ -199,6 +199,17 @@ export default class Tabs extends View {
       .children(box(t.raised, t.chrome, t.surface)).font_family(MONO).font_bold().text_size(11).text_color(t.muted)
       .hover(s => s.text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(glyph === "+" ? plus(t.accent) : glyph);
+    const queued = Array.isArray(shared("nerdlab.queue")) ? shared("nerdlab.queue").length : 0;
+    const openQueue = () => openOverlay({ mod: "nerdlab-compose", props: { queue: true }, kind: "window", key: "nerdlab-queue", keep: true, width: 380, at: { x: 290, y: 60 } });
+    const compose = h_flex().id("tab-compose").relative().size(28).flex_none().items_center().justify_center()
+      .children(box(t.raised, t.chrome, t.surface)).text_color(t.muted)
+      .hover(s => s.text_color(t.foreground))
+      .tooltip(queued ? `Prompt queue (${queued} queued) · right-click: Compose prompt` : "Compose prompt (Ctrl+Shift+G)")
+      .on_mouse_down("left", stop)
+      .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); run("mod.open", { name: "nerdlab-compose" }); })
+      .on_click(() => { if (queued > 0) openQueue(); else run("mod.open", { name: "nerdlab-compose" }); })
+      .child(svg("mods/nerdlab-compose/compose.svg").size(12))
+      .when(queued > 0, el => el.child(div().absolute().top(2).right(2).min_w(12).h(12).px(2).bg(t.accent).text_color(t.accent_foreground).font_family(MONO).font_bold().text_size(8).items_center().justify_center().child(String(queued))));
     const item = (c, i) => {
       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
       const program = lead?.program;
@@ -278,7 +289,8 @@ export default class Tabs extends View {
         .when(Boolean(d?.moved && shown[d.i]?.id === d.id), el => el.child(div().absolute().top(0).bottom(0)
           .left((d.ids.slice(0, d.i).reduce((a, id) => a + (this.widths[id] ?? 0) + 3 * z, 0) + d.dx) / z)
           .flex().items_center().child(item(shown[d.i], d.i))))))
-      .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
+      .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 543 })))
+      .child(compose)
       .child(div().flex_1().h_full())
       .when(Boolean(team), el => el.child(panelButton("team", "Team"))) // NERDLAB: Team panel
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files")))

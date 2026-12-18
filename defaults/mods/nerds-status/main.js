@@ -1,8 +1,15 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, focused, agents, theme, run, window, keys, setBadge, openOverlay, shared, setShared, home, appHome, exec, checking, readTextFile, writeTextFile, settings, layoutOptions, notify } from "herdr";
+import { spaces, panes, focused, agents, terminals, theme, run, window, keys, setBadge, openOverlay, shared, setShared, home, appHome, exec, checking, readTextFile, writeTextFile, settings, layoutOptions, notify } from "herdr";
 
 const MONO = "JetBrains Mono, Menlo, monospace";
+
+const terminalLabel = (term, key) => {
+  const labels = term?.labels;
+  if (!labels) return undefined;
+  if (Array.isArray(labels)) return labels.find((s) => String(s).startsWith(`${key}=`))?.slice(key.length + 1);
+  return labels[key];
+};
 
 async function ensureMusicHotkey(cx) {
   try {
@@ -302,6 +309,16 @@ export default class WorkspaceStatus extends View {
     }
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/nerds-status/${icon}.svg`).size(13)).child(text.toUpperCase());
     const pill = (color, text) => h_flex().gap(6).items_center().child(div().size(6).bg(color)).child(text.toUpperCase());
+    const acctStore = shared("nerdlab.claude.accounts");
+    const acctName = acctStore?.list?.find((x) => x.id === acctStore.active)?.name ?? "System default";
+    const autos = Array.isArray(shared("nerdlab.automations")) ? shared("nerdlab.automations") : [];
+    const running = autos.reduce((sum, a) => sum + (a.runs ?? []).filter((r) => r.result === "running").length, 0);
+    const waiting = autos.some((a) => (a.runs ?? []).some((r) => r.result === "running" && r.waiting));
+    const enabled = autos.filter((a) => a.enabled).length;
+    const failed = autos.some((a) => { const last = (a.runs ?? [])[0]; return last?.result === "failed"; });
+    const requests = Array.isArray(shared("nerdlab.watch.requests")) ? shared("nerdlab.watch.requests").length : 0;
+    const resumes = Array.isArray(shared("nerdlab.watch.resume")) ? shared("nerdlab.watch.resume").length : 0;
+    const parked = terminals().filter((term) => terminalLabel(term, "nerdlab.closed") && !terminalLabel(term, "herdr.space")).length;
     const sleepRecords = shared("nerdlab.sleep.records");
     const sleeping = Array.isArray(sleepRecords) ? sleepRecords.length : 0;
     return h_flex().size_full().px(14).gap(14).items_center().bg(t.chrome).border_t(1).border_color(t.surface).font_family(MONO).text_size(11).text_color(t.muted)
@@ -321,6 +338,26 @@ export default class WorkspaceStatus extends View {
       .when(n("done") > 0, el => el.child(pill(t.done ?? "#8ec07c", `${n("done")} shipped`)))
       .when(list.length - n("working") - n("blocked") - n("done") > 0, el => el.child(pill(t.dim ?? "#9a8f86", `${list.length - n("working") - n("blocked") - n("done")} on break`)))
       .child(div().flex_1())
+      .when(requests > 0, el => el.child(chip(h_flex().id("btn-requests"), t)
+        .tooltip(`${requests} agent${requests === 1 ? "" : "s"} waiting for an answer`)
+        .on_click(() => run("nerdlab-watch.requests")).child(`REQUESTS ${requests}`)))
+      .when(resumes > 0, el => el.child(chip(h_flex().id("btn-resume"), t)
+        .tooltip(`${resumes} Claude Code session${resumes === 1 ? "" : "s"} to resume`)
+        .on_click(() => run("nerdlab-watch.resume")).child(`RESUME ${resumes}`)))
+      .when(parked > 0, el => el.child(chip(h_flex().id("btn-undo-close"), t)
+        .tooltip("Reopen the terminals closed last (kept for a minute)")
+        .on_click(() => run("nerdlab.reopen")).child("UNDO CLOSE")))
+      .child(chip(h_flex().id("btn-accounts"), t)
+        .tooltip(`Claude accounts: ${acctName} (which one new agents use)`)
+        .on_click(() => run("mod.open", { name: "nerdlab-accounts" }))
+        .child(div().max_w(120).truncate().child(`ACCOUNT ${acctName.toUpperCase()}`)))
+      .child(chip(h_flex().id("btn-automations"), t)
+        .tooltip(autos.length
+          ? `${enabled} on${running ? `, ${running} running` : ""}${waiting ? ", waiting for you" : ""}${failed ? ", last run failed" : ""}`
+          : "Automations: scheduled prompts")
+        .on_click(() => run("mod.open", { name: "nerdlab-automations" }))
+        .when(running > 0 || waiting || failed, el => el.child(div().size(5).bg(waiting || failed ? (t.blocked ?? "#e8744f") : (t.working ?? "#89b4fa"))))
+        .child(running > 0 ? `AUTOMATIONS ${running}` : "AUTOMATIONS"))
       .child(chip(h_flex().id("btn-sleeping"), t)
         .tooltip(sleeping
           ? `${sleeping} sleeping agent${sleeping === 1 ? "" : "s"} (closed to free memory; their desks are empty) · click to wake one`

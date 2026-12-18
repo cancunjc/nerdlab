@@ -1,0 +1,4 @@
+{ "place": "none", "title": "Recent sessions",
+  "overlay": { "kind": "popup", "width": 360 },
+  "palette": [{ "title": "Recent sessions", "command": "mod.open", "args": { "name": "nerdlab-sessions" },
+    "words": "recent sessions spaces closed history ultimas sesiones recientes space carpeta" }] }

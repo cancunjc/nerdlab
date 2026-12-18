@@ -42,6 +42,8 @@ function items(p, git) {
               ["Split right", "pane.split", { direction: "right", pane: tg.pane }],
               ["Split down", "pane.split", { direction: "down", pane: tg.pane }],
               ["Zoom", "pane.zoom", { pane: tg.pane }],
+              ["Compose prompt...", "nerdlab.overlay", { mod: "nerdlab-compose", kind: "dialog", width: 640, props: { terminal: tg.terminal } }], // NERDLAB: compose for this pane
+              ["Why did it fail?", "nerdlab.overlay", { mod: "nerdlab-explain", kind: "dialog", width: 640, height: 480, props: { terminal: tg.terminal } }], // NERDLAB: explain this pane
             ]
           : []),
         ...(term
@@ -55,17 +57,26 @@ function items(p, git) {
         ...(inTab ? [["Close pane", "pane.close", { pane: tg.pane }]] : []),
       ];
     }
-    case "tab":
+    case "tab": {
+      const tp = panes().find((p) => p.tab === tg.id && p.focused && p.terminal) ?? panes().find((p) => p.tab === tg.id && p.terminal);
       return [
         ["Rename", "tab.rename", { id: tg.id }],
         ["Color…", "nerdlab.overlay", { mod: "nerdlab-tab-color", kind: "popup", width: 236, props: { tab: tg.id } }], // NERDLAB: tab color
         ["New tab", "tab.new", { space: tg.space }],
+        ...(tp?.terminal ? [
+          ["Compose prompt...", "nerdlab.overlay", { mod: "nerdlab-compose", kind: "dialog", width: 640, props: { terminal: tp.terminal } }], // NERDLAB: compose for this tab
+          ["Why did it fail?", "nerdlab.overlay", { mod: "nerdlab-explain", kind: "dialog", width: 640, height: 480, props: { terminal: tp.terminal } }], // NERDLAB: explain this tab
+        ] : []),
+        ["Resume Claude sessions", "nerdlab-watch.resume", {}], // NERDLAB: resume window
         ["Close", "tab.close", { id: tg.id }],
       ];
+    }
     case "space":
       return [
         ["Rename", "space.rename", { id: tg.id }],
         ["Space icon…", "nerdlab.overlay", { mod: "nerdlab-space-icons", kind: "dialog", width: 460, height: 600, props: { space: tg.id } }], // NERDLAB: space icon picker
+        ["Automations...", "nerdlab.overlay", { mod: "nerdlab-automations", kind: "dialog", width: 720, height: 640, props: { space: tg.id } }], // NERDLAB: automations for this space
+        ["Resume Claude sessions", "nerdlab-watch.resume", {}], // NERDLAB: resume window
         ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git ? [["Worktree scripts…", "nerdlab.overlay", { mod: "nerdlab-worktree", kind: "dialog", width: 760, height: 640, props: { scripts: true, space: tg.id } }]] : []), // NERDLAB: worktree setup/teardown scripts
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
@@ -85,7 +96,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : command === "nerdlab-watch.resume" ? "clock" : command === "nerdlab.overlay" && args?.mod === "nerdlab-compose" ? "square-pen" : command === "nerdlab.overlay" && args?.mod === "nerdlab-explain" ? "search" : command === "nerdlab.overlay" && args?.mod === "nerdlab-automations" ? "clock" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 

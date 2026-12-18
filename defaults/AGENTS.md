@@ -217,6 +217,21 @@ or Codex on a schedule while the app is open, in shared
 `claude-accounts/` here; new local terminals get the chosen one and carry its
 id in the `nerdlab.account` label). Those folders link to `~/.claude`: never
 delete one recursively.
+
+The same tools have buttons in the window: Resources, Recent sessions and
+Automations (and Claude accounts in Nerds) beside the Spaces heading; Recent
+sessions (`nerdlab-sessions`) is a popup with the closed spaces' names and
+folders (most recent first); a click opens a fresh space with that name and
+folder, without restoring its terminals; Claude accounts in the
+main footer (`sheet-accounts`); Compose prompt next to `+` in the tab row,
+with the queue count and right-click to compose; Agent requests by clicking
+the needs-you count or the footer bell; Resume Claude sessions in the footer,
+the Nerds status bar (`RESUME`) or the tab/space menus; Automations (for that
+space) and Compose/Why did it fail? (for that pane or tab) in the context
+menus; Undo close in the `+` menu, on the toast after closing, and in the
+Nerds status bar (`UNDO CLOSE`); and Check for NerdLab updates in
+Settings > Updates. Nerds' status bar also has an `ACCOUNT` chip and an
+`AUTOMATIONS` chip (running/waiting/failed dot).
 `sheet-pane` draws pane headers. There is no
 status row; the agent count sits in the Agents heading (with how many need
 you when agents are grouped by space), and pane headers

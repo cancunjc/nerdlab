@@ -23,9 +23,10 @@ const message = (e) => String(e?.message ?? e).trim().split(/\r?\n/).pop();
 export default class Explain extends View {
   init(_props, cx) {
     const f = focused();
-    this.terminal = f?.terminal ?? null;
-    this.cwd = this.terminal && !this.terminal.includes("/") ? f?.cwd ?? null : null;
-    const p = panes().find((x) => x.terminal === this.terminal);
+    const target = typeof props()?.terminal === "string" ? props().terminal : f?.terminal ?? null;
+    this.terminal = target;
+    const p = panes().find((x) => x.terminal === target);
+    this.cwd = target && !target.includes("/") ? p?.cwd ?? f?.cwd ?? null : null;
     this.label = p ? p.name || p.program?.name || p.title || this.terminal : this.terminal;
     this.handle = cx.focus_handle();
     this.handle.focus();

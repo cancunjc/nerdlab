@@ -1058,6 +1058,7 @@ export default class Settings extends View {
       ])))
       .child(this.group(t, "NerdLab", [ // NERDLAB: own name
         this.row(t, `NerdLab ${a.version}`, [app[0], staged].filter(Boolean).join(" "), h_flex().max_w_full().flex_wrap().gap(8)
+          .child(this.button(t, "st-nerdlab-updates", "Check for NerdLab updates...", () => { closeOverlay(props()?.overlay); run("nerdlab-updater.check"); })) // NERDLAB: open the NerdLab updater
           .child(this.button(t, "st-whats-new", "What's new", () => { closeOverlay(props()?.overlay); run("app.whats_new"); }))
           .when(Boolean(app[1]), (el) => el.child(app[1]))
           .when(Boolean(ready), (el) => el.child(primary("st-app-update", "Restart to update", () => run("app.update"))))),

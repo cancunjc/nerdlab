@@ -1,6 +1,6 @@
-import { View, div, image } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
+import { agents, checking, keys, layout, openOverlay, props, run, shared, spaces, theme, updates, window } from "herdr";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList } from "./spaces.js";
@@ -21,9 +21,15 @@ export default class SheetSide extends View {
   }
 
   button(t, id, glyph, label, action) {
+    const art = glyph.startsWith("mods/") ? svg(glyph).size(15).flex_none() : icon(glyph, 15);
     return h_flex().id(id).size(26).flex_none().items_center().justify_center().rounded(7)
       .text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().tooltip(label)
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(icon(glyph, 15));
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(art);
+  }
+
+  accountName() {
+    const a = shared("nerdlab.claude.accounts");
+    return a?.list?.find((x) => x.id === a.active)?.name ?? "System default";
   }
 
   search(t, mac, width) {
@@ -60,7 +66,10 @@ export default class SheetSide extends View {
     const needs = groupedBySpace() ? list.filter(a => a.status === "blocked").length : 0;
     return h_flex().gap(6).items_center().child("Agents")
       .when(list.length > 0, el => el.child(div().text_color(t.dim).opacity(0.8).child(String(list.length))))
-      .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
+      .when(needs > 0, el => el.child(div().id("sheet-agents-needs").text_color(t.blocked).cursor_pointer().tooltip("Open Agent requests")
+        .hover(s => s.opacity(0.75))
+        .on_click((_e, cx) => { cx.stop_propagation(); run("nerdlab-watch.requests"); })
+        .child(`${needs} ${needs === 1 ? "needs" : "need"} you`)));
   }
 
   heading(t, title) {
@@ -74,18 +83,32 @@ export default class SheetSide extends View {
     const openMachines = () => openOverlay({ mod: "sheet-side", kind: "popup", width: 220, height: 320,
       props: { menu: "machines" } });
     const { app, mode } = updates();
+    const resumeCount = Array.isArray(shared("nerdlab.watch.resume")) ? shared("nerdlab.watch.resume").length : 0;
+    const requestCount = Array.isArray(shared("nerdlab.watch.requests")) ? shared("nerdlab.watch.requests").length : 0;
     const settings = this.button(t, "sheet-settings", "settings", "Settings", () => run("app.settings"))
       .relative().when(Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading))), el => el.child(div().absolute().top(3).right(3).size(5).rounded_full().bg(t.accent)));
     if (narrow) return h_flex().size_full().items_center().justify_center()
       .child(this.button(t, "sheet-machines", machine ? "server" : "monitor", label, openMachines).w(22))
       .child(settings.w(22));
 
+    const account = h_flex().id("sheet-accounts").h(26).min_w(0).max_w(110).px(7).gap(6).items_center().rounded(7).cursor_pointer()
+      .text_size(11.5).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(`Claude accounts: ${this.accountName()}`)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click(() => run("mod.open", { name: "nerdlab-accounts" }))
+      .child(svg("mods/nerdlab-accounts/user.svg").size(14).flex_none())
+      .child(div().min_w(0).truncate().child(this.accountName()));
     // A hairline like the one over Agents: a long list ends here instead of running into the footer.
-    return h_flex().size_full().px(8).items_center().justify_between().border_t(1).border_color(t.border)
-      .child(h_flex().id("sheet-machines").h(28).min_w(0).px(8).gap(9).items_center().rounded(7)
+    return h_flex().size_full().px(8).gap(4).items_center().justify_between().border_t(1).border_color(t.border)
+      .child(h_flex().id("sheet-machines").h(28).min_w(0).flex_1().px(8).gap(9).items_center().rounded(7)
         .text_size(12.5).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer().on_click(openMachines)
         .child(icon(machine ? "server" : "monitor", 15))
         .child(div().min_w(0).truncate().child(label)).child(icon("chevron-down", 13)))
+      .when(requestCount > 0, el => el.child(this.button(t, "sheet-requests", "mods/nerdlab-watch/bell.svg",
+        `Agent requests (${requestCount} waiting)`, () => run("nerdlab-watch.requests"))))
+      .when(resumeCount > 0, el => el.child(this.button(t, "sheet-resume", "mods/nerdlab-watch/resume.svg",
+        `Resume Claude sessions (${resumeCount})`, () => run("nerdlab-watch.resume"))))
+      .child(account)
       .child(settings);
   }
 
@@ -117,7 +140,15 @@ export default class SheetSide extends View {
       .when(searchRow, el => el.child(h_flex().flex_none().px(8).child(this.search(t, mac, width))))
       .child(this.heading(t, narrow ? "" : "Spaces").mt(1).mx(narrow ? 0 : 8)
         .when(narrow, el => el.justify_center().px(0))
-        .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new"))))
+        .child(h_flex().gap(1).items_center()
+          .when(!narrow, el => el
+            .child(this.button(t, "sheet-resources", "mods/nerdlab-resources/resources.svg", "Resources: RAM and CPU per space",
+              () => run("mod.open", { name: "nerdlab-resources" })))
+            .child(this.button(t, "sheet-automations", "clock", "Automations: scheduled prompts",
+              () => run("mod.open", { name: "nerdlab-automations" })))
+            .child(this.button(t, "sheet-sessions", "mods/nerdlab-sessions/history.svg", "Recent sessions",
+              () => run("mod.open", { name: "nerdlab-sessions" }))))
+          .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new")))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {
