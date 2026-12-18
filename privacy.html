@@ -6,6 +6,7 @@
 <title>NerdLab privacy policy</title>
 <meta name="description" content="What the NerdLab desktop app sends over the network, and what it doesn't.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#14161c">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
@@ -25,7 +26,7 @@
 <header class="page-head">
   <div class="wrap">
     <h1>Privacy policy</h1>
-    <p>Last updated: December 15, 2026. This policy covers the NerdLab desktop app for Windows and this website.</p>
+    <p>Last updated: December 18, 2026. This policy covers the NerdLab desktop app for Windows and this website.</p>
   </div>
 </header>
 
@@ -41,7 +42,7 @@
 
     <h2>What NerdLab does not do</h2>
     <ul>
-      <li>It does not send usage reports. The usage reporting that Herdr includes is turned off in NerdLab's code.</li>
+      <li>It does not send usage reports. The usage reporting that Herdr includes is turned off in NerdLab's code. The Nerds office's sunrise, sunset, weather and seasons are worked out on your computer, with no web request.</li>
       <li>It does not check for or download Herdr's updates, and it does not download Herdr's release-note images.</li>
       <li>The project maintainer runs no server and receives no data from the app.</li>
     </ul>
@@ -52,11 +53,13 @@
     <ul>
       <li><b>Update check (github.com).</b> When NerdLab starts and every 10 minutes, it asks the NerdLab project's
         public release list on GitHub (<code>api.github.com/repos/cancunjc/nerdlab/releases</code>) whether a newer version
-        exists. If there is one, it downloads <code>nerdlab.exe</code> from the release, checks its SHA-256, shows a popup
-        with a 3, 2, 1 countdown, and then installs it and restarts NerdLab automatically (Escape cancels that restart for
-        the current session). Automatic checks can be turned off with the <b>Auto-check</b> switch in the “Check for
-        NerdLab updates…” dialog, and the endpoint can be pointed at another server in
-        <code>%APPDATA%\nerdlab\updater.json</code>.</li>
+        exists. If there is one, it downloads the update (<code>nerdlab.exe</code>, or <code>NerdLab-setup.exe</code> if you
+        installed with the installer) and its signed manifest from the release, and installs it only if the manifest is
+        signed with NerdLab's key and the SHA-256 matches. It then restarts NerdLab when no agent is working or waiting
+        on you, or on the next start if you choose Later. The release notes it shows come from the same release.
+        Automatic checks can be turned off with the <b>Auto-check</b> switch in the “Check for NerdLab updates…” dialog
+        (GitHub is then only asked when you open the dialog or press Check now), and the endpoint can be pointed at another
+        server in <code>%APPDATA%\nerdlab\updater.json</code>.</li>
       <li><b>Antigravity quota (Google).</b> Only if you're signed in to Google's Antigravity CLI on this computer: to show
         how much of your Antigravity quota is left, NerdLab uses that existing sign-in to ask Google
         (<code>oauth2.googleapis.com</code>, <code>cloudcode-pa.googleapis.com</code>), at most once a minute. Google's privacy
@@ -70,6 +73,14 @@
       <li><b>AI features</b> such as "Why did it fail?" and writing commit messages run <i>your</i> Claude Code CLI on your
         computer. The text they work on (recent terminal output, or a diff) goes to Anthropic through your own Claude
         account, under Anthropic's terms.</li>
+      <li><b>Automations</b> run the prompts you schedule through your own Claude Code or Codex CLI, only while NerdLab is
+        open, and send them to that provider under your own account.</li>
+      <li><b>Claude accounts</b> only change which login (<code>CLAUDE_CONFIG_DIR</code>) your terminals use; NerdLab doesn't
+        see or send your credentials.</li>
+      <li><b>MusicBox</b> reads the Windows media session of whatever is playing (Spotify, a browser, VLC…) on your computer
+        to show the title and controls. It sends nothing over the network.</li>
+      <li><b>The MCP server</b> (<code>nerdlab mcp</code>) runs on your computer and talks only to the Claude Code that started it.
+        What Claude reads from a terminal through it goes to Anthropic under that Claude session.</li>
       <li><b>Agents and programs you start</b> in NerdLab's terminals (Claude Code, Codex, OpenCode, Gemini, git, ssh…) are
         separate programs with their own privacy policies.</li>
       <li><b>Git and SVN</b> fetch, pull, push and pull requests talk to the remotes configured in your repositories.</li>
@@ -86,7 +97,7 @@
     <h2>Data stored on your computer</h2>
     <p>NerdLab keeps its settings, layouts, mods and caches in <code>%APPDATA%\nerdlab</code> and
       <code>%LOCALAPPDATA%\nerdlab</code>. To show usage and resume sessions, it reads files other tools leave on your
-      computer, such as Claude Code's and Codex's session files. It reads them only on your computer and doesn't send them
+      computer, such as Claude Code's and Codex's session files, and the Windows media session for MusicBox. It reads them only on your computer and doesn't send them
       anywhere. Uninstalling NerdLab keeps your settings folder. Delete it yourself to remove everything.</p>
 
     <h2>Bundled components</h2>

@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NerdLab — a Windows-first home for your terminals and AI agents</title>
-<meta name="description" content="NerdLab is an unofficial, Windows-focused fork of the Herdr desktop app: terminals and AI coding agents side by side, with a built-in file editor, Git and SVN panels, usage limits and a pixel office for your agents.">
+<meta name="description" content="NerdLab is an unofficial, Windows-focused fork of the Herdr desktop app: terminals and AI coding agents side by side, with a built-in file editor, Git and SVN panels, usage limits, agents that sleep when idle, scheduled prompts and a pixel office with its own mascot.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="NerdLab">
 <meta property="og:description" content="A Windows-first desktop home for your terminals and AI coding agents. Unofficial fork of Herdr.">
-<meta property="og:image" content="assets/nerdlab.png">
+<meta property="og:image" content="https://cancunjc.github.io/nerdlab/assets/nerdlab.png">
+<meta name="theme-color" content="#14161c">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
@@ -34,7 +35,7 @@
       <p class="lead">
         NerdLab is a Windows-first desktop app for running Claude Code, Codex, OpenCode and Gemini
         side by side, with a real file editor, Git and SVN panels, usage limits at a glance, and a
-        little pixel office where every agent gets its own desk.
+        little pixel office where every agent gets its own desk. Agents that nobody is watching can sleep to free memory, and prompts can run on a schedule.
       </p>
       <div class="cta">
         <a class="btn primary" href="download.html">
@@ -46,10 +47,10 @@
           Source on GitHub
         </a>
       </div>
-      <p class="hero-note">Free and open source (Apache-2.0). The installer includes everything it needs.</p>
+      <p class="hero-note">Free and open source (Apache-2.0). The installer includes everything it needs. Builds are not code-signed yet: <a href="download.html#code-signing-policy">what that means</a>.</p>
     </div>
     <div class="hero-art">
-      <img src="assets/nerdlab.png" alt="NerdLab icon: Gus, a nerd with goggles, working at his desk" width="256" height="256">
+      <img src="assets/mascot.png" alt="The NerdLab mascot: a nerd in an orange beanie and hoodie, waving with a cup of coffee" width="394" height="512">
     </div>
   </div>
 </header>
@@ -59,7 +60,7 @@
     <span>Built on <b>Herdr</b> + <b>herdr-core</b></span>
     <span>Native <b>Rust + GPUI</b> app</span>
     <span>Terminals that <b>survive closing the window</b></span>
-    <span><b>No telemetry</b></span>
+    <span><b>Signed updates</b>, no telemetry</span>
   </div>
 </div>
 
@@ -79,25 +80,23 @@
         <h3>A file panel that edits</h3>
         <p>Browse, edit and save files next to the agent that's changing them.</p>
         <ul>
-          <li>Edit and save, search in files, find and replace</li>
-          <li>Previews for Markdown (with Mermaid), images, PDF, HTML, Word, PowerPoint, Excel and CSV</li>
+          <li>Edit and save (<kbd>Ctrl</kbd>+<kbd>S</kbd>), search in files, find and replace</li>
+          <li>Previews for Markdown (with Mermaid), images, PDF, HTML, Word, PowerPoint, Excel, ODS and CSV</li>
           <li>Git status colors, change markers in the gutter and file-type icons</li>
           <li>Go to file with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>; <kbd>Ctrl</kbd>+click a path in the terminal to open it</li>
         </ul>
       </article>
-
       <article class="card">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 4-6 3-10.5 5.5"/></svg></div>
         <h3>Review what agents changed</h3>
         <p>Go through an agent's work file by file, then ship it.</p>
         <ul>
-          <li>Accept or revert each changed file, side-by-side diffs</li>
-          <li>Push, open a pull request, and write the commit message with Claude</li>
-          <li>Git panel: commit graph, branches, tags, stashes, stage by hunk</li>
+          <li>Accept (<code>git add</code>) or revert each changed file, with side-by-side diffs</li>
+          <li>Push, open a pull request, and write the commit message with Claude Code</li>
+          <li>Git panel: commit graph, branches, tags, remotes, stashes, stage by hunk</li>
           <li>SVN panel for Subversion working copies</li>
         </ul>
       </article>
-
       <article class="card">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></div>
         <h3>Talk to agents without hunting for them</h3>
@@ -105,11 +104,11 @@
         <ul>
           <li>Prompt composer with <code>@file</code> picks, plus a queue that waits until the agent is free</li>
           <li>Answer an agent's questions from a floating window</li>
-          <li>Windows notifications and a summary of the files each turn changed</li>
-          <li>"Why did it fail?" explains the last terminal output</li>
+          <li>Windows notifications with the agent's little character, and a summary of the files each turn changed</li>
+          <li>"Why did it fail?" explains the last terminal output, in your Windows language</li>
+          <li>Resume Claude Code sessions after a restart</li>
         </ul>
       </article>
-
       <article class="card">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 18 0"/><path d="M12 12l4-4"/><path d="M3 16h18"/></svg></div>
         <h3>Usage and limits at a glance</h3>
@@ -117,34 +116,79 @@
         <ul>
           <li>Claude Code 5-hour and weekly limits with a pace forecast</li>
           <li>Codex and Antigravity quotas in the same panel</li>
-          <li>Context used by each agent and alerts as you cross thresholds</li>
+          <li>Usage per project and alerts as you cross thresholds</li>
+          <li><b>Claude accounts:</b> pick which Claude account new terminals use, each with its own login</li>
         </ul>
       </article>
-
+      <article class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a8 8 0 0 0 16 0 8 8 0 0 1-8-8 8 8 0 0 0-8 8z"/><path d="M15 3h4l-4 4h4"/></svg></div>
+        <h3>Sleep and wake agents</h3>
+        <p>Free memory without losing the conversation.</p>
+        <ul>
+          <li>Put a Claude Code or OpenCode agent, a tab or a whole space to sleep; its panel and desk stay in place</li>
+          <li>"Wake now" resumes the same session</li>
+          <li>Optional <b>auto-sleep</b> for agents nobody looked at for a while (off by default)</li>
+          <li><b>Resources:</b> RAM and CPU for each space and terminal, also in a tooltip on every desk</li>
+        </ul>
+      </article>
+      <article class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <h3>Automations</h3>
+        <p>Scheduled prompts for Claude Code or Codex.</p>
+        <ul>
+          <li>Hourly, daily, weekdays, weekly or cron, with an optional pre-check</li>
+          <li>"Run now" and a history of every run</li>
+          <li>Created off; they run only while NerdLab is open</li>
+        </ul>
+      </article>
       <article class="card">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="4" rx="1"/><path d="M5 15v5M19 15v5M8 11V7h8v4"/><circle cx="12" cy="4" r="1.5"/></svg></div>
         <h3>The Nerds office</h3>
-        <p>An optional layout where every agent works at its own paper-cutout desk.</p>
+        <p>An optional layout where every agent works at its own paper-cutout desk, in the logo's orange.</p>
         <ul>
-          <li>Desks show each agent's model, effort and context, and whether it needs you</li>
-          <li>Sky that follows the real sunrise and sunset, weather and seasons</li>
-          <li>MusicBox: Spotify and Windows media controls in the sidebar</li>
+          <li>Desks show each agent's model, effort, context and whether it needs you; right-click an agent for rename, character and sleep</li>
+          <li>Desks grouped by space; visitors, a sky that follows the real sunrise and sunset, weather and seasons</li>
+          <li><b>MusicBox</b> (on from the start): Spotify and any Windows media session, with controls in the sidebar and status bar</li>
+          <li>Buttons next to Spaces for Resources, Recent sessions, Automations and Claude accounts</li>
         </ul>
       </article>
-
       <article class="card">
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg></div>
         <h3>Small things that add up</h3>
         <p>The everyday rough edges, smoothed out.</p>
         <ul>
-          <li>Undo closing a pane, tab or space for one minute</li>
+          <li><b>Recent sessions:</b> reopen a recently closed space with its name and folder</li>
+          <li>Undo closing a pane, tab or space for one minute (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>)</li>
           <li>Back and forward between tabs and panes, like a browser</li>
           <li>Paste a screenshot straight into Claude Code or Codex</li>
-          <li>Put agents to sleep and wake them later, keeping their session</li>
           <li>Worktree setup scripts, space icons and saved commands</li>
-          <li>An MCP server so Claude can drive the window: <code>nerdlab mcp</code></li>
+          <li><b>MCP server</b> so Claude can drive the window and <b>read and type into terminals</b>: <code>nerdlab mcp</code></li>
         </ul>
       </article>
+      <article class="card">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3>Updates you can trust</h3>
+        <p>Calm, verified and never mid-task.</p>
+        <ul>
+          <li>Only releases whose update manifest is <b>signed with NerdLab's key</b> are installed</li>
+          <li>The installer updates <code>herdr-core</code> too, in its own folder, so the core keeping your terminals alive is never overwritten</li>
+          <li>A small countdown appears only while no agent is working or waiting on you; <b>Later</b> installs on the next start</li>
+          <li>Release notes show once after each update</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="screenshots">
+  <div class="wrap">
+    <h2>See it</h2>
+    <p class="sub">Terminals on the left, whatever the agent is touching on the right.</p>
+    <div class="shots">
+      <figure class="shot wide"><img src="assets/shots/main.png" width="1600" height="1020" loading="lazy" alt="NerdLab with spaces, a terminal and the Files panel open on a source file"><figcaption>Spaces, a terminal and the Files panel, with your usage limits at the top of the sidebar.</figcaption></figure>
+      <figure class="shot"><img src="assets/shots/changes.png" width="1600" height="1020" loading="lazy" alt="The Changes panel listing modified files with a side-by-side diff"><figcaption>Changes per file: accept or revert each one, then push.</figcaption></figure>
+      <figure class="shot"><img src="assets/shots/nerds.png" width="1600" height="1020" loading="lazy" alt="The Nerds layout with the office, status bar and MusicBox button"><figcaption>The Nerds layout: an office for your agents, with MusicBox and sleeping agents in the status bar.</figcaption></figure>
+      <figure class="shot mid"><img src="assets/shots/recent-sessions.png" width="1040" height="470" loading="lazy" alt="The Recent sessions popup listing closed spaces with name and folder"><figcaption>Recent sessions: reopen a closed space in one click.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -162,7 +206,7 @@
       <li><b>Same engine.</b> Your terminals run in <code>herdr-core</code> and keep going when you close the window.</li>
       <li><b>Compatible.</b> Herdr layouts, mods, themes and <code>keys.json</code> work as they are.</li>
       <li><b>Separate.</b> NerdLab keeps its own data folder (<code>%APPDATA%\nerdlab</code>) and its own core session, so it never touches your official Herdr.</li>
-      <li><b>Private.</b> No telemetry, and no update checks against Herdr's servers.</li>
+      <li><b>Private.</b> No telemetry, and no update checks against Herdr's servers. <a href="privacy.html">Details</a>.</li>
     </ul>
   </div>
 </section>
@@ -196,12 +240,12 @@
       <p class="sub">Windows 10 or 11, 64-bit.</p>
       <ol class="steps">
         <li>Download <b>NerdLab-setup.exe</b> from the <a href="download.html">download page</a>.</li>
-        <li>Run it. It installs to <code>%LOCALAPPDATA%\Programs\nerdlab</code> with <code>herdr-core</code> bundled, a Start menu shortcut and an Explorer menu entry to open folders in NerdLab.</li>
+        <li>Run it. It installs to <code>%LOCALAPPDATA%\Programs\nerdlab</code> with <code>herdr-core</code> bundled, a Start menu shortcut and an Explorer menu entry to open folders in NerdLab. You can also choose to start NerdLab when you sign in, so <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> works right away.</li>
         <li>Open NerdLab and add your first space: a folder to work in, with as many agents and terminals as you like.</li>
       </ol>
       <div class="note">
-        Until the builds are code-signed, Windows SmartScreen may warn you about an unknown publisher.
-        Choose <b>More info → Run anyway</b>, or build it yourself from source.
+        NerdLab builds are <b>not code-signed</b>, so Windows SmartScreen may warn you about an unknown publisher.
+        Compare the file with its <code>.sha256</code> from the <a href="download.html#verify">download page</a>, then choose <b>More info → Run anyway</b>, or build it yourself from source.
       </div>
     </div>
     <div>
@@ -214,7 +258,7 @@ cd nerdlab
 
 <span class="c"># try it without touching your real setup</span>
 .\nerdlab\run-isolated.ps1 -Release</pre>
-      <p class="hero-note">Step-by-step guide: <a href="https://github.com/cancunjc/nerdlab/blob/main/nerdlab/SETUP-WINDOWS.md">SETUP-WINDOWS.md</a> (in Spanish).</p>
+      <p class="hero-note">Step-by-step guide: <a href="https://github.com/cancunjc/nerdlab/blob/main/nerdlab/SETUP-WINDOWS.md">SETUP-WINDOWS.md</a>.</p>
     </div>
   </div>
 </section>

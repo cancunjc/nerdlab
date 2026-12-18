@@ -6,6 +6,7 @@
 <title>Download NerdLab for Windows</title>
 <meta name="description" content="Download NerdLab, a Windows desktop app for terminals and AI coding agents. Installer with bundled herdr-core and SHA-256 checksum.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#14161c">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
@@ -28,7 +29,7 @@
     <p>
       NerdLab is a free, open source (Apache-2.0) desktop app for Windows that runs your terminals and
       AI coding agents (Claude Code, Codex, OpenCode, Gemini) side by side in spaces, tabs and panes,
-      with a file editor, Git and SVN panels, agent usage limits and a pixel office layout.
+      with a file editor, Git and SVN panels, agent usage limits, sleeping agents, scheduled prompts and a pixel office layout.
       It is an unofficial fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a>.
     </p>
   </div>
@@ -41,13 +42,26 @@
       <article class="card">
         <h3>Installer (recommended)</h3>
         <p>Installs NerdLab and the <code>herdr-core</code> it needs, adds a Start menu shortcut and
-          an Explorer menu entry to open folders in NerdLab. Uninstall it from Windows Settings → Apps.</p>
+          an Explorer menu entry to open folders in NerdLab, and can start NerdLab when you sign in.
+          Uninstall it from Windows Settings → Apps.</p>
         <a class="btn primary" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
           NerdLab-setup.exe
         </a>
         <p class="small-links" style="margin-top:12px">
           <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe.sha256">SHA-256 checksum</a>
+        </p>
+      </article>
+      <article class="card">
+        <h3>nerdlab.exe <span class="pill">advanced</span></h3>
+        <p>Just the app, without an installer and <b>without <code>herdr-core</code></b>. Use it if you already have
+          NerdLab installed or your own <code>herdr-core</code>; otherwise pick the installer.</p>
+        <a class="btn" href="https://github.com/cancunjc/nerdlab/releases/latest/download/nerdlab.exe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
+          nerdlab.exe
+        </a>
+        <p class="small-links" style="margin-top:12px">
+          <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/nerdlab.exe.sha256">SHA-256 checksum</a>
         </p>
       </article>
     </div>
@@ -66,21 +80,31 @@
       </ul>
 
       <h2>Automatic updates</h2>
-      <p>NerdLab checks these releases itself on startup and every 10 minutes. When a newer version exists it downloads
-        <code>nerdlab.exe</code>, verifies its SHA-256, shows a popup with a <b>3, 2, 1</b> countdown, then installs the
-        update, closes the window and relaunches NerdLab automatically. Your terminals keep running in <code>herdr-core</code>.
-        Press Escape during the countdown to cancel that restart in the current session. You can also check manually from
-        the command palette (<b>“Check for NerdLab updates…”</b>), or turn automatic checks off with <b>Auto-check</b>.</p>
+      <p>NerdLab checks its releases on GitHub when it starts and every 10 minutes. It only installs a release whose update
+        manifest is <b>signed with NerdLab's own key</b> and whose files match the SHA-256 listed in it; anything else is
+        ignored.</p>
+      <ul>
+        <li>If you installed with <code>NerdLab-setup.exe</code>, the update runs the installer silently, so the bundled
+          <code>herdr-core</code> stays current too. Each core version goes in its own folder, so the core keeping your terminals
+          alive is never overwritten. Any other copy only replaces <code>nerdlab.exe</code>.</li>
+        <li>After downloading, a small window counts down 10 seconds <b>only while no agent is working or waiting on you</b>, and
+          it doesn't take your keyboard. Then NerdLab installs the update and restarts; your terminals keep running in
+          <code>herdr-core</code>. Choose <b>Later</b> to install it the next time NerdLab starts.</li>
+        <li>The first start of a new version shows its release notes once.</li>
+        <li>Check by hand from the command palette (<b>“Check for NerdLab updates…”</b>), or turn automatic checks off with
+          <b>Auto-check</b>.</li>
+      </ul>
 
       <h2>Windows SmartScreen</h2>
-      <p>Current builds are not code-signed. If Windows SmartScreen warns when you run <code>NerdLab-setup.exe</code>,
-        choose <b>More info → Run anyway</b>. You can compare the file's SHA-256 with the published <code>.sha256</code> file.</p>
+      <p>Current builds are <b>not code-signed</b>, so Windows may warn about an unknown publisher when you run
+        <code>NerdLab-setup.exe</code>. Verify the file below first, then choose <b>More info → Run anyway</b>.</p>
 
-      <h2>Verify your download</h2>
-      <p>Compare the file's hash with the matching <code>.sha256</code> file from the release:</p>
-<pre>Get-FileHash .\NerdLab-setup.exe -Algorithm SHA256</pre>
-      <p>Signed builds also show a valid publisher signature:</p>
-<pre>Get-AuthenticodeSignature .\NerdLab-setup.exe | Format-List Status, SignerCertificate</pre>
+      <h2 id="verify">Verify your download</h2>
+      <p>Compare the file's hash with the matching <code>.sha256</code> file from the release; they must be identical:</p>
+<pre>Get-FileHash .\NerdLab-setup.exe -Algorithm SHA256
+Get-Content .\NerdLab-setup.exe.sha256</pre>
+      <p>This confirms the file wasn't corrupted or swapped after publishing. It is not a publisher signature, because the
+        builds have none.</p>
 
       <h2>Uninstall</h2>
       <ul>
@@ -92,7 +116,7 @@
       <h2 id="code-signing-policy">Code signing</h2>
       <div class="policy">
         <p><b>Current NerdLab builds are not code-signed.</b> Windows SmartScreen may warn about an unknown publisher;
-          choose <b>More info → Run anyway</b> and verify the SHA-256 checksum.</p>
+          choose <b>More info → Run anyway</b> after verifying the SHA-256 checksum.</p>
         <p>NerdLab is not affiliated with SignPath.io or the SignPath Foundation. If the project is accepted into a free
           code signing program for open source projects in the future, release builds will be signed and this page will be
           updated.</p>
