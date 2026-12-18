@@ -1,0 +1,3 @@
+{ "place": "none", "title": "Office style",
+  "overlay": { "kind": "dialog", "width": 640, "height": 440 },
+  "palette": [{ "title": "Choose office style", "command": "mod.open", "args": { "name": "nerds-styles" }, "words": "style estilo oficina office theme tema colors colores" }] }

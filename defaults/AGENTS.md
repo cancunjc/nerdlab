@@ -257,6 +257,11 @@ its TEAM button in the tab bar moves the office from under the spaces to its own
 resizable `team` panel beside the sidebar, opening at its narrowest, and back;
 each desk carries a paper sheet with its space's name on top, then the terminal's
 name and model · effort).
+NerdLab office **styles**: palette command "Choose office style" (mod `nerds-styles`) picks a package of
+office art, characters and theme; the choice is `shared("nerds.style")` (`{id, name, theme, assets: {office, cast}}`).
+Add one in `nerds-styles/<id>/` of this folder: `index.json` `{"styles": ["<id>"]}`, `<id>/style.json`
+`{name, description, theme, assets}` and `<id>/preview.svg`; an asset path starting with `@/` is relative to this
+folder, any other to the style's.
 Add a layout by writing a new file. In the Files panel, ← from a file back to the list returns the
 panel to its narrowest width. The panel searches inside the files (header's magnifier, Ctrl+F / Ctrl+Shift+F
 in the tree, or its view menu: ripgrep, else git grep, else PowerShell; results grouped by file, click opens

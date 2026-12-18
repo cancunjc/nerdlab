@@ -2568,7 +2568,7 @@ export default class Agents extends View {
         if (!p) return [];
         const s = (36 * deskK) / CAT_W, cw = CAT_W * s, ch = CAT_H * s;
         const x = p.x - petW / 2 + deskX0 + 80 * deskK, y = p.y - PET * 0.5 + PET * 0.817 - ch + 2 * s;
-        return [div().absolute().left(x).top(y).w(cw).h(ch).child(image(`mods/nerds-agents/office/cat-sleep-${v.dir < 0 ? "l" : "r"}.svg`).absolute().left(0).top(0).w(cw).h(ch))
+        return [div().absolute().left(x).top(y).w(cw).h(ch).child(image(`${shared("nerds.style")?.assets?.office ?? "mods/nerds-agents/office"}/cat-sleep-${v.dir < 0 ? "l" : "r"}.svg`).absolute().left(0).top(0).w(cw).h(ch))
           .children([0, 1, 2].map((i) => div().absolute().left(cw * 0.6 + i * 3).top(-2 - i * 5).text_size(5 + i).font_bold().text_color("#CDD6F4").child("z")
             .loop("opacity", { from: 0.1, to: 1, period: 1400 + i * 400, easing: "ease-in-out" })))];
       }))

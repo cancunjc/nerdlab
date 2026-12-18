@@ -3,6 +3,7 @@
 // water cooler, a shelf with the radio and a snake plant (Christmas pines in both corners at Christmas); a striped carpet. Props are SVG cut-outs (office/*.svg, written by
 // scripts/build-office.mjs); what changes with the hour or the work (sky, city, clock hands, the sign) is drawn here.
 import { div, image, svg } from "gpui-kit";
+import { shared } from "herdr"; // NERDLAB: the active style says where the office art lives
 import { ladySpot, LADY_H, catSpot, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO, the lady with the water and the kitten
 import { sunTimes } from "./sun.js"; // NERDLAB: the day's real sunrise and sunset
 
@@ -10,7 +11,8 @@ const U = 4;
 const snap = (v) => Math.round(v / U) * U;
 const r = (x, y, w, h, c) => div().absolute().left(x).top(y).w(w).h(h).bg(c);
 const rnd = (i) => { const v = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };
-const pic = (name, x, y, w, h) => image(`mods/nerds-agents/office/${name}.svg`).absolute().left(x).top(y).w(w).h(h);
+const officeDir = () => shared("nerds.style")?.assets?.office ?? "mods/nerds-agents/office";
+const pic = (name, x, y, w, h) => image(`${officeDir()}/${name}.svg`).absolute().left(x).top(y).w(w).h(h);
 // A paper piece: the shape plus its shadow, a little down and to the right.
 const paper = (x, y, w, h, c, rad = 0) => [div().absolute().left(x + 1).top(y + 1.5).w(w).h(h).rounded(rad).bg("#00000038"), div().absolute().left(x).top(y).w(w).h(h).rounded(rad).bg(c)];
 const INK = "#2A1A14", CREAM = "#EDE3C8";
@@ -200,7 +202,7 @@ export function scene(W, H, opts = {}) {
     const colors = season === "muertos" ? ["#E5487A", "#F28C1E", "#8B5CF6", "#46A758", "#3B82F6", "#F2C94C"] : ["#1F8A4C", "#F4F1EA", "#D62839"];
     L.push(r(0, 7, W, 1, "#E8D6B5"));
     for (let x = 3, i = 0; x < W - 6; x += season === "muertos" ? 14 : 11, i++) if (clear(x, 12))
-      L.push(svg(`mods/nerds-agents/office/${season === "muertos" ? "picado" : "pennant"}.svg`).absolute().left(x).top(8).w(season === "muertos" ? 12 : 10).h(season === "muertos" ? 14 : 12)
+      L.push(svg(`${officeDir()}/${season === "muertos" ? "picado" : "pennant"}.svg`).absolute().left(x).top(8).w(season === "muertos" ? 12 : 10).h(season === "muertos" ? 14 : 12)
         .text_color(colors[i % colors.length]).loop("top", { from: 8, to: 9.5, period: 1800 + (i % 4) * 300, easing: "ease-in-out" }));
   }
   if (season === "muertos") {

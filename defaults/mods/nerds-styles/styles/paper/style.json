@@ -1,0 +1,9 @@
+{
+  "name": "Paper cutouts",
+  "description": "The original NerdLab office: cardboard cut-out characters, an indigo wall and a paper city outside the windows.",
+  "theme": "nerds",
+  "assets": {
+    "office": "@/mods/nerds-agents/office",
+    "cast": "@/mods/nerds-agents/cast"
+  }
+}

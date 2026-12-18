@@ -16,7 +16,8 @@ export const CAST_IDS = [
 const LOGO = { crab: "#D97757", bot: "#5B6CF0", penguin: "#F2A33A", arch: "#3186FF", herald: "#E8B04A", pi: "#9B4DFF", sheep: "#E8744F" };
 
 const KEY = "nerds.cast";
-const DIR = "mods/nerds-agents/cast";
+// NERDLAB: the active style (mods/nerds-styles) says where the characters' art lives.
+const dir = () => shared("nerds.style")?.assets?.cast ?? "mods/nerds-agents/cast";
 const file = () => `${appHome()}/nerds-cast.json`;
 
 // ---------- who is who ----------
@@ -126,7 +127,7 @@ const WOOD = "#C8955E", INK = "#2A1A14";
 // needs, past the box, and `span` (px) widens the desk around its middle.
 export function castFurniture(height, width, { color, label, lamp = false, laptop = false, span = 0, sheet = null, sheetH = 0 } = {}) {
   const { k, W, H, x0, y0 } = canvasBox(height, width, 0.5, DESK_SCALE);
-  const chair = image(`${DIR}/chair.svg`).absolute().left(x0).top(y0).w(W).h(H);
+  const chair = image(`${dir()}/chair.svg`).absolute().left(x0).top(y0).w(W).h(H);
   const c = /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : WOOD;
   // A piece at canvas units (x, y, w, h), and the same with the paper's drop shadow under it.
   const box = (x, y, w, h, bg, rad = 0) => div().absolute().left(x * k).top((y - VB_Y) * k).w(w * k).h(h * k).rounded(rad * k).bg(bg);
@@ -149,8 +150,8 @@ export function castFurniture(height, width, { color, label, lamp = false, lapto
     ...cut(dx, 83, dw, 8, c, 2), box(dx, 83, dw, 2.4, shade(c, 0.3)),
     ...cut(dx + fi, 91, dw - 2 * fi, fd, shade(c, -0.22)), box(dx + fi, 91, dw - 2 * fi, 3, "#00000026"),
     ...taped,
-    ...(laptop ? [image(`${DIR}/laptop-closed.svg`).absolute().left(0).top(0).w(W).h(H)] : []),
-    ...(lamp ? [image(`${DIR}/lamp.svg`).absolute().left(0).top(0).w(W).h(H)] : []),
+    ...(laptop ? [image(`${dir()}/laptop-closed.svg`).absolute().left(0).top(0).w(W).h(H)] : []),
+    ...(lamp ? [image(`${dir()}/lamp.svg`).absolute().left(0).top(0).w(W).h(H)] : []),
   ]);
   return { chair, desk };
 }
@@ -167,7 +168,7 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   const atDesk = flags.has("desk"), away = flags.has("away"), tired = flags.has("tired") && !still;
   const { k, W, H, x0, y0 } = canvasBox(height, width, atDesk ? 0.5 : center, atDesk ? DESK_SCALE : SCALE);
   const fast = (ms) => Math.max(100, Math.round(ms / Math.max(1, Math.min(2, pace))));
-  const pic = (path) => image(`${DIR}/${path}`).absolute().left(0).top(0).w(W).h(H);
+  const pic = (path) => image(`${dir()}/${path}`).absolute().left(0).top(0).w(W).h(H);
   const mine = (layer) => pic(`${id}/${layer}.svg`);
   // A layer that bobs up and down by `d` canvas units (from `up` = start raised).
   const bob = (el, d, period, up = false) => (still || !d ? el : el.loop("top", up ? { from: -d * k, to: 0, period } : { from: 0, to: -d * k, period }));
