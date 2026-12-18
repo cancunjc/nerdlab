@@ -1,5 +1,5 @@
 // NerdLab: an agent's nerd at its desk for NerdLab's popups, as the Nerds office draws it: the character the office gave
-// its pane, the laptop logo in its program's color, the desk in its space's color. Without an agent, Gus (the app's icon)
+// its pane, the laptop logo in its program's color, the desk in its space's color. Without an agent, Gus (from the Nerds cast)
 // at a wooden desk.
 //
 // nerdlab-watch, nerdlab-compose and nerds-toast keep identical copies of this file, with cutout.js beside it (mods do
