@@ -26,7 +26,7 @@
       "kind": "switch",
       "label": "Auto-hide MusicBox",
       "description": "NerdLab: turn MusicBox off after 5 minutes without audio.",
-      "default": true
+      "default": false
     },
     "claude_subagents": {
       "kind": "switch",
@@ -88,7 +88,7 @@
         },
         {
           "value": "brasa",
-          "label": "Brasa"
+          "label": "Ember"
         }
       ],
       "set": {

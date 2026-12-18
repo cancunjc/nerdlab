@@ -92,6 +92,8 @@ const chip = (el, t) => el.relative().h(24).pl(9).pr(11).pt(4).pb(6).items_cente
 export default class WorkspaceStatus extends View {
   init(_props, cx) {
     if (checking()) return;
+    // NerdLab: MusicBox starts on with the app (Auto-hide can still turn it off after a quiet spell).
+    setShared(SPECTRUM_KEY, true);
     cx.spawn(async (cx) => {
       await ensureMusicHotkey(cx);
     });
