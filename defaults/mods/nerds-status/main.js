@@ -302,6 +302,8 @@ export default class WorkspaceStatus extends View {
     }
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/nerds-status/${icon}.svg`).size(13)).child(text.toUpperCase());
     const pill = (color, text) => h_flex().gap(6).items_center().child(div().size(6).bg(color)).child(text.toUpperCase());
+    const sleepRecords = shared("nerdlab.sleep.records");
+    const sleeping = Array.isArray(sleepRecords) ? sleepRecords.length : 0;
     return h_flex().size_full().px(14).gap(14).items_center().bg(t.chrome).border_t(1).border_color(t.surface).font_family(MONO).text_size(11).text_color(t.muted)
       .on_size_change((size) => {
         const z = Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1;
@@ -319,6 +321,13 @@ export default class WorkspaceStatus extends View {
       .when(n("done") > 0, el => el.child(pill(t.done ?? "#8ec07c", `${n("done")} shipped`)))
       .when(list.length - n("working") - n("blocked") - n("done") > 0, el => el.child(pill(t.dim ?? "#9a8f86", `${list.length - n("working") - n("blocked") - n("done")} on break`)))
       .child(div().flex_1())
+      .child(chip(h_flex().id("btn-sleeping"), t)
+        .tooltip(sleeping
+          ? `${sleeping} sleeping agent${sleeping === 1 ? "" : "s"} (closed to free memory; their desks are empty) · click to wake one`
+          : "Sleeping agents: none. Right-click an agent (or use Resources) to sleep it.")
+        .on_click(() => run("nerdlab-sleep.open"))
+        .when(sleeping > 0, el => el.child(div().size(5).bg("#cba6f7")))
+        .child(sleeping > 0 ? `SLEEPING ${sleeping}` : "SLEEPING"))
       .when(!musicboxHidden(), el => el.child((() => {
         const on = spectrumOn();
         const spotify = on ? this.liveSpotify() : null;

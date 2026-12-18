@@ -332,6 +332,19 @@
               "content": {
                 "mod": "nerdlab-accounts"
               }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-resources-watch",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-resources",
+                "props": {
+                  "role": "watch"
+                }
+              }
             }
           ]
         },

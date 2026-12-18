@@ -10,13 +10,27 @@ import { CAST_IDS, castIdOf, pickCast } from "./cutout.js";
 import { duckMood, speciesOf } from "./duck.js";
 
 const SLEEP_REQUEST = "nerdlab.sleep.request";
+const SLEEP_WAKE = "nerdlab.sleep.wake";
 const NAMES_FILE = () => `${appHome()}/nerds-names.json`;
 
 const statusWord = (s) => (s === "blocked" ? "needs you" : s === "working" ? "working" : s === "done" ? "done" : s === "idle" ? "idle" : String(s ?? ""));
+const sleptWord = (ms) => {
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return "<1m";
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  return h < 24 ? `${h}h` : `${Math.floor(h / 24)}d`;
+};
+const freedWord = (bytes) => {
+  if (!bytes) return "";
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.max(1, Math.round(mb))} MB`;
+};
 
 export default class AgentMenu extends View {
   init(_props, cx) {
     this.address = String(props()?.address ?? "");
+    this.sleepId = props()?.sleepId ? String(props().sleepId) : null;
     this.view = "main";
     this.editing = false;
     this.nameInput = InputState.new({ placeholder: "Agent name" });
@@ -25,6 +39,16 @@ export default class AgentMenu extends View {
 
   close() { closeOverlay(props().overlay); }
   agent() { return agents().find((a) => a.address === this.address) ?? null; }
+  sleepRecord() {
+    const records = shared("nerdlab.sleep.records");
+    return Array.isArray(records) ? records.find((r) => r.id === this.sleepId) ?? null : null;
+  }
+  wake() {
+    const id = this.sleepId;
+    this.close();
+    setShared(SLEEP_WAKE, { ids: [id], at: Date.now() });
+    run("nerdlab-sleep.wakeRequested");
+  }
   paneKey(a) { return String(a?.pane ?? a?.address ?? this.address); }
 
   currentName(a) {
@@ -75,11 +99,11 @@ export default class AgentMenu extends View {
     else run("agent.focus", { terminal: a.address });
   }
 
-  row(t, id, label, hint, action, disabled = false) {
+  row(t, id, label, hint, action, disabled = false, tip = null) {
     return h_flex().id(id).h(30).px(7).gap(8).flex_none().items_center().rounded(5).cursor_pointer()
       .when(!disabled, (el) => el.hover((s) => s.bg(t.hover)))
       .when(disabled, (el) => el.opacity(0.45))
-      .when(Boolean(hint), (el) => el.tooltip(hint))
+      .when(Boolean(tip ?? hint), (el) => el.tooltip(tip ?? hint))
       .on_click((_e, cx) => { cx.stop_propagation(); if (!disabled) action(cx); })
       .child(div().flex_1().min_w(0).truncate().text_size(12.5).text_color(disabled ? t.dim : t.foreground).child(label))
       .when(Boolean(hint) && !disabled && hint.length < 18, (el) => el.child(div().text_size(10.5).text_color(t.dim).child(hint)));
@@ -107,9 +131,31 @@ export default class AgentMenu extends View {
 
   render(cx) {
     const t = theme();
-    const a = this.agent();
     const shell = (body) => v_flex().id("agm-root").size_full().bg(t.popover).border_1().border_color(t.border).rounded(8).p(8).gap(3)
       .text_size(12.5).text_color(t.foreground).child(body);
+    // NERDLAB: right-click on the empty desk of a sleeping agent.
+    if (this.sleepId) {
+      const r = this.sleepRecord();
+      if (!r) {
+        return shell(v_flex().gap(8).child(div().text_color(t.muted).child("This agent is already awake."))
+          .child(h_flex().justify_end().child(div().id("agm-close").px(8).h(24).flex().items_center().rounded(5).cursor_pointer()
+            .border_1().border_color(t.border).on_click(() => this.close()).child("Close"))));
+      }
+      const provider = r.provider === "opencode" ? "OpenCode" : "Claude Code";
+      const name = (shared("nerds.names") ?? {})[r.pane]?.name ?? r.title ?? provider;
+      const freed = freedWord(r.memory);
+      const header = v_flex().flex_none().px(4).pt(1).pb(4).gap(1)
+        .child(div().truncate().font_semibold().text_size(13).child(name))
+        .child(div().truncate().text_size(10.5).text_color(t.dim)
+          .child([r.spaceName, provider, `sleeping ${sleptWord(Date.now() - (r.sleptAt ?? Date.now()))}`, freed ? `~${freed} freed` : null].filter(Boolean).join(" · ")));
+      return shell(v_flex().size_full()
+        .child(header)
+        .child(div().h(1).flex_none().bg(t.border).my(2))
+        .child(this.row(t, "agm-wake", "Wake up!", null, () => this.wake(),
+          false, `Resume its ${provider} session in its sleeping pane (or reopen it in its space)`))
+        .child(this.row(t, "agm-sleeping", "Sleeping agents…", null, () => { this.close(); run("nerdlab-sleep.open"); })));
+    }
+    const a = this.agent();
     if (!a) {
       return shell(v_flex().gap(8).child(div().text_color(t.muted).child("This agent is no longer open."))
         .child(h_flex().justify_end().child(div().id("agm-close").px(8).h(24).flex().items_center().rounded(5).cursor_pointer()
@@ -122,7 +168,10 @@ export default class AgentMenu extends View {
     const divider = () => div().h(1).flex_none().bg(t.border).my(2);
     if (this.view === "chars") return shell(v_flex().size_full().child(header).child(divider()).child(this.charView(t, a, cx)));
     const term = terminals().find((k) => k.address === a.address);
-    const claude = /claude/i.test(`${a?.app ?? ""} ${a?.program?.key ?? ""} ${a?.program?.name ?? ""}`) || /^claude(\.exe)?$/i.test(term?.foreground?.name ?? "");
+    const kind = `${a?.app ?? ""} ${a?.program?.key ?? ""} ${a?.program?.name ?? ""}`.toLowerCase();
+    const fgName = term?.foreground?.name ?? "";
+    const sleepable = kind.includes("claude") || kind.includes("opencode")
+      || /^claude(\.exe)?$/i.test(fgName) || /^opencode(\.exe|\.cmd|\.ps1)?$/i.test(fgName);
     const nameRow = this.editing
       ? h_flex().flex_none().h(30).gap(4).items_center()
           .child(div().flex_1().min_w(0).h(26).px(6).flex().items_center().rounded(5).border_1().border_color(t.accent)
@@ -139,7 +188,8 @@ export default class AgentMenu extends View {
       .child(nameRow)
       .child(this.row(t, "agm-chars", "Change character…", null, (cx) => { this.view = "chars"; cx.notify(); }))
       .child(divider())
-      .child(this.row(t, "agm-sleep", "Sleep agent", claude ? null : "Only Claude Code agents can be resumed after sleep", (cx) => this.sleep(a), !claude))
+      .child(this.row(t, "agm-sleep", "Sleep agent", sleepable ? null : "Only Claude Code and OpenCode agents can be resumed after sleep", (cx) => this.sleep(a), !sleepable,
+        "Close the terminal to free memory and save its session: its desk stays empty in the office and you can wake it later"))
       .child(this.row(t, "agm-resources", "Resources…", null, () => this.resources(a)))
       .child(divider())
       .child(this.row(t, "agm-focus", "Focus agent", null, () => this.focus(a)))

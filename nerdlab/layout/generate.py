@@ -47,6 +47,8 @@ Qué hace:
     programados para Claude Code y Codex mientras la app está abierta.
 13. `nerdlab-accounts` (mod `nerdlab-accounts`), de tamaño 0: mantiene al día la
     configuración de la cuenta de Claude elegida.
+14. `nerdlab-resources-watch` (mod `nerdlab-resources`, props `role: watch`), de
+    tamaño 0: mide RAM y CPU de cada agente cada 10 s para el tooltip de la oficina.
 Límite de la app: una opción "choice" admite de 2 a 6 valores.
 """
 import copy
@@ -58,7 +60,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "defaults" / "layouts" / "main.json"
 ICONS = REPO / "defaults" / "icons"
 OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # opciones propias, al final de "options"
-ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater", "nerdlab-automations", "nerdlab-accounts")  # nodos propios
+ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater", "nerdlab-automations", "nerdlab-accounts", "nerdlab-resources-watch")  # nodos propios
 TABS_ROW = "nerdlab-tabs-row"
 TRANSPARENT = "#00000000"
 
@@ -278,6 +280,9 @@ def main():
     row["children"].append({"id": "nerdlab-automations", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-automations"}})
     # 13. nerdlab-accounts (sin tamaño): la configuración de la cuenta de Claude elegida.
     row["children"].append({"id": "nerdlab-accounts", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-accounts"}})
+    # 14. nerdlab-resources-watch (sin tamaño): RAM y CPU por agente para el tooltip de la oficina.
+    row["children"].append({"id": "nerdlab-resources-watch", "type": "block", "size": {"px": 0},
+                            "content": {"mod": "nerdlab-resources", "props": {"role": "watch"}}})
 
     # 4. Glow (antes de reflejar, para que también cubra main-right).
     options["glow"] = glow_option()

@@ -22,6 +22,28 @@ import { planWalk } from "./walk.js"; // NERDLAB: walks around the other desks t
 const openFigures = (space) => openOverlay({ mod: "nerds-agents", kind: "dialog", frame: "none", width: 860, height: 640, props: { figures: true, ...(space ? { space } : {}) } });
 // NERDLAB: the right-click menu of one agent, at the pointer.
 const openAgentMenu = (address) => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 300, height: 330, props: { agentMenu: true, address } });
+// NERDLAB: sleeping agents (nerdlab-sleep) leave their desk empty in the office; clicking it wakes them.
+const fmtFreed = (bytes) => {
+  if (!bytes) return "";
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.max(1, Math.round(mb))} MB`;
+};
+const wakeSleeper = (id) => {
+  setShared("nerdlab.sleep.wake", { ids: [id], at: Date.now() });
+  run("nerdlab-sleep.wakeRequested");
+};
+const openSleepMenu = (sleepId) => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 270, height: 170, props: { agentMenu: true, sleepId } });
+// NERDLAB: the desk tooltip (variant A: taped paper card) with live Resources RAM/CPU.
+const TIP_STATES = {
+  working: { paper: "#fdf3dc", ink: "#2a1a14", accent: "#89b4fa", label: "WORKING" },
+  blocked: { paper: "#f6b3c2", ink: "#2a0f16", accent: "#e5484d", label: "NEEDS YOU" },
+  done: { paper: "#fdf3dc", ink: "#2a1a14", accent: "#46a758", label: "SHIPPED" },
+  idle: { paper: "#cfc6b4", ink: "#5c4b3b", accent: "#a6adc8", label: "ON BREAK" },
+  clash: { paper: "#fdf3dc", ink: "#2a1a14", accent: "#f9b84a", label: "CLASH" },
+  sleeping: { paper: "#e6ddca", ink: "#5c4b3b", accent: "#cba6f7", label: "SLEEPING" },
+};
+const tipPctInk = (p) => (p >= 80 ? "#b3243b" : p >= 60 ? "#9a6400" : "#2a1a14");
+const tipPctFill = (p) => (p >= 80 ? "#e5484d" : p >= 60 ? "#e8a23b" : "#46a758");
 
 // NERDLAB: timed walk segments for a break: each leg takes its share of BREAK_WALK, out and back.
 function timedWalk(legs, startAt) {
@@ -489,6 +511,7 @@ export default class Agents extends View {
     // Where the person dragged each pet: fractions of the panel, kept across restarts.
     try { this.petpos = JSON.parse(localStorage.getItem("petpos") ?? "{}"); } catch { this.petpos = {}; }
     this.drag = null;
+    this.tipAddr = null; // desk under the pointer (its paper tooltip)
     // Find staff: typing dims everyone who does not match; Enter jumps to the first match.
     this.query = "";
     this.typing = false;
@@ -1722,6 +1745,79 @@ export default class Agents extends View {
     })();
   }
 
+  // NERDLAB: the desk tooltip (variant A, taped paper card): state, model, context, Resources
+  // (RAM and CPU, from nerdlab-resources role watch), status, chips, clash and hints.
+  agentTooltip(t, m, anchor, sz) {
+    const st = TIP_STATES[m.state] ?? TIP_STATES.working;
+    const { paper, ink, accent } = st;
+    const W = Math.max(220, Math.min(276, sz.width - 8)), mono = "JetBrains Mono";
+    const rowEl = (label, value) => h_flex().h(17).flex_none().w_full().gap(6).items_center()
+      .child(div().w(56).flex_none().font_family(mono).font_bold().text_size(8).text_color("#7a6858").child(label))
+      .child(div().flex_1().min_w(0).truncate().font_family("Comic Sans MS").font_bold().text_size(11).text_color(ink).child(value));
+    const rows = [];
+    if (m.sleeping) {
+      rows.push(rowEl("PROVIDER", m.provider ?? "Agent"));
+      rows.push(rowEl("FREED", m.memory ? `~${m.memory}` : "—"));
+    } else {
+      rows.push(rowEl("MODEL", m.model || "no model info"));
+      if (m.pct != null) {
+        const pct = Math.max(0, Math.min(100, Math.round(m.pct)));
+        rows.push(h_flex().h(17).flex_none().w_full().gap(6).items_center()
+          .child(div().w(56).flex_none().font_family(mono).font_bold().text_size(8).text_color("#7a6858").child("CONTEXT"))
+          .child(div().flex_1().min_w(0).h(8).border_1().border_color("#2a1a14").bg("#ffffff70").overflow_hidden()
+            .child(div().h_full().w(`${pct}%`).bg(tipPctFill(pct))))
+          .child(div().w(34).flex_none().text_right().font_family(mono).font_bold().text_size(10.5).text_color(tipPctInk(pct)).child(`${pct}%`)));
+      }
+      const res = m.resources;
+      const resTxt = res
+        ? `${fmtFreed(res.ws) || "0 MB"} RAM${res.cpu != null ? ` · ${res.cpu >= 10 ? Math.round(res.cpu) : res.cpu.toFixed(1)}% CPU` : ""}`
+        : (window()?.platform === "windows" ? "measuring…" : "Windows only");
+      rows.push(rowEl("RESOURCES", resTxt));
+      rows.push(rowEl("STATUS", m.statusLine));
+    }
+    const chips = [];
+    if (!m.sleeping) {
+      if (m.interns > 0) chips.push(div().h(19).px(5).flex().items_center().gap(4).bg("#ffffff70").border_1().border_color("#2a1a1466").font_family(mono).font_bold().text_size(9).text_color(ink).child(`▣ ${m.interns} intern${m.interns > 1 ? "s" : ""}`));
+      if (m.jobs > 0) chips.push(div().h(19).px(5).flex().items_center().gap(4).bg(m.long > 0 ? "#f9b84a66" : "#ffffff70").border_1().border_color("#2a1a1466").font_family(mono).font_bold().text_size(9).text_color(ink).child(`▣ ${m.jobs} shell job${m.jobs > 1 ? "s" : ""}`));
+    }
+    const clash = m.clash ? v_flex().flex_none().w_full().mt(4).px(6).py(4).gap(1).bg("#ff537022").border_1().border_color("#b3243b")
+      .child(div().font_family(mono).font_bold().text_size(8).text_color("#b3243b").child(m.clash.kind === "file" ? "FILE CLASH" : "SAME FOLDER"))
+      .child(div().font_family("Comic Sans MS").text_size(10).text_color("#5a1622")
+        .child(m.clash.kind === "file" ? `Another desk also changed ${m.clash.files.slice(0, 3).join(", ") || "the same file"}` : "Another desk is working in this same folder")) : null;
+    const hint = (a, b) => h_flex().w_full().flex_none().mt(4).pt(4).gap(4).items_center().justify_between()
+      .border_t(1).border_color("#2a1a1433").font_family(mono).font_bold().text_size(8.5).text_color("#7a6858")
+      .child(h_flex().gap(4).items_center().child(div().text_color("#2a1a14").child(a[0])).child(div().child(a[1])))
+      .child(h_flex().gap(4).items_center().child(div().text_color("#2a1a14").child(b[0])).child(div().child(b[1])));
+    const tapeL = div().absolute().left(16).top(-7).w(40).h(13).bg("#ffffffc4").border_1().border_color("#00000012");
+    const tapeR = div().absolute().right(16).top(-7).w(40).h(13).bg("#ffffffc4").border_1().border_color("#00000012");
+    const card = v_flex().relative().w(W).bg(paper).border_1().border_color("#2a1a14").rounded(3).shadow_lg().p(10).gap(2)
+      .child(tapeL).child(tapeR)
+      .child(h_flex().w_full().flex_none().items_center().justify_between().gap(8)
+        .child(h_flex().h(18).px(6).gap(4).items_center().bg(accent).border_1().border_color("#2a1a14").rounded(2)
+          .child(div().size(5).bg("#2a1a14"))
+          .child(div().font_family(mono).font_bold().text_size(8.5).text_color("#1b1530").child(st.label)))
+        .child(div().font_family(mono).font_bold().text_size(9).text_color("#5c4b3b").child(String(m.program ?? "").toUpperCase())))
+      .child(div().w_full().min_w(0).truncate().font_family("Comic Sans MS").font_bold().text_size(15).text_color(ink).child(m.name))
+      .child(div().w_full().min_w(0).truncate().font_family("Comic Sans MS").text_size(10.5).text_color("#5c4b3b").child([m.space, m.branch].filter(Boolean).join(" · ")))
+      .child(div().w_full().flex_none().my(2).border_t(1).border_dashed().border_color("#2a1a1488"))
+      .children(rows)
+      .when(chips.length > 0, (el) => el.child(h_flex().w_full().flex_wrap().flex_none().gap(4).mt(3).children(chips)))
+      .when(Boolean(clash), (el) => el.child(clash))
+      .child(m.sleeping ? hint(["Click", "wake"], ["Right-click", "actions"]) : hint(["Drag", "to move"], ["Right-click", "actions"]));
+    const tail = v_flex().flex_none().items_center()
+      .child(div().w(12).h(2).bg(paper)).child(div().w(8).h(2).bg(paper)).child(div().w(4).h(2).bg(paper));
+    const rowCount = m.sleeping ? 2 : (3 + (m.pct != null ? 1 : 0));
+    const h = 108 + rowCount * 17 + (chips.length ? 26 : 0) + (clash ? 48 : 0);
+    const ax = anchor.left + (anchor.width ?? 80) / 2;
+    const left = Math.max(4, Math.min(sz.width - W - 4, ax - W / 2));
+    const aboveTop = anchor.top - h - 12;
+    const above = aboveTop >= 4;
+    const top = above ? aboveTop : Math.max(4, anchor.top + anchor.height + 8);
+    return div().id("ag-paper-tooltip").absolute().left(left).top(top).w(W)
+      .when(above, (el) => el.child(card).child(tail))
+      .when(!above, (el) => el.child(tail).child(card));
+  }
+
   radioCard(t, rd) {
     const mono = "JetBrains Mono";
     const s = this.radioStatus;
@@ -1811,6 +1907,21 @@ export default class Agents extends View {
     const rest = list.filter((a) => !a.pinned);
     list = [...pinned, ...rest];
     setAgentOrder(list.map((a) => a.address));
+    // NERDLAB: sleeping agents keep an empty desk in the office, in their space.
+    const sleepRecords = (() => { const v = shared("nerdlab.sleep.records"); return Array.isArray(v) ? v : []; })();
+    const sleepers = sleepRecords
+      .filter((r) => r && (allSpaces || r.spaceId === activeId))
+      .map((r) => {
+        const sp = spaces().find((s) => s.id === r.spaceId);
+        const provider = r.provider === "opencode" ? "opencode" : "claude";
+        return {
+          address: `sleep:${r.id}`, pane: r.pane ?? null, space: r.spaceId,
+          space_name: r.spaceName ?? sp?.name ?? "",
+          status: "sleeping", title: r.title,
+          program: { key: provider, name: provider === "opencode" ? "OpenCode" : "Claude Code" },
+          sleeping: true, sleep: r,
+        };
+      });
 
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
@@ -2023,9 +2134,12 @@ export default class Agents extends View {
     // NERDLAB: the first row sits against the wall (heads ~12 below fieldTop reach over the skirting), never over the whiteboard.
     const wallBoard = sceneLayout(sz.width, sz.height).board;
     const fieldTop = Math.max(horizon - 26, wallBoard ? wallBoard.y + wallBoard.h - 8 : -Infinity);
-    const nAgents = list.length;
+    const deskList = [...list, ...sleepers];
+    const nAgents = deskList.length;
+    const resShared = shared("nerdlab.resources");
+    const resItems = resShared && typeof resShared === "object" && resShared.items && typeof resShared.items === "object" ? resShared.items : {};
     const paneBy = new Map(panes().map((p) => [p.pane, p]));
-    const withMeta = list.some((a) => { const c = contextOf.get(a.address); return c && modelOf(c); }); // NERDLAB: the sheet's model line
+    const withMeta = sleepers.length > 0 || list.some((a) => { const c = contextOf.get(a.address); return c && modelOf(c); }); // NERDLAB: the sheet's model line
     // NERDLAB: the sheet taped to each desk's front (px): border and padding, the space, the name, then model · effort.
     const sheetH = withMeta ? 45 : 33;
     const plan = (sc) => {
@@ -2043,7 +2157,7 @@ export default class Agents extends View {
       if (!d) return;
       this.drag = null;
       if (!d.moved) {
-        const clicked = list.find((x) => x.address === d.addr);
+        const clicked = deskList.find((x) => x.address === d.addr);
         const otherSpace = Boolean(allSpaces && clicked && clicked.space !== focused()?.space);
         const isLongIdle = clicked?.status === "idle" && this.waitOf(clicked.address, clicked.status, now) >= IDLE_SNOOZE;
         if (isLongIdle) this.nudge(clicked, cx, otherSpace);
@@ -2053,25 +2167,29 @@ export default class Agents extends View {
       cx.notify();
     };
     const ROLES = (a) => ((shared("nerds.names") ?? {})[a.pane]?.role ?? agentOf(a.program?.key)?.role ?? "").toLowerCase();
-    const STATE = { working: "typing working busy", idle: "idle break coffee snooze urge sleeping", done: "shipped done finished", blocked: "needs you blocked waiting" };
+    const STATE = { working: "typing working busy", idle: "idle break coffee snooze urge sleeping", done: "shipped done finished", blocked: "needs you blocked waiting", sleeping: "sleeping asleep" };
     const q = this.query.trim().toLowerCase();
-    const hitOf = (a) => !q || q.split(/\s+/).every((w) => [detail.get(a.address), a.space_name, label(a), a.program?.name, ROLES(a), STATE[a.status]].join(" ").toLowerCase().includes(w));
-    const hits = list.filter(hitOf);
-    this.firstHit = q ? hits[0]?.pane ?? null : null;
+    const hitOf = (a) => !q || q.split(/\s+/).every((w) => [detail.get(a.address), a.space_name, label(a), a.program?.name, ROLES(a), STATE[a.status], a.title].join(" ").toLowerCase().includes(w));
+    const hits = deskList.filter(hitOf);
+    this.firstHit = q ? (hits.find((x) => !x.sleeping)?.pane ?? null) : null;
     const breakers = list.filter((x) => x.status === "idle" && !x.focused && this.waitOf(x.address, x.status, now) < IDLE_SNOOZE).map((x) => x.address);
     this.breakerList = breakers;
-    const stable = list.map((x) => x.address).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
-    const seated = list.slice(0, pick.cols * pick.rows);
-    const shownSet = new Set(seated.map((x) => x.address));
-    let order = stable.filter((x) => shownSet.has(x));
+    const seated = deskList.slice(0, pick.cols * pick.rows);
+    const byAddr = new Map(seated.map((x) => [x.address, x]));
+    const spaceRank = new Map(spaces().map((s, i) => [s.id, i]));
     // NERDLAB: with All Spaces on, desks of the same space are filled next to each other,
     // in the spaces list order (within a space, the same stable order as before).
-    if (allSpaces) {
-      const spaceById = new Map(seated.map((x) => [x.address, x.space]));
-      const spaceRank = new Map(spaces().map((s, i) => [s.id, i]));
-      const rankIn = (addr) => spaceRank.get(spaceById.get(addr)) ?? Number.MAX_SAFE_INTEGER;
-      order = [...order].sort((x, y) => rankIn(x) - rankIn(y) || x.localeCompare(y, undefined, { numeric: true }));
-    }
+    // Sleeping desks stay at the end of their space's group.
+    const order = seated.map((x) => x.address).sort((x, y) => {
+      const A = byAddr.get(x), B = byAddr.get(y);
+      if (allSpaces) {
+        const ra = spaceRank.get(A?.space) ?? Number.MAX_SAFE_INTEGER, rb = spaceRank.get(B?.space) ?? Number.MAX_SAFE_INTEGER;
+        if (ra !== rb) return ra - rb;
+      }
+      if (Boolean(A?.sleeping) !== Boolean(B?.sleeping)) return A?.sleeping ? 1 : -1;
+      if (A?.sleeping) return (B.sleep.sleptAt ?? 0) - (A.sleep.sleptAt ?? 0) || x.localeCompare(y);
+      return x.localeCompare(y, undefined, { numeric: true });
+    });
     // NERDLAB: the nerd on a break is drawn over the other desks (never hidden under them).
     const outAddr = this.out?.addr && breakers.includes(this.out.addr) && seated.some((x) => x.address === this.out.addr) ? this.out.addr : null;
     // macOS desktop grid: a fixed cols x rows grid of cells, one desk per cell. A dragged desk moves freely and lands in the
@@ -2107,7 +2225,7 @@ export default class Agents extends View {
       const [x, y] = cellXY(k);
       this.petpos[addr] = [x / sz.width, y / sz.height];
     };
-    const hidden = list.length - seated.length;
+    const hidden = deskList.length - seated.length;
     const posOf = new Map();
     // Every seated desk's spot (NERDLAB: for the neighbours who cheer a finished desk).
     const deskAt = seated.map((x) => { const o = this.petpos[x.address]; return x.address === dragging && o ? [o[0] * sz.width, o[1] * sz.height] : cellXY(cellOf.get(x.address)); });
@@ -2131,12 +2249,50 @@ export default class Agents extends View {
     const wallLo = sceneLayout(sz.width, sz.height);
     this.walkEnv = { W: sz.width, H: sz.height, horizon, PET, petW, cooler: wallLo.cooler };
     const deskK = (PET * 1.75) / 116, deskX0 = Math.round(petW / 2 - 60 * deskK);
+    const belowPx = Math.round(sheetH - 9.8 * deskK);
     this.sleepyDesk = null;
+    const tipModels = new Map(), tipPos = new Map();
     const pets = seated.map((a, i) => {
       // A pet keeps its desk: cells follow a stable order, not the status sort. The one being dragged follows the pointer.
       const own = this.petpos[a.address];
       const [left, top] = a.address === dragging && own ? [own[0] * sz.width, own[1] * sz.height] : cellXY(cellOf.get(a.address));
       posOf.set(a.address, { x: left + petW / 2, y: top + PET * 0.5 });
+      tipPos.set(a.address, { left, top, width: petW, height: Math.round(PET * 1.23) + belowPx });
+      // NERDLAB: a sleeping agent has left: its chair and desk stay, empty, with its closed laptop and the name sheet.
+      if (a.sleeping) {
+        const r = a.sleep;
+        const sName = (shared("nerds.names") ?? {})[r.pane]?.name ?? r.title ?? a.program?.name ?? "Agent";
+        const sSpace = a.space_name ?? "";
+        const sleptFor = duration(Math.max(0, now - (r.sleptAt ?? now)));
+        const sPaper = "#e6ddca";
+        const sheet = v_flex().size_full().border(1).border_color(INK).bg(sPaper).px(4).pt(3).pb(3).gap(1).font_family("Comic Sans MS").text_color("#5c4b3b")
+          .child(h_flex().h(11).flex_none().items_center().text_size(8.5).font_bold()
+            .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(sSpace.toUpperCase())))
+          .child(h_flex().h(13).flex_none().items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(sName)))
+          .when(withMeta, (el) => el.child(h_flex().h(11).flex_none().items_center().text_size(8.5)
+            .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(`sleeping · ${sleptFor}`))));
+        const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), lamp: evening, laptop: true, span: Math.max(petW + 22, cellW - 2), sheet, sheetH });
+        const below = Math.round(sheetH - 9.8 * deskK);
+        const zs = [0, 1, 2].map((i) => div().absolute().left(Math.round(petW * 0.64) + i * Math.max(4, kk(5))).top(-Math.round(PET * (0.15 + i * 0.08))).text_size(Math.max(7, Math.round(PET * (0.14 + i * 0.04)))).font_family("Comic Sans MS").font_bold().text_color("#a6adc8").child("z")
+          .loop("opacity", { from: 0.25, to: 0.95, period: 1500 + i * 450, easing: "ease-in-out" }));
+        const seat = div().relative().w(petW).h(Math.round(PET * 1.23)).child(furniture.chair).children(zs).child(furniture.desk);
+        const freed = fmtFreed(r.memory);
+        tipModels.set(a.address, { state: "sleeping", name: sName, space: sSpace, branch: null, provider: a.program.name, time: `sleeping ${sleptFor}`, memory: freed, sleeping: true });
+        return v_flex()
+          .id(`pet-${a.address}`)
+          .absolute()
+          .opacity(hitOf(a) ? 1 : 0.14)
+          .left(left)
+          .top(top)
+          .w(petW)
+          .items_center()
+          .cursor_pointer()
+          .on_hover((on, cx) => { if (on) this.tipAddr = a.address; else if (this.tipAddr === a.address) this.tipAddr = null; cx.notify(); })
+          .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.tipAddr = null; openSleepMenu(r.id); })
+          .on_click((_e, cx) => { cx.stop_propagation(); this.tipAddr = null; wakeSleeper(r.id); })
+          .child(seat)
+          .child(div().h(below));
+      }
       const ctx = contextOf.get(a.address);
       const act = activityOf.get(a.address) ?? { interns: [], jobs: 0, long: 0 };
       // Typing speeds up with every intern and job at the desk, up to twice as fast.
@@ -2147,7 +2303,6 @@ export default class Agents extends View {
       // The desk's branch (its own worktree, ideally) and whether another desk is about to step on it.
       const branch = paneBy.get(a.pane)?.branch ?? null;
       const cl = this.clash.get(a.address) ?? null;
-      const clTip = cl ? (cl.kind === "file" ? `Another desk also changed ${cl.files.join(", ")}` : "Another desk is working in this same folder") : "";
       const when = this.since(a);
       const waited = now - when;
       const unseen = this.waitOf(a.address, a.status, now);
@@ -2156,6 +2311,20 @@ export default class Agents extends View {
       const isUrge = isIdle && unseen >= IDLE_URGE;
       const isSnooze = isIdle && unseen >= IDLE_SNOOZE && !isUrge;
       const isNudged = this.nudged.has(a.address);
+      // NERDLAB: data for the paper tooltip (state, Resources and the rest of the old tooltip string).
+      const tipState = cl ? "clash" : hot ? "blocked" : a.status === "done" ? "done" : isIdle ? "idle" : "working";
+      const statusLine = a.status === "blocked" ? `waiting ${duration(waited)}`
+        : a.status === "working" ? `working ${duration(waited)}`
+        : a.status === "done" ? `shipped ${duration(waited)} ago`
+        : isSnooze || isUrge ? `${isSnooze ? "snoozing" : "idle"} ${duration(unseen)}`
+        : `on break ${duration(unseen)}`;
+      tipModels.set(a.address, {
+        state: tipState, name: text, space: a.space_name ?? "", branch,
+        program: a.program?.name || a.program?.key || "agent", model: modelTxt, pct: ctx?.pct ?? null,
+        statusLine, resources: resItems[a.address] ?? null,
+        interns: act.interns.length, jobs: act.jobs, long: act.long,
+        clash: cl ? { kind: cl.kind, files: Array.isArray(cl.files) ? cl.files : [] } : null, sleeping: false,
+      });
       // NERDLAB: a paper sheet taped to the desk's front, cut like the office: the space on top, the name, then model · effort.
       // The paper's color is the state (a clash too); waiting time, branch, context and clash details stay in the tooltip.
       // A desk named after its space shows its program under the space instead of the same name twice.
@@ -2282,13 +2451,14 @@ export default class Agents extends View {
         .w(petW)
         .items_center()
         .cursor_pointer()
+        .on_hover((on, cx) => { if (on) this.tipAddr = a.address; else if (this.tipAddr === a.address) this.tipAddr = null; cx.notify(); })
         .on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();
+          this.tipAddr = null;
           this.drag = { addr: a.address, pane: a.pane, dx: e.local_position?.x ?? 0, dy: e.local_position?.y ?? 0, sx: e.position.x, sy: e.position.y, moved: false };
         })
         .on_mouse_up("left", (_e, cx) => endDrag(cx))
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openAgentMenu(a.address); })
-        .tooltip(`${a.program?.name ?? ""} · ${isUrge ? `idle for ${duration(waited)} · click to focus` : isSnooze ? `snoozing (${duration(waited)}) · click to focus` : a.status} · ${text}${allSpaces && a.space_name && text !== a.space_name ? ` [${a.space_name}]` : ""}${branch ? ` · ${branch}` : ""}${clTip ? ` · ${clTip}` : ""}${ctx ? ` · ${vitalsTip(ctx)}` : ""}${act.interns.length ? ` · ${act.interns.length} sub-agent${act.interns.length > 1 ? "s" : ""}` : ""}${act.jobs ? ` · ${act.jobs} shell job${act.jobs > 1 ? "s" : ""}${act.long ? ` (${act.long} over a minute)` : ""}` : ""} · drag to move · right-click for actions`)
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.tipAddr = null; openAgentMenu(a.address); })
         .child(seat)
         .child(div().h(below)); // NERDLAB: the desk's front below the box, so the cell's hit area covers the sheet
     });
@@ -2330,6 +2500,9 @@ export default class Agents extends View {
           .sort((x, y) => y.p - x.p),
       },
     };
+    const tipModel = this.tipAddr ? tipModels.get(this.tipAddr) : null;
+    const tipAnchor = this.tipAddr ? tipPos.get(this.tipAddr) : null;
+    const tipEl = tipModel && tipAnchor ? this.agentTooltip(t, tipModel, tipAnchor, sz) : null;
     const farm = div().id("farm-area").relative().flex_1().min_h(0).overflow_hidden()
       .on_mouse_move((e, cx) => {
         const d = this.drag;
@@ -2380,8 +2553,8 @@ export default class Agents extends View {
         const rd = sceneLayout(sz.width, sz.height).radio;
         return el.child(this.radioCard(t, rd));
       })
-      .when(list.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
-      .when(list.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#a6e3a1").child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
+      .when(deskList.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
+      .when(deskList.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#a6e3a1").child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
       .children(links)
       .children((() => {
         const front = this.drag?.moved ? this.drag.addr : outAddr;
@@ -2409,7 +2582,8 @@ export default class Agents extends View {
       .when(settledCount > 0, (el) => el.child(div().id("settled-undo").absolute().right(8).top(this.notice ? horizon + 84 : horizon + 6).px(8).py(3).bg("#11111bdd").border_1().border_color("#45475a").text_size(11).text_color("#a6e3a1").cursor_pointer()
         .tooltip("Bring settled staff back on every floor")
         .on_click((_e, cx) => { this.settled.clear(); try { localStorage.removeItem("settled"); } catch { /* storage disabled: next render retries */ } cx.notify(); })
-        .child(`✓ ${settledCount} settled`)));
+        .child(`✓ ${settledCount} settled`)))
+      .when(Boolean(tipEl), (el) => el.child(tipEl));
 
     // Pixel UI: notched 2px frames, a hard bottom shadow, a mono caps title and a hand-drawn magnifier.
     const frame = (bc, bg) => [
@@ -2519,7 +2693,7 @@ export default class Agents extends View {
           .child(div().flex_1().min_w(0).h_full().flex().items_center().cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation())
             .child(Input.new(this.searchInput).h_full().text_size(12).font_family(mono).text_color(t.foreground)))
           .when(Boolean(q), (e2) => e2
-            .child(div().flex_none().text_size(10.5).font_family(mono).text_color(t.dim).child(`${hits.length}/${list.length}`))
+            .child(div().flex_none().text_size(10.5).font_family(mono).text_color(t.dim).child(`${hits.length}/${deskList.length}`))
             .child(div().id("staff-clear").flex_none().px(4).text_size(14).font_family(mono).text_color(t.dim).cursor_pointer().hover((s) => s.text_color(t.foreground))
               .on_click((_e, cx) => { this.searchInput.set_value(""); this.query = ""; cx.notify(); }).child("×"))))))
       .child(collapsed ? v_flex().id("ag-list").flex_1().min_h(0).px(0).overflow_y_scrollbar().mode("always").children(rows) : farm)

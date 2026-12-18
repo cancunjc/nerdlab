@@ -14,6 +14,8 @@ import { props, closeOverlay, theme, spaces, panes, terminals, agents, exec, app
   setShared } from "herdr";
 
 const REFRESH_MS = 5000;
+const WATCH_MS = 10000;
+const SHARED_KEY = "nerdlab.resources";
 const SLEEP_REQUEST = "nerdlab.sleep.request";
 const APP_PROCESS = /^(nerdlab|herdr-app|herdr-core|conpty|openconsole)\.exe$/i;
 
@@ -92,8 +94,10 @@ const labelOf = (term, key) => {
   return labels[key];
 };
 
-const isClaude = (a, term) => `${a?.app ?? ""} ${a?.program?.key ?? ""}`.toLowerCase().includes("claude")
+const isClaude = (a, term) => `${a?.app ?? ""} ${a?.program?.key ?? ""} ${a?.program?.name ?? ""}`.toLowerCase().includes("claude")
   || /^claude(\.exe)?$/i.test(term?.foreground?.name ?? "");
+const isOpenCode = (a, term) => `${a?.app ?? ""} ${a?.program?.key ?? ""} ${a?.program?.name ?? ""}`.toLowerCase().includes("opencode")
+  || /^opencode(\.exe|\.cmd|\.ps1)?$/i.test(term?.foreground?.name ?? "");
 
 // Spaces with their local terminals, each with its process tree's memory and CPU.
 function measure(now, before) {
@@ -129,7 +133,7 @@ function measure(now, before) {
       name,
       detail: [tab ? `tab ${tab.name}` : (pane ? null : "no pane"), term.program?.name ?? term.foreground?.name].filter(Boolean).join(" · "),
       status: agent?.status ?? null,
-      claude: Boolean(agent) && isClaude(agent, term),
+      claude: Boolean(agent) && (isClaude(agent, term) || isOpenCode(agent, term)),
       ws, cpu, count: pids.size,
     });
     group.ws += ws;
@@ -153,6 +157,16 @@ function measure(now, before) {
   return { groups, app: { ws: appWs, count: appCount, cpu: cpuOf(appPids, now, before) } };
 }
 
+// NERDLAB: per-agent RAM/CPU for the office tooltip, shared as "nerdlab.resources".
+function publish(now, before) {
+  try {
+    const data = measure(now, before);
+    const items = {};
+    for (const g of data.groups) for (const it of g.items) items[it.address] = { ws: it.ws, cpu: it.cpu, count: it.count };
+    setShared(SHARED_KEY, { at: Date.now(), items });
+  } catch { /* keep the previous numbers */ }
+}
+
 const button = (t, id, label, primary, action, tip) =>
   div().id(id).flex_none().h(22).px(8).flex().items_center().rounded(5).cursor_pointer().text_size(11)
     .when(primary, (el) => el.bg(t.accent).text_color(t.accent_foreground))
@@ -164,16 +178,27 @@ const statusColor = (t, s) => (s === "working" ? t.working : s === "blocked" ? t
 
 export default class Resources extends View {
   init(_props, cx) {
-    this.handle = cx.focus_handle();
-    this.handle.focus();
     this.now = null;
     this.before = null;
     this.error = null;
     this.busy = false;
-    // NERDLAB: opened from an agent's right-click menu, the panel shows only that agent.
     const p = props() ?? {};
+    // NERDLAB: role "watch" is a size-0 block always on screen that publishes per-agent RAM/CPU (nerdlab.resources).
+    this.watch = p.role === "watch";
+    // NERDLAB: opened from an agent's right-click menu, the panel shows only that agent.
     this.focusAddress = typeof p.agent === "string" && p.agent ? p.agent : null;
     this.windows = window()?.platform === "windows";
+    if (this.watch) {
+      if (checking() || !this.windows) return;
+      this.sample(cx, true);
+      cx.timer.every(WATCH_MS, (cx) => {
+        if (window()?.visible === false) return;
+        this.sample(cx, true);
+      });
+      return;
+    }
+    this.handle = cx.focus_handle();
+    this.handle.focus();
     if (checking() || !this.windows) return;
     this.sample(cx);
     cx.timer.every(REFRESH_MS, (cx) => {
@@ -182,7 +207,7 @@ export default class Resources extends View {
     });
   }
 
-  async sample(cx) {
+  async sample(cx, quiet = false) {
     if (this.busy) return;
     this.busy = true;
     try {
@@ -193,11 +218,12 @@ export default class Resources extends View {
       this.before = this.now;
       this.now = snap;
       this.error = null;
+      publish(this.now, this.before);
     } catch (e) {
       this.error = String(e?.message ?? e);
     } finally {
       this.busy = false;
-      cx.notify();
+      if (!quiet) cx.notify();
     }
   }
 
@@ -216,6 +242,7 @@ export default class Resources extends View {
 
   render(cx) {
     const t = theme();
+    if (this.watch) return div().id("nerdlab-resources-watch").size(0);
     const shell = (body) => v_flex().id("nerdlab-resources").track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape") { this.close(); cx.stop_propagation(); }
@@ -256,7 +283,7 @@ export default class Resources extends View {
       .child(bar(item.ws, total, t.accent))
       .child(button(t, `res-go-${item.address}`, "Go", false, () => this.go(item), "Show this terminal"))
       .when(item.claude, (el) => el.child(button(t, `res-sleep-${item.address}`, "Sleep", false, () => this.sleep(item),
-        "Close it and keep its Claude session (nerdlab-sleep): Wake resumes it")));
+        "Close it and keep its session (nerdlab-sleep): its desk stays empty and Wake resumes it")));
     const groupBlock = (g) => v_flex().flex_none().gap(2)
       .child(h_flex().gap(8).items_center().px(6).py(5).rounded(6).bg(t.raised)
         .child(div().flex_1().min_w(0).truncate().font_semibold().text_size(12.5)
@@ -277,8 +304,8 @@ export default class Resources extends View {
         .when(this.busy, (el) => el.child(div().text_size(11).text_color(t.dim).child("updating…"))))
       .child(div().text_size(11.5).text_color(t.dim)
         .child(focus
-          ? "RAM (working set) and CPU of this agent, with every process it started. Sleep frees a Claude agent and Wake resumes it."
-          : "RAM (working set) and CPU of each space and terminal, with every process it started. Sleep frees a Claude agent and Wake resumes it."))
+          ? "RAM (working set) and CPU of this agent, with every process it started. Sleep closes it to free memory and Wake resumes its session."
+          : "RAM (working set) and CPU of each space and terminal, with every process it started. Sleep closes a Claude Code or OpenCode agent to free memory; Wake resumes it."))
       .when(Boolean(sys), (el) => el.child(h_flex().gap(10).items_center().text_size(11.5)
         .child(div().text_color(t.muted).child(`This computer: ${fmtMem(used)} of ${fmtMem(total)} used (${usedPct}%)`))
         .child(div().relative().flex_1().h(6).rounded(3).bg(t.hover).overflow_hidden()

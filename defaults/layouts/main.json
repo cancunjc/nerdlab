@@ -868,6 +868,19 @@
               "content": {
                 "mod": "nerdlab-accounts"
               }
+            },
+            {
+              "id": "nerdlab-resources-watch",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-resources",
+                "props": {
+                  "role": "watch"
+                }
+              }
             }
           ]
         },

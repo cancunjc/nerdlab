@@ -25,6 +25,7 @@ const SELF = "nerdlab-sleep";
 const RECORDS = "nerdlab.sleep.records";
 const CLAUDE_LABEL = "nerdlab.claude";
 const REQUEST = "nerdlab.sleep.request";
+const WAKE = "nerdlab.sleep.wake";
 const AUTO = "nerdlab.sleep.auto";
 // Minutes the −/+ buttons step through (1 minute to 24 hours).
 const STEPS = [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720, 1080, 1440];
@@ -77,17 +78,67 @@ function isClaudeForeground(fg) {
     || (fg.argv ?? []).some((a) => /[\\/]@anthropic-ai[\\/]claude-code[\\/]/i.test(a)));
 }
 
-function isClaudeAgent(a) {
-  const kind = `${a?.app ?? ""} ${a?.program?.key ?? ""}`.toLowerCase();
-  if (kind.includes("claude")) return true;
-  const term = terminals().find((t) => t.address === a?.address);
-  return isClaudeForeground(term?.foreground);
+function isOpenCodeForeground(fg) {
+  return Boolean(fg) && (/^opencode(\.exe|\.cmd|\.ps1)?$/i.test(fg.name ?? "")
+    || (fg.argv ?? []).some((a) => /[\\/]@opencode[\\/]cli[\\/]/i.test(a)));
 }
 
-// The Claude session of an agent, from nerdlab-watch's label or ~/.claude/sessions/<pid>.json.
-async function sessionOf(a) {
+function agentProvider(a) {
+  const kind = `${a?.app ?? ""} ${a?.program?.key ?? ""} ${a?.program?.name ?? ""}`.toLowerCase();
+  if (kind.includes("claude")) return "claude";
+  if (kind.includes("opencode")) return "opencode";
+  const term = terminals().find((t) => t.address === a?.address);
+  if (isClaudeForeground(term?.foreground)) return "claude";
+  if (isOpenCodeForeground(term?.foreground)) return "opencode";
+  return null;
+}
+
+const providerName = (p) => (p === "opencode" ? "OpenCode" : "Claude Code");
+const resumeCommand = (r) => (r.provider === "opencode" ? "opencode --session" : "claude --resume");
+
+// OpenCode's newest session in `folder`, asked straight to its CLI. Fallback for
+// terminals where the core doesn't report session `records` yet (fresh OpenCode 2.x).
+async function openCodeSessionIn(folder, hintTitle) {
+  if (!folder) return null;
+  try {
+    const args = ["session", "list", "--format", "json", "-n", "40"];
+    const r = window()?.platform === "windows"
+      ? await exec("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "& opencode " + args.join(" ")], { cwd: folder, timeout: 8000 })
+      : await exec("opencode", args, { cwd: folder, timeout: 8000 });
+    if (!r || r.code !== 0) return null;
+    const list = JSON.parse(String(r.stdout ?? "").trim() || "[]");
+    if (!Array.isArray(list)) return null;
+    const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "").toLowerCase();
+    const want = norm(folder);
+    const same = list.filter((x) => x && typeof x.id === "string" && norm(x.directory) === want)
+      .sort((x, y) => (Number(y.updated) || 0) - (Number(x.updated) || 0));
+    if (!same.length) return null;
+    const title = String(hintTitle ?? "").toLowerCase();
+    const pick = (title && same.find((x) => x.title && title.includes(String(x.title).toLowerCase()))) || same[0];
+    return { id: pick.id, title: pick.title ?? null, directory: pick.directory ?? folder };
+  } catch { return null; }
+}
+
+// The saved session of a Claude Code or OpenCode agent.
+// Claude: nerdlab-watch's label or ~/.claude/sessions/<pid>.json.
+// OpenCode: the live session id(s) the core reports in the terminal's `records`,
+// else the newest session of that folder from OpenCode's own session list.
+async function sessionOf(a, provider) {
   const term = terminals().find((t) => t.address === a.address);
   if (!term || term.state !== "live") return null;
+  if (provider === "opencode") {
+    const folder = term.foreground?.cwd ?? term.cwd ?? null;
+    const records = term.records && typeof term.records === "object" ? term.records : null;
+    const entries = records ? Object.entries(records).filter(([id, v]) => typeof id === "string" && id
+      && (!v || typeof v !== "object" || !v.app || String(v.app).toLowerCase().includes("opencode"))) : [];
+    if (entries.length) {
+      const [id, v] = entries[entries.length - 1];
+      return { session: id, cwd: v?.cwd ?? folder, term, title: v?.title ?? null };
+    }
+    const found = await openCodeSessionIn(folder, a.title || a.pane_name || "");
+    if (!found) return null;
+    return { session: found.id, cwd: found.directory ?? folder, term, title: found.title };
+  }
   const saved = savedSession(term);
   if (saved) return { session: saved.session, cwd: saved.cwd ?? null, term };
   const fg = term.foreground;
@@ -159,54 +210,80 @@ function liveAgents(scope) {
   return { space, list };
 }
 
-// Resolve live agents, Claude sessions and folders for the addresses being put to sleep.
+// Resolve live agents, sessions and folders for the addresses being put to sleep.
 async function prepare(addresses) {
   const items = [], skipped = [];
   for (const address of addresses) {
     const a = agents().find((x) => x.address === address);
     if (!a) { skipped.push({ address, why: "already closed" }); continue; }
-    if (!isClaudeAgent(a)) { skipped.push({ address, why: "not Claude Code" }); continue; }
-    const session = await sessionOf(a);
-    if (!session) { skipped.push({ address, why: "no Claude session" }); continue; }
+    const provider = agentProvider(a);
+    if (!provider) { skipped.push({ address, why: "not Claude Code or OpenCode" }); continue; }
+    const session = await sessionOf(a, provider);
+    if (!session) { skipped.push({ address, why: provider === "opencode" ? "no OpenCode session" : "no Claude session" }); continue; }
     const pane = panes().find((p) => p.pane === a.pane);
     const space = spaces().find((s) => s.id === a.space);
     const tab = space?.tabs?.find((t) => t.id === a.tab);
     const folder = pane?.cwd ?? session.cwd ?? space?.folder ?? null;
-    const title = a.pane_name || (tab?.named ? tab.name : null) || a.title || pane?.name || "Claude";
-    items.push({ agent: a, session: session.session, folder, title, spaceId: a.space, spaceName: a.space_name, status: a.status, term: session.term,
-      account: session.term.labels?.["nerdlab.account"] || null });
+    const fallback = provider === "opencode" ? "OpenCode" : "Claude";
+    const title = a.pane_name || (tab?.named ? tab.name : null) || a.title || session.title || pane?.name || fallback;
+    items.push({ agent: a, provider, session: session.session, folder, title, spaceId: a.space, spaceName: a.space_name, status: a.status, term: session.term,
+      account: provider === "claude" ? (session.term.labels?.["nerdlab.account"] || null) : null });
   }
   return { items, skipped };
+}
+
+// Put one agent to sleep in place: a placeholder pane takes its spot in the tab.
+// `auto`: the agent was idle (resumes when its tab is shown); otherwise it
+// stays asleep until Wake is clicked.
+async function sleepInPlace(item, { auto = false, minutes = 0 }, cx) {
+  const a = item.agent;
+  const space = spaces().find((s) => s.id === a.space);
+  const tab = space?.tabs?.find((t) => t.id === a.tab);
+  const memory = await memoryOf(item.term?.foreground?.pid ?? item.term?.pid);
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const before = new Set(panes().filter((p) => p.mod === SELF).map((p) => p.pane));
+  run("pane.split", { direction: "right", pane: a.pane, mod: SELF, props: { role: "placeholder", id } });
+  // Mods see the new pane once the app publishes it: wait for it (up to 2 s).
+  let placeholder = null;
+  for (let i = 0; i < 20 && !placeholder; i++) {
+    await pause(cx, 100);
+    placeholder = panes().find((p) => p.mod === SELF && p.tab === a.tab && !before.has(p.pane))?.pane ?? null;
+  }
+  if (!placeholder) {
+    bus.failed.add(a.address);
+    notify({ title: "Couldn't sleep an agent", body: `${item.title}: no room for its placeholder.`, level: "warning", timeout: 5000 });
+    return null;
+  }
+  const alone = (tab?.panes ?? 2) <= 1;
+  const renamed = Boolean(tab && !tab.named && alone);
+  const record = {
+    id, address: a.address, pane: a.pane ?? null, title: item.title, provider: item.provider ?? "claude",
+    spaceId: item.spaceId, spaceName: item.spaceName, folder: item.folder, session: item.session, account: item.account,
+    sleptAt: Date.now(), memory, auto, idleMinutes: auto ? minutes : undefined, tabId: a.tab, placeholder, renamedTab: renamed,
+  };
+  saveRecords([record, ...loadRecords()].slice(0, 100));
+  // End it now (frees its memory at once, and Undo close can't bring back a stale copy).
+  run("terminal.kill", { terminal: a.address });
+  run("pane.close", { pane: a.pane });
+  if (renamed) run("tab.rename", { id: a.tab, name: `💤 ${item.title}` });
+  return record;
 }
 
 async function sleepItems(items, cx) {
   if (bus.busy || !items.length) return;
   bus.busy = true;
   try {
-    const records = loadRecords();
-    const added = [];
-    let freed = 0;
+    let freed = 0, slept = 0;
     for (const item of items) {
-      const memory = await memoryOf(item.term?.foreground?.pid ?? item.term?.pid);
-      if (memory) freed += memory;
-      added.push({
-        id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-        address: item.agent.address,
-        title: item.title,
-        spaceId: item.spaceId,
-        spaceName: item.spaceName,
-        folder: item.folder,
-        session: item.session,
-        account: item.account,
-        sleptAt: Date.now(),
-        memory,
-      });
+      const record = await sleepInPlace(item, { auto: false }, cx);
+      if (!record) continue;
+      slept++;
+      if (record.memory) freed += record.memory;
     }
-    saveRecords([...added, ...records].slice(0, 100));
-    for (const item of added) run("pane.close", { pane: items.find((x) => x.agent.address === item.address)?.agent.pane });
+    if (!slept) return;
     notify({
-      title: `Slept ${added.length} agent${added.length === 1 ? "" : "s"}`,
-      body: `${freed ? `About ${fmtMb(freed)} freed. ` : ""}Wake it from "Sleeping agents…".`,
+      title: `Slept ${slept} agent${slept === 1 ? "" : "s"}`,
+      body: `${freed ? `About ${fmtMb(freed)} freed. ` : ""}Wake it from its pane or "Sleeping agents…".`,
       timeout: 5000,
       level: "success",
     });
@@ -257,7 +334,7 @@ function autoCandidates(minutes) {
     if (reused.has(a.address)) return false;
     if (a.address.includes("/") || a.pinned || a.focused || shown.has(a.tab) || bus.failed.has(a.address)) return false;
     if (a.status !== "done" && a.status !== "idle") return false;
-    if (!isClaudeAgent(a)) return false;
+    if (!agentProvider(a)) return false;
     if (live.some((t) => t.parent === a.address && t.state === "live")) return false;
     const since = Math.max(bus.active.get(a.address) ?? now, a.since ?? 0);
     return now - since >= minutes * 60e3;
@@ -270,50 +347,22 @@ async function autoSleep(cx) {
   const candidates = autoCandidates(auto.minutes);
   if (!candidates.length) return;
   const { items } = await prepare(candidates.map((a) => a.address));
-  const resumable = await withTranscript(items.map((x) => x.session));
+  const resumable = await withTranscript(items.filter((x) => x.provider === "claude").map((x) => x.session));
   // Check again: one may have started working or been shown while we looked.
   const still = new Set(autoCandidates(auto.minutes).map((a) => a.address));
-  const ready = items.filter((x) => resumable.has(x.session) && still.has(x.agent.address));
+  const ready = items.filter((x) => (x.provider === "opencode" || resumable.has(x.session)) && still.has(x.agent.address));
   for (const item of ready) await hibernate(item, auto.minutes, cx);
 }
 
-// Put one agent to sleep in place: a placeholder pane takes its spot in the tab.
 async function hibernate(item, minutes, cx) {
   if (bus.busy) return;
   bus.busy = true;
   try {
-    const a = item.agent;
-    const space = spaces().find((s) => s.id === a.space);
-    const tab = space?.tabs?.find((t) => t.id === a.tab);
-    const memory = await memoryOf(item.term?.foreground?.pid ?? item.term?.pid);
-    const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const before = new Set(panes().filter((p) => p.mod === SELF).map((p) => p.pane));
-    run("pane.split", { direction: "right", pane: a.pane, mod: SELF, props: { role: "placeholder", id } });
-    // Mods see the new pane once the app publishes it: wait for it (up to 2 s).
-    let placeholder = null;
-    for (let i = 0; i < 20 && !placeholder; i++) {
-      await pause(cx, 100);
-      placeholder = panes().find((p) => p.mod === SELF && p.tab === a.tab && !before.has(p.pane))?.pane ?? null;
-    }
-    if (!placeholder) {
-      bus.failed.add(a.address); // don't split it again on every check
-      notify({ title: "Couldn't sleep an idle agent", body: `${item.title}: no room for its placeholder.`, level: "warning", timeout: 5000 });
-      return;
-    }
-    const alone = (tab?.panes ?? 2) <= 1;
-    const renamed = Boolean(tab && !tab.named && alone);
-    saveRecords([{
-      id, address: a.address, title: item.title, spaceId: item.spaceId, spaceName: item.spaceName,
-      folder: item.folder, session: item.session, account: item.account, sleptAt: Date.now(), memory,
-      auto: true, idleMinutes: minutes, tabId: a.tab, placeholder, renamedTab: renamed,
-    }, ...loadRecords()].slice(0, 100));
-    // End it now (frees its memory at once, and Undo close can't bring back a stale copy).
-    run("terminal.kill", { terminal: a.address });
-    run("pane.close", { pane: a.pane });
-    if (renamed) run("tab.rename", { id: a.tab, name: `💤 ${item.title}` });
+    const record = await sleepInPlace(item, { auto: true, minutes }, cx);
+    if (!record) return;
     notify({
       title: `Slept ${item.title}`,
-      body: `Idle for ${fmtMinutes(minutes)}${memory ? `, about ${fmtMb(memory)} freed` : ""}. It resumes when you open its tab.`,
+      body: `Idle for ${fmtMinutes(minutes)}${record.memory ? `, about ${fmtMb(record.memory)} freed` : ""}. It resumes when you open its tab.`,
       timeout: 5000,
     });
     cx?.notify?.();
@@ -324,6 +373,10 @@ async function hibernate(item, minutes, cx) {
 
 const recordArgv = async (record) => {
   const launchers = await knownAgents().catch(() => []);
+  if (record.provider === "opencode") {
+    const launcher = launchers.find((a) => String(a.key ?? "").toLowerCase() === "opencode" || String(a.name ?? "").toLowerCase().includes("opencode"))?.run;
+    return [...(launcher?.length ? launcher : ["opencode"]), "--session", record.session];
+  }
   const launcher = launchers.find((a) => a.key === "claude")?.run;
   const argv = [...(launcher?.length ? launcher : ["claude"]), "--resume", record.session];
   // Back in the Claude account it was using, if another one is chosen now (nerdlab-accounts).
@@ -372,7 +425,7 @@ function sweepPlaceholders() {
 
 // Auto-slept agents whose tab is on screen again wake where they were.
 function wakeShown(cx) {
-  const records = loadRecords().filter((r) => r.placeholder);
+  const records = loadRecords().filter((r) => r.placeholder && r.auto);
   if (!records.length) return;
   const shown = shownTabs();
   const all = panes();
@@ -388,9 +441,9 @@ async function startSleep(scope, cx) {
     notify({ title: "Nothing to sleep", body: scope === "agent" ? "No agent in focus." : "No agents here.", timeout: 3500 });
     return;
   }
-  const Claude = list.filter(isClaudeAgent);
-  if (!Claude.length) {
-    notify({ title: "Nothing to sleep", body: "Only Claude Code agents can be resumed after sleep.", timeout: 3500 });
+  const sleepable = list.filter((a) => agentProvider(a));
+  if (!sleepable.length) {
+    notify({ title: "Nothing to sleep", body: "Only Claude Code and OpenCode agents can be resumed after sleep.", timeout: 3500 });
     return;
   }
   await sleepAddresses(list.map((a) => a.address), scope, cx);
@@ -400,7 +453,7 @@ async function startSleep(scope, cx) {
 async function sleepAddresses(addresses, scope, cx) {
   const { items, skipped } = await prepare(addresses);
   if (!items.length) {
-    notify({ title: "Nothing to sleep", body: "No live Claude session to remember here.", timeout: 3500 });
+    notify({ title: "Nothing to sleep", body: "No live Claude or OpenCode session to remember here.", timeout: 3500 });
     return;
   }
   if (skipped.length) {
@@ -438,6 +491,15 @@ async function wake(record, cx) {
   cx?.notify?.();
 }
 
+// Wake records named by another mod (the empty desk in the office) in shared(WAKE).
+async function wakeRequested(request, cx) {
+  const ids = Array.isArray(request?.ids) ? request.ids.map(String) : [];
+  for (const id of ids) {
+    const record = loadRecords().find((r) => r.id === id);
+    if (record) await wake(record, cx);
+  }
+}
+
 const button = (t, id, label, primary, action) =>
   div().id(id).h(26).px(9).flex().items_center().rounded(6).cursor_pointer().text_size(11.5)
     .when(primary, (el) => el.bg(t.accent).text_color(t.accent_foreground))
@@ -466,6 +528,10 @@ export default class Sleep extends View {
             setShared(REQUEST, null);
             const addresses = Array.isArray(request?.addresses) ? request.addresses.map(String) : [];
             if (addresses.length && Date.now() - Number(request.at ?? 0) < 30000) await sleepAddresses(addresses, "agent", cx);
+          } else if (command === "wakeRequested") {
+            const request = shared(WAKE);
+            setShared(WAKE, null);
+            if (request && Date.now() - Number(request.at ?? 0) < 30000) await wakeRequested(request, cx);
           }
         }
       });
@@ -515,7 +581,8 @@ export default class Sleep extends View {
     const row = (r) => h_flex().id(`sleep-row-${r.id}`).flex_none().gap(10).items_center().p(9).rounded(8).bg(t.raised)
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(h_flex().gap(6).items_center().min_w(0)
-          .child(div().flex_1().min_w(0).truncate().text_size(13).font_medium().text_color(t.foreground).child(r.title || "Claude"))
+          .child(div().flex_1().min_w(0).truncate().text_size(13).font_medium().text_color(t.foreground).child(r.title || providerName(r.provider)))
+          .child(div().flex_none().px(5).h(16).flex().items_center().rounded(4).bg(t.hover).text_size(9.5).text_color(t.muted).child(providerName(r.provider)))
           .when(Boolean(r.memory), (el) => el.child(div().flex_none().text_size(11).text_color(t.ansi2).child(`~${fmtMb(r.memory)}`))))
         .child(div().text_size(11).text_color(t.dim).truncate()
           .child([r.spaceName, r.folder, `slept ${ago(r.sleptAt)}`].filter(Boolean).join(" · ")))
@@ -534,7 +601,7 @@ export default class Sleep extends View {
       .size_full().p(14).gap(10).bg(t.popover).text_size(13).text_color(t.foreground)
       .child(h_flex().items_center().gap(8)
         .child(div().flex_1().min_w(0).child(this.header(t, "Sleeping agents",
-          "Closed to free memory. Wake starts Claude Code again with claude --resume in the same space and folder.")))
+          "Closed to free memory. Wake resumes Claude Code with claude --resume or OpenCode with opencode --session, in the same space and folder.")))
         .when(total > 0, (el) => el.child(div().px(7).py(2).rounded(5).bg(t.raised).text_size(11).text_color(t.ansi2).child(`~${fmtMb(total)} freed`))))
       .child(this.renderAuto(t))
       .child(div().relative().flex_1().min_h(0)
@@ -544,7 +611,7 @@ export default class Sleep extends View {
           .children(records.map(row)))
         .child(Scrollbar.vertical("sleep-list").absolute().inset_0()))
       .child(h_flex().flex_none().justify_between().text_size(11).text_color(t.dim)
-        .child(div().child("Wake reopens the agent in its space, or in a new space at that folder."))
+        .child(div().child("Wake resumes it in its sleeping pane, or reopens it in its space (or a new space at that folder)."))
         .child(button(t, "sleep-close", "Close", false, () => this.close())));
   }
 
@@ -566,8 +633,8 @@ export default class Sleep extends View {
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().text_size(12.5).font_medium().child("Auto-sleep idle agents"))
         .child(div().text_size(11).text_color(t.dim).child(auto.enabled
-          ? `Claude Code agents that finished and sit in tabs you haven't opened for ${fmtMinutes(auto.minutes)} sleep in place; opening the tab resumes them.`
-          : "Off. When on, finished Claude Code agents in tabs you don't look at sleep after a while and resume when you open the tab.")))
+          ? `Claude Code and OpenCode agents that finished and sit in tabs you haven't opened for ${fmtMinutes(auto.minutes)} sleep in place; opening the tab resumes them.`
+          : "Off. When on, finished Claude Code and OpenCode agents in tabs you don't look at sleep after a while and resume when you open the tab.")))
       .child(small("sleep-auto-less", "−", auto.enabled && at > 0, step(-1)))
       .child(div().w(70).flex_none().text_center().text_size(12).text_color(auto.enabled ? t.foreground : t.dim).child(fmtMinutes(auto.minutes)))
       .child(small("sleep-auto-more", "+", auto.enabled && at < STEPS.length - 1, step(1)))
@@ -586,7 +653,9 @@ export default class Sleep extends View {
       .child(div().text_size(30).child("💤"))
       .child(div().font_semibold().text_size(14).child(record ? `${record.title} is asleep` : "Nothing sleeping here"))
       .child(div().text_size(12).text_color(t.dim).text_center().max_w(420).child(record
-        ? `Slept after ${fmtMinutes(record.idleMinutes ?? 30)} idle${record.memory ? `, about ${fmtMb(record.memory)} freed` : ""}. It resumes here with claude --resume.`
+        ? (record.auto
+          ? `Idle for ${fmtMinutes(record.idleMinutes ?? 30)}${record.memory ? `, about ${fmtMb(record.memory)} freed` : ""}. It resumes here with ${resumeCommand(record)} when this tab is shown.`
+          : `${providerName(record.provider)} session saved${record.memory ? `, about ${fmtMb(record.memory)} freed` : ""}. Wake resumes it here with ${resumeCommand(record)}.`)
         : "Its agent was resumed somewhere else. This pane closes by itself."))
       .when(Boolean(record), (el) => el.child(button(t, "sleep-placeholder-wake", "Wake now", true, (_e, cx) => { wakeInPlace(record, cx); })));
   }
