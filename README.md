@@ -17,7 +17,7 @@
 </div>
 
 <p align="center">
-  <img src="nerdlab/screenshots/main.png" alt="NerdLab: spaces, terminal and Files panel" width="100%">
+  <img src="nerdlab/screenshots/nerds.png" alt="NerdLab with the Nerds layout: spaces, the office with one desk per agent, an agent at work and the Files panel" width="100%">
 </p>
 
 NerdLab is based on **Herdr `v0.1.21`**. It keeps using the same `herdr-core`, speaks its
@@ -53,9 +53,13 @@ data folder (`%APPDATA%\nerdlab`) and its own `herdr-core` session
   worktrees with setup/teardown scripts, saved commands with placeholders,
   Back/Forward between tabs/panels, tab colors and undo close
   (`Ctrl+Shift+R`).
-- **Nerds layout**: pixel-art paper-cutout office with one desk per agent,
-  visitors, weather, seasons and **MusicBox** (Spotify and Windows media
-  sessions), with its own status bar.
+- **Nerds layout (the default)**: a paper-cutout office with one desk per agent
+  (working, needs you, on break), visitors, weather, seasons and **MusicBox**
+  (Spotify and Windows media sessions), the logo's orange for focus and
+  activity, and its own status bar. The classic Herdr layout is still one
+  click away.
+- **The NerdLab mascot**: greets you with a short splash when the app opens and
+  brings NerdLab's own notices.
 - **Shortcuts and productivity**: go to file (`Ctrl+Alt+P`), global hotkey
   `Ctrl+Alt+Space`, agent keys `Ctrl+Alt+1…9` and MCP server (`nerdlab mcp`).
 - **Privacy**: no accounts, telemetry, analytics or ads. NerdLab only connects
@@ -67,13 +71,13 @@ The full list of improvements, design decisions and development notes is in
 
 ## Screenshots
 
-| Changes per file | Nerds layout |
+| The team view: the office, full size | Changes per file, next to the agent |
 | --- | --- |
-| ![Changes per file](nerdlab/screenshots/changes.png) | ![Nerds layout](nerdlab/screenshots/nerds.png) |
+| ![The office in the team view, with three agents at their desks](nerdlab/screenshots/team.png) | ![Changes panel with a diff and the commit box](nerdlab/screenshots/changes.png) |
 
-<p align="center">
-  <img src="nerdlab/screenshots/recent-sessions.png" alt="Recent sessions popup with name and folder" width="78%">
-</p>
+| Recent sessions | The splash and NerdLab's notices |
+| --- | --- |
+| ![Recent sessions popup with name and folder](nerdlab/screenshots/recent-sessions.png) | <img src="nerdlab/screenshots/splash.png" alt="The start splash with the mascot" width="49%"> <img src="nerdlab/screenshots/notices.png" alt="Notices with the mascot" width="49%"> |
 
 ## Requirements
 
