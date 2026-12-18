@@ -75,6 +75,32 @@
           }
         }
       }
+    },
+    "glow": {
+      "kind": "choice",
+      "label": "Glow",
+      "description": "NerdLab: a faint glow in the logo's orange around the panels.",
+      "default": "brasa",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "brasa",
+          "label": "Brasa"
+        }
+      ],
+      "set": {
+        "brasa": {
+          "root": {
+            "background": {
+              "image": "icons/nerdlab-brasa.svg",
+              "fit": "cover"
+            }
+          }
+        }
+      }
     }
   },
   "preview": "layouts/nerds.svg",
@@ -373,7 +399,7 @@
                   },
                   "focus": {
                     "width": 1,
-                    "color": "#89b4fa"
+                    "color": "#E86A24"
                   },
                   "radius": 0,
                   "gap": 8,
@@ -459,7 +485,7 @@
                   },
                   "focus": {
                     "width": 1,
-                    "color": "#89b4fa"
+                    "color": "#E86A24"
                   },
                   "radius": 0,
                   "gap": 8,
@@ -496,7 +522,7 @@
   "background": "#11111b",
   "padding": 8,
   "colors": {
-    "accent": "#89b4fa",
+    "accent": "#E86A24",
     "chrome": "#181825",
     "canvas": "#11111b",
     "background": "#1e1e2e",
@@ -504,7 +530,9 @@
     "raised": "#313244",
     "border": "#ffffff14",
     "hover": "#ffffff10",
-    "selected": "#ffffff14"
+    "selected": "#ffffff14",
+    "working": "#E86A24",
+    "cursor": "#E86A24"
   },
   "terminal_padding": [
     16,

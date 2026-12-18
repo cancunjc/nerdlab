@@ -604,7 +604,7 @@ export default class Spaces extends View {
     const branchLabel = raw ? (repoName && repoName.toLowerCase() !== w.name.toLowerCase() && repoName.toLowerCase() !== raw.toLowerCase() ? `${repoName} · ${raw}` : raw) : null;
     const done = count("done");
     const idle = crew.length - blocked - working - done;
-    const dot = blocked > 0 ? "#f38ba8" : working > 0 ? "#89b4fa" : null;
+    const dot = blocked > 0 ? "#f38ba8" : working > 0 ? (t.working ?? "#89b4fa") : null;
     const folder = shortFolder(place(w, ps));
     const people = div().relative().w(7).h(8).flex_none().children([[2, 0, 3, 3], [0, 4, 7, 4]].map(([x, y, w2, h2]) => div().absolute().left(x).top(y).w(w2).h(h2).bg(t.muted)));
     const aboard = h_flex().flex_none().h(15).px(6).gap(4).items_center().rounded(8).border_1().border_color("#ffffff1f").bg("#ffffff0d")
@@ -622,7 +622,8 @@ export default class Spaces extends View {
           .when(crew.length > 0, (el) => el.child(aboard))
           .when(Boolean(dot), (el) => {
             const d = div().flex_none().size(7).bg(dot);
-            return el.child(blocked > 0 ? d.loop("opacity", { from: 0.3, to: 1, period: 800, easing: "ease-in-out" }) : d);
+            // Needs you blinks; working breathes, slower and softer.
+            return el.child(d.loop("opacity", blocked > 0 ? { from: 0.3, to: 1, period: 800, easing: "ease-in-out" } : { from: 0.45, to: 1, period: 1800, easing: "ease-in-out" }));
           }))
         .child(h_flex().gap(5).items_center().text_size(10.5).font_family(MONO).text_color(t.dim)
           .when(Boolean(branchLabel), (el) => el

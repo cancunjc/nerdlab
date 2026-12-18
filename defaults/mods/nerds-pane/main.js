@@ -141,8 +141,10 @@ export default class CompanyPane extends View {
             cx.timer.after(1200, (cx) => { if (this.copied === pane) { this.copied = null; cx.notify(); } });
           })
       : null;
-    const status = st === "working" ? chip("typing", "#89b4fa", spinner("#89b4fa", this.frame))
-      : st === "blocked" ? chip("needs you", t.blocked ?? "#e8744f", bang(t.blocked ?? "#e8744f"))
+    const working = t.working ?? "#89b4fa";
+    // Typing breathes and needs-you blinks, like the spaces' dots.
+    const status = st === "working" ? chip("typing", working, spinner(working, this.frame)).loop("opacity", { from: 0.6, to: 1, period: 1800, easing: "ease-in-out" })
+      : st === "blocked" ? chip("needs you", t.blocked ?? "#e8744f", bang(t.blocked ?? "#e8744f")).loop("opacity", { from: 0.4, to: 1, period: 800, easing: "ease-in-out" })
       : st === "done" ? chip("shipped", t.done ?? "#8ec07c", tick(t.done ?? "#8ec07c"))
       : species ? chip("on break", t.dim ?? "#9a8f86") : null;
     const edit = (field, el, width) => this.editing?.pane === pane && this.editing.field === field
@@ -154,6 +156,7 @@ export default class CompanyPane extends View {
           .on_click((_e, cx) => { cx.stop_propagation(); this.start(field, pane, field === "role" ? (custom.role ?? ROLE(p)) : title, cx); });
     return h_flex()
       .id(`pane-head-${pane}`)
+      .relative()
       .size_full()
       .px(10)
       .gap(9)
@@ -162,6 +165,9 @@ export default class CompanyPane extends View {
       .when(bottom, el => el.border_t(1))
       .when(!bottom, el => el.border_b(1))
       .border_color(t.border)
+      // While its agent works, the line between header and terminal glows in the working color.
+      .when(st === "working", el => el.child(div().absolute().left(0).right(0).h(1).when(bottom, l => l.top(0)).when(!bottom, l => l.bottom(0)).bg(working)
+        .loop("opacity", { from: 0.25, to: 1, period: 1800, easing: "ease-in-out" })))
       .text_size(12)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
