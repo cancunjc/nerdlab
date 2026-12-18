@@ -1,0 +1,3 @@
+{ "place": "none", "title": "NerdLab",
+  "overlay": { "kind": "dialog", "width": 400, "height": 470 },
+  "palette": [{ "title": "Show the NerdLab splash", "command": "mod.open", "args": { "name": "nerdlab-splash" }, "words": "splash mascot mascota bienvenida welcome logo nerdlab" }] }

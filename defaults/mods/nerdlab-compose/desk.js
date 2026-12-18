@@ -1,11 +1,11 @@
 // NerdLab: an agent's nerd at its desk for NerdLab's popups, as the Nerds office draws it: the character the office gave
-// its pane, the laptop logo in its program's color, the desk in its space's color. Without an agent, Gus (from the Nerds cast)
-// at a wooden desk.
+// its pane, the laptop logo in its program's color, the desk in its space's color. Without an agent, NerdLab's mascot
+// (icons/nerdlab-mascot.png) waving with its coffee.
 //
 // nerdlab-watch, nerdlab-compose and nerds-toast keep identical copies of this file, with cutout.js beside it (mods do
 // not import each other).
 
-import { div } from "gpui-kit";
+import { div, image } from "gpui-kit";
 import { agents, panes, spaces, shared } from "herdr";
 import { castFigure, castFurniture, castSpecies } from "./cutout.js";
 
@@ -38,13 +38,17 @@ export function agentAt(address, app = null) {
   return { address, pane: p.pane, space: s?.id ?? null, space_name: s?.name ?? null, app };
 }
 
-// `a`'s nerd (Gus without one) at its desk, the figure `size` px tall, in one of duck.js' moods: "happy" cheers,
+// `a`'s nerd at its desk (the mascot without one), the figure `size` px tall, in one of duck.js' moods: "happy" cheers,
 // "angry" raises its hand under a "!" ("scowl": more urgently), "snooze" sleeps, "stab" types, anything else rests with
 // its mug. The box is about 1.9 times as wide and 1.87 as tall: hair and bubble reach above the desk.
 export function deskNerd(a, mood, size, t) {
   const w = Math.round(size * 1.9), seat = Math.round(size * 1.23), above = Math.round(size * 0.64);
-  const species = a ? `${castSpecies(a, speciesOf(a))}:desk` : "cast:gus:crab:desk";
-  const furniture = castFurniture(size, w, a ? { color: spaceColor(a.space, t), label: a.space_name } : {});
+  // The mascot has one pose: the notice's own badge says its level. 660×857 picture, as tall as the box.
+  const mh = Math.round((seat + above) * 0.9);
+  if (!a) return div().flex_none().w(w).h(seat + above).flex().items_center().justify_center()
+    .child(image("icons/nerdlab-mascot.png").h(mh).w(Math.round(mh * 660 / 857)));
+  const species = `${castSpecies(a, speciesOf(a))}:desk`;
+  const furniture = castFurniture(size, w, { color: spaceColor(a.space, t), label: a.space_name });
   return div().relative().flex_none().w(w).h(seat + above)
     .child(div().absolute().left(0).top(above).w(w).h(seat)
       .child(furniture.chair)

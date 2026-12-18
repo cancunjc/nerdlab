@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="nerdlab/icon/mascot.png" width="160" alt="The NerdLab mascot">
+  <img src="defaults/icons/nerdlab-mascot.png" width="160" alt="The NerdLab mascot">
   <h1>NerdLab</h1>
   <p><strong>Terminals and AI agents on Windows, with style.</strong></p>
   <p>Personal fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a> (Rust + GPUI) with improvements focused on Windows and on daily work with Claude Code, Codex, OpenCode, Gemini and friends.</p>

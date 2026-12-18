@@ -1,7 +1,7 @@
 // Pixel HQ Toast Notification
 // Restyled notifications with 3D notched pixel frame, monospace typography, square indicators, and pixel buttons.
 // NERDLAB: every notice shows a nerd at its desk (desk.js): an agent's own (its `action.args.terminal`, as Herdr's
-// "needs you" / "finished" notices carry), cheering or raising its hand; any other notice, Gus in the level's mood.
+// "needs you" / "finished" notices carry), cheering or raising its hand; any other notice, NerdLab's mascot.
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -20,9 +20,8 @@ const box = (frame, fill, shadow) => [
   ...notch(fill, [2, 4, 2, 4]),
 ];
 
-// NERDLAB: the nerd's mood by level, for an agent's notice and for any other.
+// NERDLAB: the agent's mood by level (the mascot, on any other notice, has one pose).
 const AGENT_MOOD = { error: "angry", warning: "angry", success: "happy", info: "happy" };
-const GUS_MOOD = { error: "scowl", warning: "angry", success: "happy", info: "rest" };
 
 const LEVEL_CONFIG = {
   error: { badge: "ERR", color: "#f38ba8", bg: "#f38ba822", border: "#f38ba866" },
@@ -61,7 +60,7 @@ export default class Toast extends View {
           .py(3)
           .gap(8)
           .items_center()
-          .child(deskNerd(agent, (agent ? AGENT_MOOD : GUS_MOOD)[level], 34, t))
+          .child(deskNerd(agent, AGENT_MOOD[level], 34, t))
           .child(
             v_flex()
               .flex_1()

@@ -49,6 +49,8 @@ What it does:
     Claude account configuration up to date.
 14. `nerdlab-resources-watch` mod (`nerdlab-resources`, `role: watch` props), size
     0: measures each agent's RAM and CPU every 10 s for the office tooltip.
+15. `nerdlab-splash` mod (`nerdlab-splash`), size 0: the mascot's splash when
+    the app opens.
 App limit: a "choice" option allows 2 to 6 values.
 """
 import copy
@@ -60,7 +62,7 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "defaults" / "layouts" / "main.json"
 ICONS = REPO / "defaults" / "icons"
 OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # own options, at the end of "options"
-ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater", "nerdlab-automations", "nerdlab-accounts", "nerdlab-resources-watch")  # own nodes
+ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater", "nerdlab-automations", "nerdlab-accounts", "nerdlab-resources-watch", "nerdlab-splash")  # own nodes
 TABS_ROW = "nerdlab-tabs-row"
 TRANSPARENT = "#00000000"
 
@@ -283,6 +285,8 @@ def main():
     # 14. nerdlab-resources-watch (no size): RAM and CPU per agent for the office tooltip.
     row["children"].append({"id": "nerdlab-resources-watch", "type": "block", "size": {"px": 0},
                             "content": {"mod": "nerdlab-resources", "props": {"role": "watch"}}})
+    # 15. nerdlab-splash (no size): the mascot's splash when the app opens.
+    row["children"].append({"id": "nerdlab-splash", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-splash"}})
 
     # 4. Glow (before mirroring, so it also covers main-right).
     options["glow"] = glow_option()
