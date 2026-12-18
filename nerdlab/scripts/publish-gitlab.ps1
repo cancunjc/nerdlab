@@ -1,9 +1,9 @@
-# Publica una release de NerdLab en GitLab (la que lee el auto-update):
-# sube cada archivo como upload del proyecto y crea la release con un asset link
-# por archivo (nombre exacto: nerdlab.exe, nerdlab.exe.sha256, NerdLab-setup.exe...).
-# El proyecto GitLab debe ser publico (el updater descarga sin token).
+# Publishes a NerdLab release on GitLab (the one auto-update reads):
+# uploads each file as a project upload and creates the release with one asset link
+# per file (exact name: nerdlab.exe, nerdlab.exe.sha256, NerdLab-setup.exe...).
+# The GitLab project must be public (the updater downloads without a token).
 #
-# Uso desde GitHub Actions (GITLAB_TOKEN en el entorno):
+# Usage from GitHub Actions (GITLAB_TOKEN in the environment):
 #   .\nerdlab\scripts\publish-gitlab.ps1 -Tag v0.1.1 -Version 0.1.1 -BodyFile nerdlab\release-notes.md `
 #       -HostUrl https://gitlab.com -Project cancunjc/nerdlab `
 #       -Files dist\nerdlab.exe,dist\nerdlab.exe.sha256,dist\NerdLab-setup.exe,dist\NerdLab-setup.exe.sha256
@@ -20,7 +20,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $token = $env:GITLAB_TOKEN
-if (-not $token) { throw 'Falta GITLAB_TOKEN' }
+if (-not $token) { throw 'Missing GITLAB_TOKEN' }
 $base = $HostUrl.TrimEnd('/')
 $enc = [uri]::EscapeDataString($Project)
 $api = "$base/api/v4/projects/$enc"
@@ -30,7 +30,7 @@ function Call-GitLab($method, $url, $bodyJson = $null, $multipart = $null) {
     $headers = @{ 'PRIVATE-TOKEN' = $token }
     if ($multipart) {
         $out = & curl.exe -sS -X $method -H "PRIVATE-TOKEN: $token" -F "file=@`"$multipart`"" $url
-        if ($LASTEXITCODE -ne 0) { throw "GitLab upload fallo: $out" }
+        if ($LASTEXITCODE -ne 0) { throw "GitLab upload failed: $out" }
         $res = $out | ConvertFrom-Json
         if ($res.message) { throw "GitLab upload: $($res.message)" }
         if ($res.error) { throw "GitLab upload: $($res.error)" }
@@ -51,10 +51,10 @@ foreach ($file in $Files) {
     $up = Call-GitLab 'POST' "$api/uploads" $null $path
     $url = if ($up.full_path) { "$base$($up.full_path)" } else { "$base/$Project$($up.url)" }
     $links += @{ name = $name; url = $url; link_type = 'package' }
-    Write-Host "Subido $name -> $url"
+    Write-Host "Uploaded $name -> $url"
 }
 
-# Si la release ya existia (relanzar un workflow), se reemplaza.
+# If the release already existed (re-running a workflow), it is replaced.
 try {
     Call-GitLab 'DELETE' "$api/releases/$([uri]::EscapeDataString($Tag))" | Out-Null
 } catch {}
@@ -67,4 +67,4 @@ $release = @{
     assets = @{ links = $links }
 }
 $res = Call-GitLab 'POST' "$api/releases" $release
-Write-Host "Release GitLab: $($res._links.self)"
+Write-Host "GitLab release: $($res._links.self)"

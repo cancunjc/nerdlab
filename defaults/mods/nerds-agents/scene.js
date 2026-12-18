@@ -174,7 +174,7 @@ export function scene(W, H, opts = {}) {
     L.push(div().absolute().left(x - 3).top(y - 3).w(w + 6).h(h + 6).rounded(4).bg("#E5484D55").loop("opacity", { from: 0.2, to: 1, period: 900, easing: "ease-in-out" }),
       pic("sign", x, y, w, h),
       div().absolute().left(x).top(y + 2).w(w).h(h - 12).flex().items_center().justify_center().font_family(PAPER_FONT).font_bold().text_size(n > 9 ? 12 : 15).text_color("#FFFFFF").child(n > 99 ? "99+" : String(n)),
-      div().absolute().left(x).top(y + h - 12).w(w).h(9).flex().items_center().justify_center().font_family(PAPER_FONT).font_bold().text_size(6).text_color("#FFFFFF").child(n > 1 ? "ESPERAN" : "ESPERA"));
+      div().absolute().left(x).top(y + h - 12).w(w).h(9).flex().items_center().justify_center().font_family(PAPER_FONT).font_bold().text_size(6).text_color("#FFFFFF").child("WAITING"));
   }
 
   // No room for the sign (a narrow office): the count rides on the clock as a small red badge instead.
@@ -185,8 +185,8 @@ export function scene(W, H, opts = {}) {
   }
 
   // NERDLAB: the season on the wall, under the ceiling (away from the clock): Christmas (Dec 1 to Jan 6) a garland with blinking
-  // bulbs, Christmas pines in both corners and snow some days; Día de Muertos (Oct 28 to Nov 2) papel picado and an ofrenda with a candle;
-  // fiestas patrias (Sep 1 to 16) tricolor pennants.
+  // bulbs, Christmas pines in both corners and snow some days; Day of the Dead (Oct 28 to Nov 2) paper banners and an altar with a candle;
+  // Mexican Independence Day (Sep 1 to 16) tricolor pennants.
   const mo = now.getMonth(), dd = now.getDate();
   const season = mo === 11 || (mo === 0 && dd <= 6) ? "xmas" : (mo === 9 && dd >= 28) || (mo === 10 && dd <= 2) ? "muertos" : mo === 8 && dd <= 16 ? "patrias" : null;
   const clear = (x, w) => x + w < cx - rr - 3 || x > cx + rr + 3;

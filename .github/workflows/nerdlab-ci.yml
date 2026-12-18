@@ -1,9 +1,9 @@
 name: nerdlab-ci
 
-# Pruebas de NerdLab en Windows en cada push a main (la rama local nerdlab) y en
-# cada pull request: copias en sync, sintaxis de los mods, cargo test y
-# `herdr-app check` de los mods propios. El ci.yml de upstream (Linux) queda
-# borrado en el fork; este tiene otro nombre para no chocar con el suyo.
+# NerdLab tests on Windows on every push to main (the local nerdlab branch) and
+# on every pull request: copies in sync, mod syntax, cargo test and
+# `herdr-app check` for the fork's own mods. upstream's ci.yml (Linux) is
+# deleted in the fork; this one has another name to avoid clashing with theirs.
 on:
   push:
     branches: [main]

@@ -1,7 +1,7 @@
 """NerdLab's app icon: nerdlab.svg -> assets/icons/herdr-app.ico.
 
 The .ico is what build.rs embeds in the exe (window, taskbar, Start menu and the
-Explorer's "Abrir con NerdLab"). It replaces upstream's file; if a merge
+Explorer's "Open with NerdLab"). It replaces upstream's file; if a merge
 conflicts on it, keep ours (git checkout --ours) or run this again.
 
 Needs Microsoft Edge (renders the SVG) and Pillow (packs the .ico).

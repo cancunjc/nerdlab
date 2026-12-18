@@ -1,22 +1,21 @@
-; Instalador de NerdLab (Inno Setup 6): copia nerdlab.exe y su herdr-core
-; empaquetado en <app>\core\<version>, crea accesos directos y el menu
-; contextual "Abrir con NerdLab" (HKCU). No toca la app oficial de Herdr ni los
-; datos %APPDATA%\nerdlab (que se conservan al desinstalar). En ingles o
-; espanol segun el idioma de Windows.
+; NerdLab installer (Inno Setup 6): copies nerdlab.exe and its bundled
+; herdr-core into <app>\core\<version>, creates shortcuts and the
+; "Open with NerdLab" context menu entry (HKCU). Does not touch the official
+; Herdr app or %APPDATA%\nerdlab data (kept on uninstall).
 ;
-; Lo construye nerdlab\installer\build-installer.ps1, que prepara
-; dist\installer\payload y pasa /DAppVersion=X.Y.Z y /DCoreVersion=X.Y.Z.
+; Built by nerdlab\installer\build-installer.ps1, which prepares
+; dist\installer\payload and passes /DAppVersion=X.Y.Z and /DCoreVersion=X.Y.Z.
 ;
-; El updater de NerdLab lo corre con /SILENT para actualizar. herdr-core sigue
-; corriendo entre versiones (mantiene vivas las terminales), asi que cada core
-; va en su propia carpeta: un core nuevo nunca sobrescribe uno en uso, y solo
-; se cierra nerdlab.exe (CloseApplicationsFilter).
+; NerdLab's updater runs it with /SILENT to update. herdr-core keeps
+; running between versions (it keeps terminals alive), so each core goes in
+; its own folder: a new core never overwrites one in use, and only
+; nerdlab.exe is closed (CloseApplicationsFilter).
 
 #ifndef AppVersion
   #define AppVersion "0.1.1"
 #endif
 #ifndef CoreVersion
-  #error Falta /DCoreVersion (lo pasa build-installer.ps1)
+  #error Missing /DCoreVersion (passed by build-installer.ps1)
 #endif
 
 [Setup]
@@ -48,23 +47,18 @@ CloseApplicationsFilter=nerdlab.exe
 ShowLanguageDialog=auto
 RestartApplications=no
 LicenseFile=..\..\dist\installer\payload\LICENSE
-; Privacidad: se muestra antes de instalar (requisito de SignPath).
+; Privacy: shown before installing (SignPath requirement).
 InfoBeforeFile=PRIVACY.txt
-; Datos del usuario: %APPDATA%\nerdlab se conserva al desinstalar.
+; User data: %APPDATA%\nerdlab is kept on uninstall.
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [CustomMessages]
 english.OpenWith=Open with NerdLab
-spanish.OpenWith=Abrir con NerdLab
 english.Shortcuts=Shortcuts:
-spanish.Shortcuts=Accesos directos:
 english.DesktopIcon=Create a desktop shortcut
-spanish.DesktopIcon=Crear un acceso directo en el escritorio
 english.AutoStart=Start NerdLab when I sign in to Windows (Ctrl+Alt+Space then works right away)
-spanish.AutoStart=Abrir NerdLab al iniciar sesion en Windows (asi Ctrl+Alt+Espacio funciona desde el principio)
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Shortcuts}"; Flags: unchecked
@@ -72,7 +66,7 @@ Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:Shortcu
 
 [Files]
 Source: "..\..\dist\installer\payload\nerdlab.exe"; DestDir: "{app}"; Flags: ignoreversion
-; Un core ya instalado de esta misma version puede estar corriendo: se deja como esta.
+; A core already installed for this same version may be running: leave it as is.
 Source: "..\..\dist\installer\payload\core\*"; DestDir: "{app}\core\{#CoreVersion}"; Flags: onlyifdoesntexist recursesubdirs createallsubdirs
 Source: "..\..\dist\installer\payload\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\..\dist\installer\payload\THIRD-PARTY-NOTICES"; DestDir: "{app}"; Flags: ignoreversion
@@ -95,11 +89,11 @@ Root: HKCU; Subkey: "Software\Classes\Drive\shell\NerdLab"; ValueType: string; V
 Root: HKCU; Subkey: "Software\Classes\Drive\shell\NerdLab\command"; ValueType: string; ValueData: """{app}\nerdlab.exe"" --open ""%V"""
 
 [InstallDelete]
-; El acceso de desinstalar de los primeros instaladores (solo en espanol).
+; Uninstall shortcut left by the first installers (Spanish only).
 Type: files; Name: "{autoprograms}\Desinstalar NerdLab.lnk"
 
 [UninstallDelete]
-; Todas las versiones de herdr-core que fueron quedando (una por actualizacion).
+; All herdr-core versions left behind (one per update).
 Type: filesandordirs; Name: "{app}\core"
 
 [Run]

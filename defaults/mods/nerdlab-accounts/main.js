@@ -22,7 +22,7 @@ const load = () => {
 };
 const why = (e) => String(e?.message ?? e).split(/\r?\n/)[0].slice(0, 200);
 
-// A folder name for it: "Trabajo (GA)" -> "trabajo-ga".
+// A folder name for it: "Work (GA)" -> "work-ga".
 const idOf = (name) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 
 export default class Accounts extends View {

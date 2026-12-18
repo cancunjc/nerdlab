@@ -1,198 +1,198 @@
 <div align="center">
-  <img src="nerdlab/icon/mascot.png" width="160" alt="La mascota de NerdLab">
+  <img src="nerdlab/icon/mascot.png" width="160" alt="The NerdLab mascot">
   <h1>NerdLab</h1>
-  <p><strong>Terminales y agentes de IA en Windows, con estilo.</strong></p>
-  <p>Fork propio de <a href="https://github.com/herdrdev/herdr-app">Herdr</a> (Rust + GPUI) con mejoras enfocadas en Windows y en el trabajo diario con Claude Code, Codex, OpenCode, Gemini y compañía.</p>
+  <p><strong>Terminals and AI agents on Windows, with style.</strong></p>
+  <p>Personal fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a> (Rust + GPUI) with improvements focused on Windows and on daily work with Claude Code, Codex, OpenCode, Gemini and friends.</p>
   <p>
-    <a href="https://cancunjc.github.io/nerdlab/download.html"><strong>Descargar</strong></a> ·
-    <a href="nerdlab/SETUP-WINDOWS.md">Guía paso a paso</a> ·
-    <a href="nerdlab/README.md">Lista completa de mejoras</a> ·
-    <a href="https://cancunjc.github.io/nerdlab/privacy.html">Privacidad</a>
+    <a href="https://cancunjc.github.io/nerdlab/download.html"><strong>Download</strong></a> ·
+    <a href="nerdlab/SETUP-WINDOWS.md">Step-by-step guide</a> ·
+    <a href="nerdlab/README.md">Full list of improvements</a> ·
+    <a href="https://cancunjc.github.io/nerdlab/privacy.html">Privacy</a>
   </p>
   <p>
     <img src="https://img.shields.io/badge/Windows-10%2F11%20x64-0078D4?logo=windows&logoColor=white" alt="Windows 10/11 x64">
-    <img src="https://img.shields.io/badge/base-Herdr%20v0.1.21-8b5cf6" alt="Basado en Herdr v0.1.21">
+    <img src="https://img.shields.io/badge/base-Herdr%20v0.1.21-8b5cf6" alt="Based on Herdr v0.1.21">
     <img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="Apache 2.0">
   </p>
 </div>
 
 <p align="center">
-  <img src="nerdlab/screenshots/main.png" alt="NerdLab: spaces, terminal y panel de archivos" width="100%">
+  <img src="nerdlab/screenshots/main.png" alt="NerdLab: spaces, terminal and Files panel" width="100%">
 </p>
 
-NerdLab está basado en **Herdr `v0.1.21`**. Sigue usando el mismo `herdr-core`, habla su
-protocolo y es compatible con los datos, layouts, mods y atajos de Herdr. Usa su propia
-carpeta de datos (`%APPDATA%\nerdlab`) y su propia sesión de `herdr-core`
-(`HC_SESSION=nerdlab`), así que puedes volver a la app oficial cuando quieras sin perder nada.
+NerdLab is based on **Herdr `v0.1.21`**. It keeps using the same `herdr-core`, speaks its
+protocol and is compatible with Herdr's data, layouts, mods and shortcuts. It uses its own
+data folder (`%APPDATA%\nerdlab`) and its own `herdr-core` session
+(`HC_SESSION=nerdlab`), so you can go back to the official app whenever you want without losing anything.
 
-## Qué incluye
+## What it includes
 
-- **Panel de archivos y editor**: edición y guardado (`Ctrl+S`), menú contextual, papelera,
-  cortar/copiar/pegar, vista previa de Markdown (con diagramas Mermaid), imágenes, PDF,
-  Word/PowerPoint, Excel/ODS, CSV y HTML; iconos por tipo de archivo, marcas de cambios
-  desde el último commit, búsqueda en el contenido de los archivos y buscar/reemplazar
-  en el editor.
-- **Changes por archivo**: aceptar (`git add`) o revertir cada archivo, diff lado a lado,
-  Push, PR y mensaje de commit con Claude Code.
-- **Git y SVN**: grafo de commits, ramas, tags, remotos, stashes, stage/commit, revisión
-  de ramas, diffs y working copies de Subversion.
-- **Agentes**: compositor y cola de prompts (`Ctrl+Shift+G`), «¿Por qué falló?»
-  (`Ctrl+Shift+Y`), avisos de Windows con el monito del agente, ventana para responder
-  preguntas sin cambiar de terminal, resumen de archivos al terminar, dormir/despertar
-  agentes y reanudar sesiones de Claude Code tras un reinicio.
-- **Automatizaciones**: prompts programados para Claude Code o Codex (cada hora, diario,
-  entre semana, semanal o cron), con historial y comprobación previa opcional. Se crean
-  apagadas y corren mientras NerdLab está abierto.
-- **Resources**: consumo de RAM y CPU de cada space y agente, sumando su árbol de
-  procesos, con opción para dormir agentes desde el panel.
-- **Uso y límites**: panel y widget con límites de Claude, Codex y Antigravity, consumo
-  por proyecto, previsión y avisos por umbral. **Varias cuentas de Claude Code** con su
-  propio `CLAUDE_CONFIG_DIR` y login.
-- **Spaces y sesiones**: **Recent sessions** abre un popup con los spaces cerrados
-  recientes (nombre y carpeta) para reabrirlos con un clic; iconos y colores de space,
-  worktrees con scripts de preparación/limpieza, comandos guardados con huecos,
-  Back/Forward entre pestañas/paneles, colores de pestaña y deshacer cierre
+- **Files panel and editor**: editing and saving (`Ctrl+S`), context menu, Recycle Bin,
+  cut/copy/paste, Markdown preview (with Mermaid diagrams), images, PDF,
+  Word/PowerPoint, Excel/ODS, CSV and HTML; file-type icons, change marks
+  since the last commit, search inside file contents and find/replace
+  in the editor.
+- **Changes per file**: accept (`git add`) or revert each file, side-by-side diff,
+  Push, PR and commit message with Claude Code.
+- **Git and SVN**: commit graph, branches, tags, remotes, stashes, stage/commit, branch
+  review, diffs and Subversion working copies.
+- **Agents**: prompt composer and queue (`Ctrl+Shift+G`), "Why did it fail?"
+  (`Ctrl+Shift+Y`), Windows notifications with the agent's little character, a window to answer
+  questions without switching terminals, a file summary when an agent finishes, sleep/wake
+  agents and resume Claude Code sessions after a restart.
+- **Automations**: scheduled prompts for Claude Code or Codex (hourly, daily,
+  weekdays, weekly or cron), with history and an optional pre-check. They are created
+  off and run while NerdLab is open.
+- **Resources**: RAM and CPU usage per space and agent, adding up their process
+  tree, with an option to sleep agents from the panel.
+- **Usage and limits**: panel and widget with Claude, Codex and Antigravity limits, usage
+  per project, forecast and threshold alerts. **Multiple Claude Code accounts** with their
+  own `CLAUDE_CONFIG_DIR` and login.
+- **Spaces and sessions**: **Recent sessions** opens a popup with recently closed
+  spaces (name and folder) to reopen them with one click; space icons and colors,
+  worktrees with setup/teardown scripts, saved commands with placeholders,
+  Back/Forward between tabs/panels, tab colors and undo close
   (`Ctrl+Shift+R`).
-- **Layout Nerds**: oficina de recortes pixel-art con un escritorio por agente,
-  visitantes, clima, estaciones y **MusicBox** (Spotify y sesiones multimedia de
-  Windows), con barra de estado propia.
-- **Atajos y productividad**: ir a archivo (`Ctrl+Alt+P`), tecla global
-  `Ctrl+Alt+Espacio`, teclas de agente `Ctrl+Alt+1…9` y servidor MCP (`nerdlab mcp`).
-- **Privacidad**: sin cuentas, telemetría, analítica ni anuncios. NerdLab solo se conecta
-  por su cuenta para comprobar sus propias actualizaciones en GitHub (se puede apagar) y
-  para la cuota de Antigravity si la usas; todo lo demás ocurre solo cuando lo pides.
+- **Nerds layout**: pixel-art paper-cutout office with one desk per agent,
+  visitors, weather, seasons and **MusicBox** (Spotify and Windows media
+  sessions), with its own status bar.
+- **Shortcuts and productivity**: go to file (`Ctrl+Alt+P`), global hotkey
+  `Ctrl+Alt+Space`, agent keys `Ctrl+Alt+1…9` and MCP server (`nerdlab mcp`).
+- **Privacy**: no accounts, telemetry, analytics or ads. NerdLab only connects
+  on its own to check for its own updates on GitHub (can be turned off) and
+  for Antigravity quota if you use it; everything else happens only when you ask.
 
-La lista completa de mejoras, decisiones de diseño y notas de desarrollo está en
+The full list of improvements, design decisions and development notes is in
 [`nerdlab/README.md`](nerdlab/README.md).
 
-## Capturas
+## Screenshots
 
-| Changes por archivo | Layout Nerds |
+| Changes per file | Nerds layout |
 | --- | --- |
-| ![Changes por archivo](nerdlab/screenshots/changes.png) | ![Layout Nerds](nerdlab/screenshots/nerds.png) |
+| ![Changes per file](nerdlab/screenshots/changes.png) | ![Nerds layout](nerdlab/screenshots/nerds.png) |
 
 <p align="center">
-  <img src="nerdlab/screenshots/recent-sessions.png" alt="Popup de sesiones recientes con nombre y carpeta" width="78%">
+  <img src="nerdlab/screenshots/recent-sessions.png" alt="Recent sessions popup with name and folder" width="78%">
 </p>
 
-## Requisitos
+## Requirements
 
 - Windows 10/11 x64.
-- `herdr-core`: **el instalador ya lo empaqueta** (`herdr-core.exe`, `hc.exe` y `conpty` en
-  `<instalación>\core\<versión>`); no hace falta instalarlo aparte.
-- NerdLab no reemplaza ni modifica la app oficial de Herdr: usa su propia carpeta de datos
-  (`%APPDATA%\nerdlab`) y su propia sesión de `herdr-core` (`HC_SESSION=nerdlab`).
+- `herdr-core`: **the installer already bundles it** (`herdr-core.exe`, `hc.exe` and `conpty` in
+  `<install>\core\<version>`); it does not need to be installed separately.
+- NerdLab does not replace or modify the official Herdr app: it uses its own data folder
+  (`%APPDATA%\nerdlab`) and its own `herdr-core` session (`HC_SESSION=nerdlab`).
 
-## Instalar desde un release
+## Install from a release
 
-1. Entra en la [página de descarga](https://cancunjc.github.io/nerdlab/download.html) y
-   ejecuta **`NerdLab-setup.exe`**. Instala en `%LOCALAPPDATA%\Programs\nerdlab` todo lo
-   necesario (incluido `herdr-core`), crea el acceso directo del menú Inicio, añade
-   «Abrir con NerdLab» al menú contextual y permite arrancar con Windows para que
-   funcione la tecla global `Ctrl+Alt+Espacio`.
-2. Se desinstala desde Aplicaciones instaladas y conserva tus datos de `%APPDATA%\nerdlab`.
-3. Al abrir por primera vez, la pantalla de bienvenida te deja elegir aspecto, tamaño y
-   paneles; después abres tus espacios como en Herdr.
+1. Open the [download page](https://cancunjc.github.io/nerdlab/download.html) and
+   run **`NerdLab-setup.exe`**. It installs everything needed in `%LOCALAPPDATA%\Programs\nerdlab`
+   (including `herdr-core`), creates the Start menu shortcut, adds
+   "Open with NerdLab" to the context menu and lets the app start with Windows so
+   the global hotkey `Ctrl+Alt+Space` works.
+2. Uninstall it from Installed apps; your `%APPDATA%\nerdlab` data is kept.
+3. On first open, the welcome screen lets you choose appearance, size and
+   panels; after that you open your spaces as in Herdr.
 
-### Actualizaciones
+### Updates
 
-NerdLab se actualiza solo desde sus releases de **GitHub** (no usa el updater ni la
-telemetría de Herdr):
+NerdLab updates itself only from its **GitHub** releases (it does not use Herdr's updater
+or telemetry):
 
-- Comprueba al abrir (unos segundos después) y cada 10 minutos las releases públicas de
+- It checks when opening (a few seconds in) and every 10 minutes for the public releases of
   `github.com/cancunjc/nerdlab`.
-- Solo instala una release cuyo manifiesto de actualización (`nerdlab-update.txt`) tenga
-  una firma válida de NerdLab; el manifiesto incluye la versión y el SHA-256 de
-  `nerdlab.exe` y `NerdLab-setup.exe`.
-- Si instalaste con `NerdLab-setup.exe`, la actualización ejecuta el instalador en
-  silencio y actualiza también `herdr-core` (cada versión va en su propia carpeta, así que
-  nunca se sobrescribe un core en uso). Otra copia solo reemplaza `nerdlab.exe`.
-- Cuando descarga una actualización, una ventanita cuenta atrás **10 segundos** solo
-  mientras ningún agente trabaja o espera y no te quita el teclado; al terminar instala y
-  reinicia NerdLab (las terminales siguen vivas en `herdr-core`). **Later** la deja
-  preparada para el siguiente arranque.
-- La primera vez que abres una versión nueva muestra sus notas de versión.
-- En la paleta de comandos, **«Check for NerdLab updates…»** muestra la versión, las notas
-  y permite reiniciar a mano; el interruptor **Auto-check** apaga las comprobaciones
-  automáticas (entonces GitHub solo se consulta al abrir el diálogo o pulsar **Check now**).
-- El endpoint se puede cambiar en `%APPDATA%\nerdlab\updater.json`, por ejemplo para usar
-  releases de GitLab: `{ "api": "https://gitlab.example/api/v4/projects/<id>/releases" }`.
+- It only installs a release whose update manifest (`nerdlab-update.txt`) has
+  a valid NerdLab signature; the manifest includes the version and SHA-256 of
+  `nerdlab.exe` and `NerdLab-setup.exe`.
+- If you installed with `NerdLab-setup.exe`, the update runs the installer
+  silently and also updates `herdr-core` (each version goes in its own folder, so
+  a core in use is never overwritten). Another copy only replaces `nerdlab.exe`.
+- When it downloads an update, a small window counts down **10 seconds** only
+  while no agent is working or waiting and does not take your keyboard; when done it installs and
+  restarts NerdLab (terminals keep running in `herdr-core`). **Later** leaves it
+  ready for the next start.
+- The first time you open a new version it shows its release notes.
+- In the command palette, **"Check for NerdLab updates…"** shows the version, the notes
+  and lets you restart by hand; the **Auto-check** switch turns off automatic
+  checks (then GitHub is only queried when opening the dialog or pressing **Check now**).
+- The endpoint can be changed in `%APPDATA%\nerdlab\updater.json`, for example to use
+  GitLab releases: `{ "api": "https://gitlab.example/api/v4/projects/<id>/releases" }`.
 
-### Firma de código
+### Code signing
 
-Las builds actuales **no están firmadas con código** (NerdLab no está afiliado ni aceptado
-en SignPath). Windows puede mostrar el aviso de SmartScreen («Más información → Ejecutar
-de todas formas»); antes de ejecutar, compara el archivo con su `.sha256` publicado en la
-release. Las notas sobre la firma opcional con SignPath están en
+Current builds are **not code-signed** (NerdLab is not affiliated with or accepted
+by SignPath). Windows may show the SmartScreen warning ("More info → Run
+anyway"); before running, compare the file with its `.sha256` published in the
+release. Notes on optional SignPath signing are in
 [`nerdlab/SIGNPATH.md`](nerdlab/SIGNPATH.md).
 
-## Compilar desde el código
+## Build from source
 
-Requisitos de compilación:
+Build requirements:
 
-- Rust 1.95.0 (fijado en `rust-toolchain.toml`) con target MSVC.
-- Visual Studio Build Tools con herramientas C++ x64 y Windows SDK.
-- Zig 0.16.0 en el `PATH` (o variable `ZIG`).
-- `libclang` y la variable `LIBCLANG_PATH` apuntando a la carpeta que contiene `libclang.dll`.
-- Inno Setup 6 (`ISCC.exe`) solo para armar el instalador `NerdLab-setup.exe`.
-- El submódulo `vendor/ghostty`:
+- Rust 1.95.0 (pinned in `rust-toolchain.toml`) with the MSVC target.
+- Visual Studio Build Tools with x64 C++ tools and Windows SDK.
+- Zig 0.16.0 on `PATH` (or the `ZIG` variable).
+- `libclang` and the `LIBCLANG_PATH` variable pointing to the folder containing `libclang.dll`.
+- Inno Setup 6 (`ISCC.exe`) only to build the `NerdLab-setup.exe` installer.
+- The `vendor/ghostty` submodule:
 
 ```powershell
 git clone --recursive https://github.com/cancunjc/nerdlab.git
-# o, si ya lo clonaste:
+# or, if you already cloned it:
 git submodule update --init --recursive
 ```
 
-Compilar:
+Build:
 
 ```powershell
-.\nerdlab\build.ps1            # desarrollo -> target\debug\nerdlab.exe
-.\nerdlab\build.ps1 -Release   # optimizado -> target\release\nerdlab.exe
-.\nerdlab\installer\build-installer.ps1 -Version 1.0.1 -Build   # -> dist\NerdLab-setup.exe (con herdr-core)
+.\nerdlab\build.ps1            # development -> target\debug\nerdlab.exe
+.\nerdlab\build.ps1 -Release   # optimized -> target\release\nerdlab.exe
+.\nerdlab\installer\build-installer.ps1 -Version 1.0.1 -Build   # -> dist\NerdLab-setup.exe (with herdr-core)
 ```
 
-Instalar el build de desarrollo en `%LOCALAPPDATA%\Programs\nerdlab` (sin tocar la app
-oficial de Herdr):
+Install the development build in `%LOCALAPPDATA%\Programs\nerdlab` (without touching the
+official Herdr app):
 
 ```powershell
-.\nerdlab\install.ps1           # o .\nerdlab\install.ps1 -Release
+.\nerdlab\install.ps1           # or .\nerdlab\install.ps1 -Release
 ```
 
-Para probar sin tocar tu instalación real (datos y sesión propios en `%TEMP%`):
+To test without touching your real installation (own data and session in `%TEMP%`):
 
 ```powershell
-.\nerdlab\run-isolated.ps1           # build de desarrollo
-.\nerdlab\run-isolated.ps1 -Release  # build optimizado
-.\nerdlab\run-isolated.ps1 -Fresh    # empezando de cero
+.\nerdlab\run-isolated.ps1           # development build
+.\nerdlab\run-isolated.ps1 -Release  # optimized build
+.\nerdlab\run-isolated.ps1 -Fresh    # starting from scratch
 ```
 
-Guía paso a paso para Windows: [`nerdlab/SETUP-WINDOWS.md`](nerdlab/SETUP-WINDOWS.md).
+Step-by-step guide for Windows: [`nerdlab/SETUP-WINDOWS.md`](nerdlab/SETUP-WINDOWS.md).
 
-## Estructura del repositorio
+## Repository structure
 
-- `src/nerdlab/`: los añadidos de NerdLab en Rust (cuentas, actualizador, atajo global,
-  migración, MCP y los hooks marcados con `NERDLAB:` en el código de upstream).
-- `defaults/`: layouts, temas, iconos, atajos y mods que se instalan con la app; los mods
-  propios llevan el prefijo `nerdlab-` o `nerds-`.
-- `nerdlab/`: scripts de compilación, instalador, firma, documentación, capturas y el
-  [README de desarrollo](nerdlab/README.md).
+- `src/nerdlab/`: NerdLab's additions in Rust (accounts, updater, global hotkey,
+  migration, MCP and the hooks marked with `NERDLAB:` in upstream code).
+- `defaults/`: layouts, themes, icons, shortcuts and mods installed with the app; the
+  fork's own mods carry the `nerdlab-` or `nerds-` prefix.
+- `nerdlab/`: build scripts, installer, signing, documentation, screenshots and the
+  [development README](nerdlab/README.md).
 
-## Créditos y licencia
+## Credits and license
 
-NerdLab se distribuye bajo **Apache License 2.0** (ver [`LICENSE`](LICENSE)) y es un fork de
-[herdrdev/herdr-app](https://github.com/herdrdev/herdr-app), también Apache-2.0. Los derechos
-de autor y avisos del proyecto original se conservan.
+NerdLab is distributed under the **Apache License 2.0** (see [`LICENSE`](LICENSE)) and is a fork of
+[herdrdev/herdr-app](https://github.com/herdrdev/herdr-app), also Apache-2.0. The original
+project's copyright and notices are kept.
 
-Incluye código o ideas de terceros con sus propias licencias, que se conservan en sus
-carpetas y en [`THIRD-PARTY-NOTICES`](THIRD-PARTY-NOTICES) / [`licenses/`](licenses):
+It includes third-party code or ideas under their own licenses, kept in their
+folders and in [`THIRD-PARTY-NOTICES`](THIRD-PARTY-NOTICES) / [`licenses/`](licenses):
 
 - [herdr-powertools](https://github.com/stefanoginella/herdr-powertools) (Apache-2.0; Back/Forward
-  e iconos bajo MIT), de donde vienen los paneles de Git, el diff lado a lado, Back/Forward y
-  parte del panel de archivos y del uso de agentes.
-- Material Icon Theme (MIT) para los iconos de archivos.
-- Las librerías de Rust y vendorizadas listadas en `THIRD-PARTY-NOTICES` y `licenses/`
-  (GPUI, Ghostty/libghostty-vt, QuickJS, iconos Lucide/Simple Icons/Material Symbols, etc.).
+  and icons under MIT), where the Git panels, the side-by-side diff, Back/Forward and
+  part of the Files panel and agent usage come from.
+- Material Icon Theme (MIT) for file icons.
+- The Rust and vendored libraries listed in `THIRD-PARTY-NOTICES` and `licenses/`
+  (GPUI, Ghostty/libghostty-vt, QuickJS, Lucide/Simple Icons/Material Symbols icons, etc.).
 
-`herdr-core` es un proyecto separado de herdrdev (Apache-2.0); su binario se empaqueta en
-el instalador y su licencia viaja en `core\LICENSE-herdr-core.txt`. Su código no está en
-este repositorio.
+`herdr-core` is a separate project by herdrdev (Apache-2.0); its binary is bundled in
+the installer and its license travels in `core\LICENSE-herdr-core.txt`. Its code is not in
+this repository.

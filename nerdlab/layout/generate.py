@@ -1,55 +1,55 @@
-"""Aplica los cambios de NerdLab al layout principal (defaults/layouts/main.json).
+"""Applies NerdLab's changes to the main layout (defaults/layouts/main.json).
 
-Uso (desde la raíz del repo):  python -I nerdlab/layout/generate.py
+Usage (from the repo root):  python -I nerdlab/layout/generate.py
 
-Es idempotente: quita lo que puso antes y lo vuelve a poner, así que sirve tanto
-para actualizar como para resolver un conflicto de merge (quedarse con el
-main.json de upstream y correr esto). upstream escribe el archivo con
-json.dumps(indent=2), así que reescribirlo entero no cambia sus líneas.
+It is idempotent: it removes what it added before and adds it again, so it works
+both to update and to resolve a merge conflict (keep upstream's main.json and
+run this). upstream writes the file with json.dumps(indent=2), so rewriting it
+whole does not change its lines.
 
-Qué hace:
-1. El bloque `files` usa el mod `nerdlab-files` (panel de archivos NerdLab) y el
-   bloque `changes`, `nerdlab-changes` (aceptar/revertir por archivo). La raíz
-   declara `link_handlers: ["nerdlab-files"]`: Ctrl+clic en una ruta la abre ahí.
-2. Agrega `main-right`: copia de `main` (las terminales) a la derecha del panel,
-   oculta. La opción "Files panel: Left" oculta `main` y la muestra, así el panel
-   queda a la izquierda sin mover bloques (los layouts no pueden reordenarse).
-3. Toda opción que cambie `main` cambia igual `main-right` (pane_gaps, glow...).
-4. Opción `glow`: fondo negro con brillos de dos tonos;
-   escribe los SVG en defaults/icons/nerdlab-glow-<color>.svg.
-5. Opción `files_dock`: Right / Left / Maximized. Maximized oculta las terminales
-   y deja el panel siempre visible ocupando la zona de trabajo.
-6. Ideas de herdr-powertools:
-   - `nerdlab-nav` (flechas Back/Forward) a la izquierda de las pestañas: `tabs`
-     queda dentro de una fila nueva `nerdlab-tabs-row`. Opción `back_forward`.
-   - `nerdlab-usage-side` (límites de Claude Code) bajo `sidebar-top`. Opción
-     `usage_widget`.
-   - `git` (mod `nerdlab-git`, grafo de commits) en el stack `panel-body`, junto
-     a Files y Changes; sheet-tabs/nerdlab.js le pone su botón.
-   - Opción `unfocused_veil`: cuánto se oscurecen los paneles sin foco.
-   - Opción `file_icons`: iconos por tipo en el panel de archivos (la lee el mod).
-7. Ideas de herdr-agent-usage:
-   - `usage` (mod `nerdlab-usage`, props `role: panel`, límites de Claude y Codex)
-     en el stack `panel-body`; sheet-tabs/nerdlab.js le pone su botón.
-   - `nerdlab-usage-alerts` (mod `nerdlab-usage`, props `role: alerts`), de tamaño
-     0 en `nerdlab-tabs-row`: siempre en pantalla, lee los límites y avisa
-     aunque el panel nunca se haya abierto (un mod arranca la primera vez que se ve).
-8. `svn` (mod `nerdlab-svn`: cambios, commit, update, log y explorador del
-   repositorio) en el stack `panel-body`. sheet-tabs/nerdlab.js muestra Git y SVN
-   solo donde la carpeta es (o tiene dentro) un repo o una working copy.
-9. `nerdlab-watch` (mod `nerdlab-watch`), de tamaño 0 en `nerdlab-tabs-row`:
-   resumen de cambios cuando un agente termina, ventana con las preguntas de los
-   agentes que te necesitan y reanudar Claude Code tras un reinicio.
-10. `nerdlab-sleep` (mod `nerdlab-sleep`), de tamaño 0: dormir/despertar agentes.
-11. `nerdlab-updater` (mod `nerdlab-updater`), de tamaño 0: auto-update desde las
-    releases de GitHub (comprueba al abrir y cada 10 min).
-12. `nerdlab-automations` (mod `nerdlab-automations`), de tamaño 0: prompts
-    programados para Claude Code y Codex mientras la app está abierta.
-13. `nerdlab-accounts` (mod `nerdlab-accounts`), de tamaño 0: mantiene al día la
-    configuración de la cuenta de Claude elegida.
-14. `nerdlab-resources-watch` (mod `nerdlab-resources`, props `role: watch`), de
-    tamaño 0: mide RAM y CPU de cada agente cada 10 s para el tooltip de la oficina.
-Límite de la app: una opción "choice" admite de 2 a 6 valores.
+What it does:
+1. The `files` block uses the `nerdlab-files` mod (NerdLab's Files panel) and
+   the `changes` block, `nerdlab-changes` (accept/revert per file). The root
+   declares `link_handlers: ["nerdlab-files"]`: Ctrl+click on a path opens it there.
+2. Adds `main-right`: a copy of `main` (the terminals) to the right of the panel,
+   hidden. The "Files panel: Left" option hides `main` and shows it, so the panel
+   sits on the left without moving blocks (layouts cannot be reordered).
+3. Every option that changes `main` also changes `main-right` (pane_gaps, glow...).
+4. `glow` option: black background with two-tone glows;
+   writes the SVGs to defaults/icons/nerdlab-glow-<color>.svg.
+5. `files_dock` option: Right / Left / Maximized. Maximized hides the terminals
+   and leaves the panel always visible filling the work area.
+6. Ideas from herdr-powertools:
+   - `nerdlab-nav` (Back/Forward arrows) left of the tabs: `tabs`
+     sits inside a new row `nerdlab-tabs-row`. `back_forward` option.
+   - `nerdlab-usage-side` (Claude Code limits) under `sidebar-top`. `usage_widget`
+     option.
+   - `git` mod (`nerdlab-git`, commit graph) in the `panel-body` stack, beside
+     Files and Changes; sheet-tabs/nerdlab.js adds its button.
+   - `unfocused_veil` option: how much unfocused panes darken.
+   - `file_icons` option: file-type icons in the Files panel (read by the mod).
+7. Ideas from herdr-agent-usage:
+   - `usage` mod (`nerdlab-usage`, `role: panel` props, Claude and Codex limits)
+     in the `panel-body` stack; sheet-tabs/nerdlab.js adds its button.
+   - `nerdlab-usage-alerts` mod (`nerdlab-usage`, `role: alerts` props), size
+     0 in `nerdlab-tabs-row`: always on screen, reads the limits and alerts
+     even if the panel has never been opened (a mod starts the first time it is seen).
+8. `svn` mod (`nerdlab-svn`: changes, commit, update, log and repository
+   browser) in the `panel-body` stack. sheet-tabs/nerdlab.js shows Git and SVN
+   only where the folder is (or contains) a repo or a working copy.
+9. `nerdlab-watch` mod (`nerdlab-watch`), size 0 in `nerdlab-tabs-row`:
+   change summary when an agent finishes, a window with the questions of agents
+   that need you, and resuming Claude Code after a restart.
+10. `nerdlab-sleep` mod (`nerdlab-sleep`), size 0: sleep/wake agents.
+11. `nerdlab-updater` mod (`nerdlab-updater`), size 0: auto-update from GitHub
+    releases (checks on open and every 10 min).
+12. `nerdlab-automations` mod (`nerdlab-automations`), size 0: scheduled
+    prompts for Claude Code and Codex while the app is open.
+13. `nerdlab-accounts` mod (`nerdlab-accounts`), size 0: keeps the chosen
+    Claude account configuration up to date.
+14. `nerdlab-resources-watch` mod (`nerdlab-resources`, `role: watch` props), size
+    0: measures each agent's RAM and CPU every 10 s for the office tooltip.
+App limit: a "choice" option allows 2 to 6 values.
 """
 import copy
 import json
@@ -59,26 +59,26 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[2]
 LAYOUT = REPO / "defaults" / "layouts" / "main.json"
 ICONS = REPO / "defaults" / "icons"
-OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # opciones propias, al final de "options"
-ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater", "nerdlab-automations", "nerdlab-accounts", "nerdlab-resources-watch")  # nodos propios
+OURS = ("glow", "files_dock", "unfocused_veil", "back_forward", "usage_widget", "file_icons")  # own options, at the end of "options"
+ADDED = ("main-right", "nerdlab-nav", "nerdlab-usage-side", "git", "svn", "usage", "nerdlab-usage-alerts", "nerdlab-watch", "nerdlab-sleep", "nerdlab-updater", "nerdlab-automations", "nerdlab-accounts", "nerdlab-resources-watch")  # own nodes
 TABS_ROW = "nerdlab-tabs-row"
 TRANSPARENT = "#00000000"
 
-# Paletas: tono principal y segundo tono.
-# Hielo (#5b8fd6 / #cfe6ff) quedó fuera por el límite de 6 valores.
+# Palettes: primary tone and secondary tone.
+# Ice (#5b8fd6 / #cfe6ff) was left out because of the 6-value limit.
 GLOW = [
-    ("morado", "Morado", "#8b45ff", "#c9a6ff"),
-    ("azul", "Azul", "#1a8fe3", "#7fe3f5"),
-    ("oceano", "Océano", "#2f6fe8", "#6fe0c8"),
-    ("esmeralda", "Esmeralda", "#17b885", "#8bf0cf"),
+    ("morado", "Purple", "#8b45ff", "#c9a6ff"),
+    ("azul", "Blue", "#1a8fe3", "#7fe3f5"),
+    ("oceano", "Ocean", "#2f6fe8", "#6fe0c8"),
+    ("esmeralda", "Emerald", "#17b885", "#8bf0cf"),
     ("aurora", "Aurora", "#25b4c4", "#b7a4ff"),
 ]
 BASE = "#050507"
 W, H = 1600, 1000
 
 SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">
-  <!-- NerdLab glow "{name}": negro con brillos de dos tonos.
-       Generado por nerdlab/layout/generate.py; no editar a mano. -->
+  <!-- NerdLab glow "{name}": black with two-tone glows.
+       Generated by nerdlab/layout/generate.py; do not edit by hand. -->
   <defs>
     <radialGradient id="primary" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale({rx1} {ry1})">
       <stop offset="0" stop-color="{c1}" stop-opacity="0.34"/>
@@ -108,12 +108,12 @@ def find(root, node_id):
     for node, parent in nodes(root):
         if node.get("id") == node_id:
             return node, parent
-    sys.exit(f"main.json no tiene el nodo {node_id!r}: upstream cambió la estructura, revisa este script")
+    sys.exit(f"main.json has no node {node_id!r}: upstream changed the structure, check this script")
 
 
 def glow_option():
-    """Cada color pone su imagen de fondo en la raíz y vuelve transparentes las
-    capas que la tapan (zona de trabajo, marco de los paneles, terminal)."""
+    """Each color puts its background image on the root and makes the layers
+    that cover it transparent (work area, panel frame, terminal)."""
     return {
         "kind": "choice",
         "label": "Glow",
@@ -165,7 +165,7 @@ def dock_option():
 
 
 def veil_option():
-    """Upstream deja 0.15 en `main`; Light es ese mismo valor (sin parche)."""
+    """Upstream leaves 0.15 in `main`; Light is that same value (no patch)."""
     values = {"off": 0.0, "medium": 0.3, "strong": 0.5}
     return {
         "kind": "choice",
@@ -215,7 +215,7 @@ def main():
     layout = json.loads(LAYOUT.read_text(encoding="utf-8"))
     options = layout["options"]
 
-    # Quita lo que pusimos antes.
+    # Remove what we added before.
     for key in OURS:
         options.pop(key, None)
     for node, parent in list(nodes(layout)):
@@ -223,7 +223,7 @@ def main():
             parent["children"].remove(node)
     for node, parent in list(nodes(layout)):
         if node.get("id") == TABS_ROW:
-            # Vuelve a dejar `tabs` donde estaba, con su tamaño.
+            # Put `tabs` back where it was, with its size.
             tabs_node = next(c for c in node["children"] if c.get("id") == "tabs")
             tabs_node["size"] = node["size"]
             parent["children"][parent["children"].index(node)] = tabs_node
@@ -231,24 +231,24 @@ def main():
         for patches in option.get("set", {}).values():
             patches.pop("main-right", None)
 
-    # 1. Panel de archivos NerdLab.
+    # 1. NerdLab Files panel.
     files, _ = find(layout, "files")
     files["content"]["mod"] = "nerdlab-files"
     changes, _ = find(layout, "changes")
     changes["content"]["mod"] = "nerdlab-changes"
     layout["link_handlers"] = ["nerdlab-files"]
 
-    # 2. main-right, oculto, justo después del panel.
+    # 2. main-right, hidden, right after the panel.
     main_node, sheet = find(layout, "main")
     panel, panel_parent = find(layout, "panel")
     if panel_parent is not sheet:
-        sys.exit("`main` y `panel` ya no son hermanos: revisa este script")
+        sys.exit("`main` and `panel` are no longer siblings: check this script")
     right = copy.deepcopy(main_node)
     right["id"] = "main-right"
     right["hidden"] = True
     sheet["children"].insert(sheet["children"].index(panel) + 1, right)
 
-    # 6. Ideas de herdr-powertools.
+    # 6. Ideas from herdr-powertools.
     tabs_node, work = find(layout, "tabs")
     row = {"id": TABS_ROW, "type": "row", "size": tabs_node["size"], "children": [
         {"id": "nerdlab-nav", "type": "block", "size": {"px": 76}, "window_drag": True, "content": {"mod": "nerdlab-nav"}},
@@ -263,38 +263,38 @@ def main():
     })
     body, _ = find(layout, "panel-body")
     body["children"].append({"id": "git", "type": "block", "content": {"mod": "nerdlab-git", "props": {"bare": True}}})
-    # 8. Panel SVN (mod `nerdlab-svn`), junto a Git.
+    # 8. SVN panel (`nerdlab-svn` mod), beside Git.
     body["children"].append({"id": "svn", "type": "block", "content": {"mod": "nerdlab-svn", "props": {"bare": True}}})
 
-    # 7. Ideas de herdr-agent-usage.
+    # 7. Ideas from herdr-agent-usage.
     body["children"].append({"id": "usage", "type": "block", "content": {"mod": "nerdlab-usage", "props": {"role": "panel", "bare": True}}})
     row["children"].append({"id": "nerdlab-usage-alerts", "type": "block", "size": {"px": 0},
                             "content": {"mod": "nerdlab-usage", "props": {"role": "alerts"}}})
-    # 9. nerdlab-watch (sin tamaño): resumen al terminar, preguntas de los agentes, reanudar Claude.
+    # 9. nerdlab-watch (no size): finish summary, agent questions, resume Claude.
     row["children"].append({"id": "nerdlab-watch", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-watch"}})
-    # 10. nerdlab-sleep (sin tamaño): dormir y despertar agentes Claude Code (claude --resume).
+    # 10. nerdlab-sleep (no size): sleep and wake Claude Code agents (claude --resume).
     row["children"].append({"id": "nerdlab-sleep", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-sleep"}})
-    # 11. nerdlab-updater (sin tamaño): auto-update desde GitHub.
+    # 11. nerdlab-updater (no size): auto-update from GitHub.
     row["children"].append({"id": "nerdlab-updater", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-updater"}})
-    # 12. nerdlab-automations (sin tamaño): corre los prompts programados.
+    # 12. nerdlab-automations (no size): runs the scheduled prompts.
     row["children"].append({"id": "nerdlab-automations", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-automations"}})
-    # 13. nerdlab-accounts (sin tamaño): la configuración de la cuenta de Claude elegida.
+    # 13. nerdlab-accounts (no size): the chosen Claude account configuration.
     row["children"].append({"id": "nerdlab-accounts", "type": "block", "size": {"px": 0}, "content": {"mod": "nerdlab-accounts"}})
-    # 14. nerdlab-resources-watch (sin tamaño): RAM y CPU por agente para el tooltip de la oficina.
+    # 14. nerdlab-resources-watch (no size): RAM and CPU per agent for the office tooltip.
     row["children"].append({"id": "nerdlab-resources-watch", "type": "block", "size": {"px": 0},
                             "content": {"mod": "nerdlab-resources", "props": {"role": "watch"}}})
 
-    # 4. Glow (antes de reflejar, para que también cubra main-right).
+    # 4. Glow (before mirroring, so it also covers main-right).
     options["glow"] = glow_option()
     options["unfocused_veil"] = veil_option()
 
-    # 3. Lo que una opción le hace a main, también a main-right.
+    # 3. What an option does to main, also to main-right.
     for option in options.values():
         for patches in option.get("set", {}).values():
             if "main" in patches:
                 patches["main-right"] = copy.deepcopy(patches["main"])
 
-    # 5. Lado del panel (no se refleja: decide cuál de los dos se ve).
+    # 5. Panel side (not mirrored: decides which of the two is shown).
     options["files_dock"] = dock_option()
     options["back_forward"] = switch_option("Back/Forward", "NerdLab: arrows left of the tabs to go back to the tab you left (Alt+Shift+Left/Right).", "nerdlab-nav")
     options["usage_widget"] = switch_option("Usage widget", "NerdLab: Claude Code's limits above the spaces, with a forecast for the week.", "nerdlab-usage-side")
@@ -302,7 +302,7 @@ def main():
 
     LAYOUT.write_text(json.dumps(layout, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     write_glow_svgs()
-    print("main.json: opciones", list(options))
+    print("main.json: options", list(options))
 
 
 main()

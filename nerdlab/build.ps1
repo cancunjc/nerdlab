@@ -1,15 +1,15 @@
-# Compila NerdLab (fork de herdr-app) y entrega el binario como nerdlab.exe.
+# Builds NerdLab (a fork of herdr-app) and outputs the binary as nerdlab.exe.
 #
-# El target de Cargo se sigue llamando "herdr-app" para no tocar Cargo.toml ni
-# las pruebas de upstream; aqui solo se copia la salida con otro nombre.
+# The Cargo target is still called "herdr-app" to avoid touching Cargo.toml and
+# upstream tests; here the output is just copied under another name.
 #
-# Uso:  .\nerdlab\build.ps1           # desarrollo (incremental) -> target\debug\nerdlab.exe
-#       .\nerdlab\build.ps1 -Release  # optimizado (lento)       -> target\release\nerdlab.exe
-#       .\nerdlab\build.ps1 -Test     # cargo test (lo que corre nerdlab-ci.yml)
-#       Argumentos extra se pasan a cargo build (o a cargo test).
-# Requiere zig 0.16.0 en PATH (o en $env:ZIG) y el submodulo vendor/ghostty.
+# Usage:  .\nerdlab\build.ps1           # development (incremental) -> target\debug\nerdlab.exe
+#         .\nerdlab\build.ps1 -Release  # optimized (slow)          -> target\release\nerdlab.exe
+#         .\nerdlab\build.ps1 -Test     # cargo test (what nerdlab-ci.yml runs)
+#         Extra arguments are passed to cargo build (or cargo test).
+# Requires zig 0.16.0 in PATH (or in $env:ZIG) and the vendor/ghostty submodule.
 #
-# Para probar el binario sin tocar tu Herdr real (ver AGENTS.md):
+# To test the binary without touching your real Herdr (see AGENTS.md):
 #   $env:HERDR_APP_HOME = "$env:TEMP\nerdlab-home"; .\target\debug\nerdlab.exe
 
 param(
@@ -18,18 +18,19 @@ param(
     [Parameter(ValueFromRemainingArguments = $true)] [string[]] $CargoArgs
 )
 
-# Sin $ErrorActionPreference = 'Stop': en Windows PowerShell 5.1 convierte el
-# progreso que cargo escribe en stderr en un error fatal. Se usa $LASTEXITCODE.
+# No $ErrorActionPreference = 'Stop': on Windows PowerShell 5.1 it turns the
+# progress cargo writes to stderr into a fatal error. $LASTEXITCODE is used.
 $root = Split-Path -Parent $PSScriptRoot
 
-# Fuera de un "Developer PowerShell", Rust toma el link.exe del Visual Studio mas
-# nuevo aunque le falten las librerias x64 (LNK1104: libcmt.lib). Se carga el
-# entorno x64 de una instalacion que si tenga el componente de C++ x64 completo.
+# Outside a "Developer PowerShell", Rust picks link.exe from the newest Visual
+# Studio even if it lacks the x64 libraries (LNK1104: libcmt.lib). The x64
+# environment of an installation that does have the complete C++ x64 component
+# is loaded instead.
 if (-not $env:VCINSTALLDIR) {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     $vcvars = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Auxiliary\Build\vcvars64.bat' | Select-Object -First 1
     if ($vcvars) {
-        Write-Host "Usando entorno de C++: $vcvars"
+        Write-Host "Using C++ environment: $vcvars"
         cmd /d /s /c "`"$vcvars`" >nul && set" | ForEach-Object {
             if ($_ -match '^([^=]+)=(.*)$') { Set-Item -Path "env:$($Matches[1])" -Value $Matches[2] }
         }
@@ -39,11 +40,11 @@ if (-not $env:VCINSTALLDIR) {
 Push-Location $root
 try {
     if ($Test) {
-        # Pruebas de upstream que fallan en el fork por razones conocidas (ver
-        # «Pruebas de upstream que se saltan» en nerdlab/README.md). Cualquier
-        # otra falla cuenta, pero algunas pruebas de upstream fallan al azar en
-        # Windows: las que fallan se repiten una vez y solo cuenta si vuelven a
-        # fallar. Si se pasan argumentos, se respetan tal cual.
+        # Upstream tests that fail in the fork for known reasons (see
+        # "Skipped upstream tests" in nerdlab/README.md). Any
+        # other failure counts, but some upstream tests fail randomly on
+        # Windows: failures are retried once and only count if they fail again.
+        # If arguments are passed, they are respected as is.
         $known = @(
             'mods::render_tests::local_state_and_overlay_initial_descriptions',
             'mods::render_tests::settings_can_check_again_when_both_updates_are_available',
@@ -59,7 +60,7 @@ try {
             if ($LASTEXITCODE -ne 0) {
                 $failed = @($out | Select-String '^test (\S+) \.\.\. FAILED' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique)
                 if ($failed.Count) {
-                    Write-Host "Repitiendo una vez las pruebas que fallaron: $($failed -join ', ')" -ForegroundColor Yellow
+                    Write-Host "Retrying failed tests once: $($failed -join ', ')" -ForegroundColor Yellow
                     cargo test --locked -- @failed @skips
                 }
             }
@@ -77,7 +78,7 @@ try {
     $out = Join-Path $root $(if ($Release) { 'target\release' } else { 'target\debug' })
     $dest = Join-Path $out 'nerdlab.exe'
     Copy-Item (Join-Path $out 'herdr-app.exe') $dest -Force -ErrorAction Stop
-    Write-Host "Listo: $dest"
+    Write-Host "Done: $dest"
 }
 finally {
     Pop-Location

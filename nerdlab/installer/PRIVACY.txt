@@ -1,7 +1,5 @@
-﻿NerdLab - Privacy / Privacidad
-Full policy / Política completa: https://cancunjc.github.io/nerdlab/privacy.html
-
-ENGLISH
+﻿NerdLab - Privacy
+Full policy: https://cancunjc.github.io/nerdlab/privacy.html
 
 NerdLab has no accounts, no telemetry, no analytics and no ads. It does not collect, sell or share personal data. Your terminals, files and settings stay on this computer.
 
@@ -11,14 +9,3 @@ NerdLab only connects to other systems on its own in these cases:
 - Antigravity quota (Google): only if you are signed in to Google's Antigravity CLI, NerdLab uses that sign-in to read how much of your quota is left. Turn it off in the Usage panel: Antigravity: Off.
 
 Everything else (AI features through your own Claude Code, git push/pull, diagram and icon downloads, remote machines) only happens when you use that feature.
-
-ESPAÑOL
-
-NerdLab no tiene cuentas, telemetría, analítica ni anuncios. No recopila, vende ni comparte datos personales. Tus terminales, archivos y ajustes se quedan en esta computadora.
-
-NerdLab solo se conecta por su cuenta en estos casos:
-
-- Buscar actualizaciones (github.com): al abrir y cada 10 minutos, NerdLab pregunta a su lista de releases en GitHub si hay una versión nueva. Una versión nueva se descarga y solo se instala si viene firmada por NerdLab; reinicia NerdLab cuando ningún agente está ocupado (o al siguiente arranque, si eliges Later). Las comprobaciones automáticas se apagan en la paleta: "Check for NerdLab updates..." > Auto-check: Off.
-- Cuota de Antigravity (Google): solo si iniciaste sesión en la CLI de Antigravity de Google, NerdLab usa esa sesión para leer cuánta cuota te queda. Se apaga en el panel Usage: Antigravity: Off.
-
-Todo lo demás (funciones de IA con tu propio Claude Code, git push/pull, descargas de diagramas e iconos, máquinas remotas) solo ocurre cuando usas esa función.

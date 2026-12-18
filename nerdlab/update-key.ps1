@@ -1,18 +1,18 @@
-# Crea la clave que firma las actualizaciones de NerdLab (ECDSA P-256).
+# Creates the key that signs NerdLab updates (ECDSA P-256).
 #
-# El updater (defaults/mods/nerdlab-updater) solo instala una release cuyo
-# manifiesto nerdlab-update.txt venga firmado con esta clave: su parte publica
-# va escrita en el mod (PUBLIC_KEY). Asi, aunque alguien suba una release a la
-# cuenta de GitHub, no puede instalar nada en los equipos sin la clave privada.
+# The updater (defaults/mods/nerdlab-updater) only installs a release whose
+# manifest nerdlab-update.txt is signed with this key: its public part
+# is written in the mod (PUBLIC_KEY). So even if someone uploads a release to
+# the GitHub account, they cannot install anything on machines without the private key.
 #
-# Uso:  .\nerdlab\update-key.ps1            # crea la clave (se niega si ya existe)
-#       .\nerdlab\update-key.ps1 -Show      # muestra la parte publica de la existente
+# Usage:  .\nerdlab\update-key.ps1            # creates the key (refuses if it exists)
+#         .\nerdlab\update-key.ps1 -Show      # shows the existing key's public part
 #
-# La clave privada queda en %USERPROFILE%\.nerdlab\update-signing.key (fuera del
-# repo). Guarda una copia segura y ponla, tal cual (una linea), como secret
-# NERDLAB_UPDATE_KEY del repo en GitHub (Settings > Secrets and variables >
-# Actions). Si se pierde, las versiones instaladas ya no aceptan actualizaciones
-# firmadas con otra clave: habria que reinstalar con NerdLab-setup.exe.
+# The private key stays in %USERPROFILE%\.nerdlab\update-signing.key (outside the
+# repo). Keep a safe copy and put it, as is (one line), as the NERDLAB_UPDATE_KEY
+# secret of the repo on GitHub (Settings > Secrets and variables >
+# Actions). If it is lost, installed versions no longer accept updates signed
+# with another key: they would have to be reinstalled with NerdLab-setup.exe.
 
 param([switch] $Show)
 
@@ -21,10 +21,10 @@ $dir = Join-Path $env:USERPROFILE '.nerdlab'
 $file = Join-Path $dir 'update-signing.key'
 
 if ($Show) {
-    if (-not (Test-Path -LiteralPath $file)) { throw "No existe $file" }
+    if (-not (Test-Path -LiteralPath $file)) { throw "$file does not exist" }
     $key = Get-Content -LiteralPath $file -Raw | ConvertFrom-Json
 } else {
-    if (Test-Path -LiteralPath $file) { throw "Ya existe $file; no se sobrescribe (usa -Show)." }
+    if (Test-Path -LiteralPath $file) { throw "$file already exists; not overwriting (use -Show)." }
     $ec = [Security.Cryptography.ECDsa]::Create([Security.Cryptography.ECCurve+NamedCurves]::nistP256)
     $p = $ec.ExportParameters($true)
     $key = [ordered]@{
@@ -35,11 +35,11 @@ if ($Show) {
     }
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
     Set-Content -LiteralPath $file -Value ($key | ConvertTo-Json -Compress) -Encoding ASCII -NoNewline
-    # Solo el usuario puede leerla.
+    # Only the user can read it.
     & icacls $file /inheritance:r /grant:r "$($env:USERNAME):(R,W)" | Out-Null
-    Write-Host "Clave creada: $file"
+    Write-Host "Key created: $file"
 }
 
 Write-Host ''
-Write-Host 'Parte publica (va en PUBLIC_KEY de defaults/mods/nerdlab-updater/main.js):'
+Write-Host 'Public part (goes in PUBLIC_KEY of defaults/mods/nerdlab-updater/main.js):'
 Write-Host ("  {{ x: `"{0}`", y: `"{1}`" }}" -f $key.x, $key.y)

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
-  <!-- NerdLab "Brasa" glow for the Nerds layout (option glow): the canvas color with a faint
+  <!-- NerdLab "Ember" (brasa) glow for the Nerds layout (option glow): the canvas color with a faint
        glow in the logo's orange (15%) from the logo's corner and a cream hint opposite.
        Hand-written: not one of nerdlab/layout/generate.py's nerdlab-glow-*.svg. -->
   <defs>

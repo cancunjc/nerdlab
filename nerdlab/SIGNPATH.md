@@ -1,77 +1,77 @@
-# Firmar NerdLab con SignPath (Windows / Authenticode)
+# Signing NerdLab with SignPath (Windows / Authenticode)
 
-El workflow `.github/workflows/nerdlab-release.yml` está preparado para firmar `nerdlab.exe`
-y `NerdLab-setup.exe` con [SignPath](https://signpath.io) cuando estén configurados
-los secrets. Sin ellos, el workflow publica los binarios sin firmar y lo avisa en el
-resumen de la ejecución.
+The `.github/workflows/nerdlab-release.yml` workflow is ready to sign `nerdlab.exe`
+and `NerdLab-setup.exe` with [SignPath](https://signpath.io) when the secrets
+are configured. Without them, the workflow publishes the binaries unsigned and
+says so in the run summary.
 
-## 1. Alta en SignPath (una vez)
+## 1. SignPath setup (once)
 
-1. Crear cuenta/organización en SignPath y solicitar el plan de código abierto
-   (SignPath Foundation) si aplica. La aprobación es manual por parte de SignPath.
-2. Instalar la **SignPath GitHub App** en la cuenta `cancunjc` y darle acceso al
-   repositorio `cancunjc/nerdlab`.
-3. En SignPath, añadir el *trusted build system* **GitHub.com** a la organización y
-   vincularlo al proyecto.
-4. Crear un proyecto (slug sugerido `nerdlab`) con su política de firma
-   (slug sugerido `test-signing` al principio; luego `release-signing`).
-5. Crear dos **Artifact Configurations** en el proyecto y pegar el XML de:
+1. Create an account/organization on SignPath and apply for the open-source plan
+   (SignPath Foundation) if applicable. Approval is manual on SignPath's side.
+2. Install the **SignPath GitHub App** on the `cancunjc` account and give it access to the
+   `cancunjc/nerdlab` repository.
+3. In SignPath, add the **GitHub.com** *trusted build system* to the organization and
+   link it to the project.
+4. Create a project (suggested slug `nerdlab`) with its signing policy
+   (suggested slug `test-signing` at first; then `release-signing`).
+5. Create two **Artifact Configurations** in the project and paste the XML from:
    - slug `nerdlab-exe`: `.signpath/nerdlab-exe.xml`
    - slug `nerdlab-installer`: `.signpath/nerdlab-installer.xml`
 
-   Ambos usan `<zip-file>` como raíz porque `actions/upload-artifact` empaqueta el
-   archivo en un ZIP antes de enviarlo a SignPath.
-6. Generar un **API token** de usuario con permiso de submitter en el proyecto y la
-   política.
+   Both use `<zip-file>` as root because `actions/upload-artifact` packages the
+   file in a ZIP before sending it to SignPath.
+6. Generate a user **API token** with submitter permission on the project and
+   policy.
 
-## 2. Secrets del repositorio de GitHub
+## 2. GitHub repository secrets
 
-En `Settings → Secrets and variables → Actions` de `cancunjc/nerdlab`:
+In `Settings → Secrets and variables → Actions` of `cancunjc/nerdlab`:
 
-| Secret | Obligatorio | Valor |
+| Secret | Required | Value |
 | --- | --- | --- |
-| `SIGNPATH_API_TOKEN` | sí | token del paso anterior |
-| `SIGNPATH_ORGANIZATION_ID` | sí | ID de la organización en SignPath |
-| `SIGNPATH_PROJECT_SLUG` | no | por defecto `nerdlab` |
-| `SIGNPATH_SIGNING_POLICY_SLUG` | no | por defecto `test-signing`; usar `release-signing` cuando SignPath la apruebe |
-| `NERDLAB_UPDATE_KEY` | **sí** | clave que firma el manifiesto de actualización (`nerdlab-update.txt`): el contenido de `%USERPROFILE%\.nerdlab\update-signing.key` que crea `nerdlab\update-key.ps1`. Sin ella el workflow falla: el updater no instala releases sin firmar. No es de SignPath |
-| `GITLAB_TOKEN` | no | token de GitLab para publicar también una copia de la release en GitLab |
+| `SIGNPATH_API_TOKEN` | yes | token from the previous step |
+| `SIGNPATH_ORGANIZATION_ID` | yes | organization ID on SignPath |
+| `SIGNPATH_PROJECT_SLUG` | no | defaults to `nerdlab` |
+| `SIGNPATH_SIGNING_POLICY_SLUG` | no | defaults to `test-signing`; use `release-signing` when SignPath approves it |
+| `NERDLAB_UPDATE_KEY` | **yes** | key that signs the update manifest (`nerdlab-update.txt`): the contents of `%USERPROFILE%\.nerdlab\update-signing.key` created by `nerdlab\update-key.ps1`. Without it the workflow fails: the updater does not install unsigned releases. Not from SignPath |
+| `GITLAB_TOKEN` | no | GitLab token to also publish a copy of the release on GitLab |
 
-En `Settings → Variables → Actions` (opcional, para GitLab):
+In `Settings → Variables → Actions` (optional, for GitLab):
 
-| Variable | Defecto |
+| Variable | Default |
 | --- | --- |
 | `GITLAB_URL` | `https://gitlab.com` |
 | `GITLAB_PROJECT` | `cancunjc/nerdlab` |
 
-El proyecto GitLab debe ser **público** y tener el mismo código/tags que GitHub. El
-updater lee GitHub; GitLab solo sirve si alguien apunta su `updater.json` ahí.
-Si GitLab está en otro host, crear el proyecto con ese path o ajustar el workflow.
+The GitLab project must be **public** and have the same code/tags as GitHub. The
+updater reads GitHub; GitLab only helps if someone points their `updater.json` there.
+If GitLab is on another host, create the project with that path or adjust the workflow.
 
-## 3. Cómo firma el release
+## 3. How the release signs
 
-Al pushear un tag `v*`:
+When a `v*` tag is pushed:
 
-1. Compila `nerdlab.exe` en release.
-2. Si SignPath está configurado, sube `nerdlab.exe` como artifact, pide la firma
-   (`artifact-configuration-slug: nerdlab-exe`) y reemplaza el exe por el firmado.
-3. Arma `NerdLab-setup.exe` con el exe ya firmado dentro (y herdr-core empaquetado).
-4. Si SignPath está configurado, firma también el instalador
+1. Builds `nerdlab.exe` in release mode.
+2. If SignPath is configured, uploads `nerdlab.exe` as an artifact, requests the
+   signature (`artifact-configuration-slug: nerdlab-exe`) and replaces the exe with the signed one.
+3. Builds `NerdLab-setup.exe` with the already signed exe inside (and herdr-core bundled).
+4. If SignPath is configured, signs the installer too
    (`artifact-configuration-slug: nerdlab-installer`).
-5. Calcula `nerdlab.exe.sha256` y `NerdLab-setup.exe.sha256` **de los archivos finales**.
-6. Escribe y firma `nerdlab-update.txt` (`nerdlab\sign-update.ps1`, secret `NERDLAB_UPDATE_KEY`).
-7. Crea la release de GitHub con los seis assets.
-8. Si existe `GITLAB_TOKEN`, publica una copia de la release en GitLab con esos assets.
+5. Computes `nerdlab.exe.sha256` and `NerdLab-setup.exe.sha256` **from the final files**.
+6. Writes and signs `nerdlab-update.txt` (`nerdlab\sign-update.ps1`, `NERDLAB_UPDATE_KEY` secret).
+7. Creates the GitHub release with the six assets.
+8. If `GITLAB_TOKEN` exists, publishes a copy of the release on GitLab with those assets.
 
-La primera vez con SignPath usar `SIGNPATH_SIGNING_POLICY_SLUG=test-signing` para
-probar el circuito completo; cuando SignPath apruebe la política de release, cambiar
-el secret a `release-signing`.
+The first time with SignPath, use `SIGNPATH_SIGNING_POLICY_SLUG=test-signing` to
+test the whole flow; when SignPath approves the release policy, change the
+secret to `release-signing`.
 
-## Notas
+## Notes
 
-- SignPath puede requerir aprobación manual de cada signing request; el workflow
-  espera hasta 60 minutos (`wait-for-completion-timeout-in-seconds: 3600`).
-- El archivo de configuración XML debe coincidir exactamente con el nombre del
-  archivo dentro del ZIP (`nerdlab.exe`, `NerdLab-setup.exe`).
-- Verificar la firma en Windows:
+- SignPath may require manual approval of each signing request; the workflow
+  waits up to 60 minutes (`wait-for-completion-timeout-in-seconds: 3600`).
+- The XML configuration file must match the file name inside the ZIP exactly
+  (`nerdlab.exe`, `NerdLab-setup.exe`).
+- Verify the signature on Windows:
   `Get-AuthenticodeSignature .\NerdLab-setup.exe | Format-List Status, SignerCertificate`

@@ -1,17 +1,17 @@
-# Instala NerdLab en %LOCALAPPDATA%\Programs\nerdlab y agrega
-# "Abrir con NerdLab" al clic derecho del Explorador (en carpetas, en el
-# fondo de una carpeta y en unidades), y un acceso al menu Inicio del usuario.
-# Solo escribe en HKCU y en el menu Inicio del usuario; no toca la app
-# oficial (%LOCALAPPDATA%\Programs\herdr-app) ni sus datos (~/.config/herdr-app).
+# Installs NerdLab in %LOCALAPPDATA%\Programs\nerdlab and adds
+# "Open with NerdLab" to the Explorer right-click menu (on folders, on a
+# folder background and on drives), and a Start menu shortcut for the user.
+# Only writes to HKCU and the user's Start menu; does not touch the official
+# app (%LOCALAPPDATA%\Programs\herdr-app) or its data (~/.config/herdr-app).
 #
-# Uso:  .\nerdlab\install.ps1             # instala el build de desarrollo
-#       .\nerdlab\install.ps1 -Release    # instala el build optimizado
-#       .\nerdlab\install.ps1 -Uninstall  # quita los menus y la carpeta instalada
+# Usage:  .\nerdlab\install.ps1             # installs the development build
+#         .\nerdlab\install.ps1 -Release    # installs the optimized build
+#         .\nerdlab\install.ps1 -Uninstall  # removes the menus and installed folder
 #
-# Compila antes con .\nerdlab\build.ps1. NerdLab guarda sus datos en
-# %APPDATA%\nerdlab y su propia sesion de herdr-core (HC_SESSION=nerdlab): no comparte terminales con la oficial.
-# No se copia herdr-app.svg junto al exe: sin el, la app nunca se auto-actualiza
-# (una actualizacion instalaria la app oficial encima de NerdLab).
+# Build first with .\nerdlab\build.ps1. NerdLab stores its data in
+# %APPDATA%\nerdlab and its own herdr-core session (HC_SESSION=nerdlab): it does not share terminals with the official app.
+# herdr-app.svg is not copied next to the exe: without it, the app never self-updates
+# (an update would install the official app over NerdLab).
 
 param([switch] $Release, [switch] $Uninstall)
 
@@ -26,14 +26,14 @@ if ($Uninstall) {
     $keys | ForEach-Object { Remove-Item -LiteralPath $_ -Recurse -Force -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $shortcut -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
-    if (Test-Path -LiteralPath $dir) { Write-Warning "No se pudo borrar $dir (esta abierta NerdLab?)" }
-    Write-Host 'Menu del Explorador quitado.'
+    if (Test-Path -LiteralPath $dir) { Write-Warning "Could not delete $dir (is NerdLab open?)" }
+    Write-Host 'Explorer menu removed.'
     exit 0
 }
 
 $built = Join-Path $root $(if ($Release) { 'target\release\nerdlab.exe' } else { 'target\debug\nerdlab.exe' })
 if (-not (Test-Path -LiteralPath $built)) {
-    Write-Error "No existe $built. Compila primero con .\nerdlab\build.ps1$(if ($Release) { ' -Release' })."
+    Write-Error "$built does not exist. Build first with .\nerdlab\build.ps1$(if ($Release) { ' -Release' })."
     exit 1
 }
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -41,24 +41,24 @@ try {
     Copy-Item -LiteralPath $built -Destination $exe -Force -ErrorAction Stop
 }
 catch {
-    Write-Error "No se pudo copiar a $exe. Cierra NerdLab y vuelve a intentar. ($($_.Exception.Message))"
+    Write-Error "Could not copy to $exe. Close NerdLab and try again. ($($_.Exception.Message))"
     exit 1
 }
 
-# Antes se llamaba HerdrProMax: quita su menu del Explorador y su acceso, para
-# que no queden dos. Su carpeta (Programs\herdrpromax) y sus datos
-# (%APPDATA%\herdrpromax, que NerdLab copia en su primer arranque) se quedan.
+# It used to be called HerdrProMax: remove its Explorer menu and shortcut so
+# there are not two. Its folder (Programs\herdrpromax) and data
+# (%APPDATA%\herdrpromax, which NerdLab copies on first start) stay.
 'Directory\shell', 'Directory\Background\shell', 'Drive\shell' |
     ForEach-Object { Remove-Item -LiteralPath "HKCU:\Software\Classes\$_\HerdrProMax" -Recurse -Force -ErrorAction SilentlyContinue }
 Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'HerdrProMax.lnk') -Force -ErrorAction SilentlyContinue
 
 foreach ($key in $keys) {
     New-Item -Path "$key\command" -Force | Out-Null
-    Set-Item -LiteralPath $key -Value 'Abrir con NerdLab'
+    Set-Item -LiteralPath $key -Value 'Open with NerdLab'
     New-ItemProperty -LiteralPath $key -Name Icon -Value "`"$exe`",0" -PropertyType String -Force | Out-Null
     Set-Item -LiteralPath "$key\command" -Value "`"$exe`" --open `"%V`""
 }
-# Acceso en el menu Inicio (solo del usuario), junto al de Herdr.
+# Start menu shortcut (user only), beside Herdr's.
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
 $link.TargetPath = $exe
 $link.WorkingDirectory = $env:USERPROFILE
@@ -66,6 +66,6 @@ $link.IconLocation = "$exe,0"
 $link.Description = 'NerdLab'
 $link.Save()
 
-Write-Host "Instalado: $exe"
-Write-Host "Menu Inicio: $shortcut"
-Write-Host 'Clic derecho en una carpeta > Abrir con NerdLab (en Windows 11, dentro de "Mostrar mas opciones").'
+Write-Host "Installed: $exe"
+Write-Host "Start menu: $shortcut"
+Write-Host 'Right-click a folder > Open with NerdLab (on Windows 11, under "Show more options").'

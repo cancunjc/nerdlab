@@ -6,7 +6,7 @@ Safer, calmer updates, and a lighter NerdLab while it's minimized.
 - **Signed updates.** NerdLab only installs a release whose update manifest is signed with NerdLab's key, so nobody can push an update to you just by getting into the GitHub account.
 - **The installer updates herdr-core too.** If you installed with `NerdLab-setup.exe`, updates run the installer silently, so the bundled herdr-core stays current. Each core version gets its own folder, so the one keeping your terminals alive is never overwritten.
 - **What's new after an update.** The first start of a new version shows its release notes once.
-- **Installer in English or Spanish**, following Windows, with an optional **Start NerdLab when I sign in** (so Ctrl+Alt+Space works right away).
+- **Installer in English**, with an optional **Start NerdLab when I sign in** (so Ctrl+Alt+Space works right away).
 - **MCP:** `herdr_read` and `herdr_send` let Claude read a terminal and type into it.
 - **"Why did it fail?"** answers in your preferred Windows language.
 

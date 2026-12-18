@@ -1,4 +1,4 @@
-//! `nerdlab --open <folder>`: what the Explorer's "Abrir con NerdLab"
+//! `nerdlab --open <folder>`: what the Explorer's "Open with NerdLab"
 //! runs (`nerdlab/install.ps1` adds it). Makes a space in that folder in the open
 //! window, starting the app first when none is open.
 

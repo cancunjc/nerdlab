@@ -1175,23 +1175,23 @@ export default class Agents extends View {
   }
 
   // The whiteboard under the windows: a fuel gauge for the lowest usage window left, and marker writing cycling through what just
-  // happened, today's score and any context running full (in Spanish). Red, and still, while someone needs you. Native frames only.
+  // happened, today's score and any context running full. Red, and still, while someone needs you. Native frames only.
   wallBoard(B, o, spot) {
     const d = o.board ?? {}, now = Date.now();
-    const ago = (t) => { const m = Math.max(0, Math.round((now - t) / 60000)); return m < 1 ? "AHORITA" : m < 60 ? `HACE ${m} MIN` : `HACE ${Math.floor(m / 60)} H`; };
+    const ago = (t) => { const m = Math.max(0, Math.round((now - t) / 60000)); return m < 1 ? "NOW" : m < 60 ? `${m} MIN AGO` : `${Math.floor(m / 60)} H AGO`; };
     const hm = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} MIN` : `${Math.floor(m / 60)} H ${String(m % 60).padStart(2, "0")} MIN`; };
     const fuel = d.fuel?.[0] ?? null;
     const gw = fuel ? 24 : 0, tx = B.x + gw + 5, tw = B.w - gw - 8;
     const fit = Math.max(8, Math.floor((tw - 4) / 5.4));
     const needs = o.needYou > 0;
     const panels = needs
-      ? [`¡${[...new Set(d.blocked ?? [])].filter(Boolean).join(", ") || `${o.needYou}`} TE NECESITA${o.needYou > 1 ? "N" : ""}!`]
+      ? [`${[...new Set(d.blocked ?? [])].filter(Boolean).join(", ") || `${o.needYou}`} NEED${o.needYou > 1 ? "" : "S"} YOU!`]
       : [
-          ...(d.events ?? []).filter((e) => now - e.at < 6 * 3600000).slice(0, 3).map((e) => `${e.who} ${e.kind === "shipped" ? "TERMINÓ" : "TE LLAMÓ"} · ${ago(e.at)}`),
-          `${o.shipped ?? 0} TAREA${o.shipped === 1 ? "" : "S"} LISTA${o.shipped === 1 ? "" : "S"} HOY`,
-          ...((d.workMs ?? 0) >= 60000 ? [`${hm(d.workMs)} TRABAJANDO`] : []),
-          ...(d.hot ?? []).slice(0, 2).map((h) => `${h.who} · CONTEXTO AL ${h.p}%`),
-          ...(o.load ? [`${o.load} AYUDANTE${o.load > 1 ? "S" : ""} TRABAJANDO`] : []),
+          ...(d.events ?? []).filter((e) => now - e.at < 6 * 3600000).slice(0, 3).map((e) => `${e.who} ${e.kind === "shipped" ? "SHIPPED" : "CALLED YOU"} · ${ago(e.at)}`),
+          `${o.shipped ?? 0} TASK${o.shipped === 1 ? "" : "S"} SHIPPED TODAY`,
+          ...((d.workMs ?? 0) >= 60000 ? [`${hm(d.workMs)} WORKING`] : []),
+          ...(d.hot ?? []).slice(0, 2).map((h) => `${h.who} · CONTEXT AT ${h.p}%`),
+          ...(o.load ? [`${o.load} HELPER${o.load > 1 ? "S" : ""} WORKING`] : []),
         ];
     // Short panels hold for 3 s; long ones scroll through once, then hold. 250 ms a frame.
     const frames = [];

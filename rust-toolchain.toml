@@ -1,5 +1,5 @@
-# NERDLAB: upstream fija Rust 1.95.0 solo en su CI (.github/workflows/ci.yml,
-# RUST_TOOLCHAIN). Aquí se fija para el checkout local. Actualizar al
-# sincronizar si upstream cambia esa versión.
+# NERDLAB: upstream pins Rust 1.95.0 only in its CI (.github/workflows/ci.yml,
+# RUST_TOOLCHAIN). It is pinned here for the local checkout. Update it when
+# syncing if upstream changes that version.
 [toolchain]
 channel = "1.95.0"

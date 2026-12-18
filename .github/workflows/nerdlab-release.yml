@@ -1,14 +1,14 @@
 name: nerdlab-release
 
-# Un tag vX.Y.Z (que coincide con src/nerdlab/mod.rs VERSION) compila NerdLab en
-# Windows, firma con SignPath si hay secrets, arma el instalador con herdr-core
-# empaquetado, firma el manifiesto de actualizacion (secret NERDLAB_UPDATE_KEY,
-# obligatorio: sin el, el updater rechaza la release) y publica la release en
-# GitHub y (si hay GITLAB_TOKEN) en GitLab.
+# A vX.Y.Z tag (matching src/nerdlab/mod.rs VERSION) builds NerdLab on
+# Windows, signs with SignPath if secrets are set, builds the installer with
+# bundled herdr-core, signs the update manifest (NERDLAB_UPDATE_KEY secret,
+# required: without it, the updater rejects the release) and publishes the
+# release on GitHub and (if GITLAB_TOKEN is set) on GitLab.
 #
-# Se llama nerdlab-release.yml, no release.yml, a proposito: el release.yml de
-# upstream queda borrado en el fork, y un cambio suyo en un merge es un
-# conflicto modify/delete que se resuelve con `git rm`.
+# It is named nerdlab-release.yml, not release.yml, on purpose: upstream's
+# release.yml is deleted in the fork, and a change to it on merge is a
+# modify/delete conflict resolved with `git rm`.
 on:
   push:
     tags: ["v*"]
@@ -58,7 +58,7 @@ jobs:
           $expected = $tag.Substring(1)
           $src = Get-Content src/nerdlab/mod.rs -Raw
           if ($src -notmatch ('pub const VERSION: &str = "' + [regex]::Escape($expected) + '"')) {
-            throw "src/nerdlab/mod.rs VERSION no coincide con el tag $tag"
+            throw "src/nerdlab/mod.rs VERSION does not match tag $tag"
           }
 
       - name: Build release
@@ -74,7 +74,7 @@ jobs:
         env:
           SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
         run: |
-          if ($env:SIGNPATH_API_TOKEN) { "enabled=true" >> $env:GITHUB_OUTPUT } else { "enabled=false" >> $env:GITHUB_OUTPUT; Write-Host "::warning::SignPath secrets no configurados: se publicara sin firmar" }
+          if ($env:SIGNPATH_API_TOKEN) { "enabled=true" >> $env:GITHUB_OUTPUT } else { "enabled=false" >> $env:GITHUB_OUTPUT; Write-Host "::warning::SignPath secrets not set: publishing unsigned" }
 
       - name: Upload unsigned exe for SignPath
         if: steps.signpath.outputs.enabled == 'true'
@@ -142,14 +142,14 @@ jobs:
             "- ``$name`` SHA-256: ``$h``" | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
           }
           if ("${{ steps.signpath.outputs.enabled }}" -ne "true") {
-            "> Sin firma Authenticode (SignPath no configurado). Windows puede mostrar el aviso de SmartScreen." | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
+            "> No Authenticode signature (SignPath not configured). Windows may show the SmartScreen warning." | Add-Content -Path $env:GITHUB_STEP_SUMMARY -Encoding utf8
           }
 
       - name: Sign update manifest
         env:
           NERDLAB_UPDATE_KEY: ${{ secrets.NERDLAB_UPDATE_KEY }}
         run: |
-          if (-not $env:NERDLAB_UPDATE_KEY) { throw "Falta el secret NERDLAB_UPDATE_KEY (ver nerdlab/update-key.ps1): sin manifiesto firmado el updater no instala la release" }
+          if (-not $env:NERDLAB_UPDATE_KEY) { throw "Missing NERDLAB_UPDATE_KEY secret (see nerdlab/update-key.ps1): without a signed manifest the updater does not install the release" }
           $v = "${{ github.ref_name }}".TrimStart("v")
           .\nerdlab\sign-update.ps1 -Version $v -Dist dist
 
@@ -187,4 +187,4 @@ jobs:
 
       - name: Note if GitLab release was skipped
         if: startsWith(github.ref_name, 'v') && steps.gitlab.outputs.enabled != 'true'
-        run: 'Write-Host "GITLAB_TOKEN no configurado: no se publico la copia de la release en GitLab (el auto-update usa GitHub)"'
+        run: 'Write-Host "GITLAB_TOKEN not set: did not publish the release copy on GitLab (auto-update uses GitHub)"'
