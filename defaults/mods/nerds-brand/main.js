@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, run, props, window, shared, setShared, layout } from "nerdlab";
+import { theme, run, props, window, shared, setShared, layout, updates } from "nerdlab";
 
 const MONO = "JetBrains Mono";
 
@@ -63,7 +63,9 @@ export default class WorkspaceChrome extends View {
       .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().gap(9).items_center()
         .child(logo)
-        .child(div().font_family(MONO).font_bold().text_size(15).text_color(t.foreground).child("NerdLab"))))
+        .child(v_flex().gap(0)
+          .child(div().font_family(MONO).font_bold().text_size(15).line_height("17px").text_color(t.foreground).child("NerdLab"))
+          .child(div().font_family(MONO).text_size(10).line_height("12px").text_color(t.muted).child(`v${updates().app.version}`)))))
       .when(!collapsed, el => el.child(this.button("hotkeys", svg("mods/nerds-brand/keyboard.svg").size(15).text_color(t.muted), () => run("mod.open", { name: "nerds-hotkeys" }))))
       .when(!collapsed, el => el.child(this.button("search", svg("mods/nerds-brand/search.svg").size(15).text_color(t.muted), () => run("mod.open", { name: "picker" }))))
       .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", svg("mods/nerds-brand/sidebar.svg").size(15).text_color(t.muted), toggleSidebar)));
