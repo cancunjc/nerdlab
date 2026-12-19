@@ -314,14 +314,14 @@ test("a title that opens with a bracket keeps it; each agent's own prefix still 
   // Titles as each agent writes them (from its source).
   const titles: [string, string][] = [
     ["[herdr] config", "[herdr] config"], // Claude Code: the session name
-    ["⠋ [herdr] config | herdr-app", "[herdr] config | herdr-app"], // Codex working
-    ["[ ! ] Action Required | [herdr] config | herdr-app", "Action Required | [herdr] config | herdr-app"], // Codex needs you
-    ["[ . ] Action Required | [herdr] config | herdr-app", "Action Required | [herdr] config | herdr-app"], // ... its other blink phase
-    ["● [ ! ] Action Required | herdr-app", "Action Required | herdr-app"], // ... with the microphone on
-    ["✦  [herdr] config (herdr-app)", "[herdr] config (herdr-app)"], // Gemini working
-    ["◇  Ready (herdr-app)", "Ready (herdr-app)"], // Gemini idle
+    ["⠋ [herdr] config | nerdlab", "[herdr] config | nerdlab"], // Codex working
+    ["[ ! ] Action Required | [herdr] config | nerdlab", "Action Required | [herdr] config | nerdlab"], // Codex needs you
+    ["[ . ] Action Required | [herdr] config | nerdlab", "Action Required | [herdr] config | nerdlab"], // ... its other blink phase
+    ["● [ ! ] Action Required | nerdlab", "Action Required | nerdlab"], // ... with the microphone on
+    ["✦  [herdr] config (nerdlab)", "[herdr] config (nerdlab)"], // Gemini working
+    ["◇  Ready (nerdlab)", "Ready (nerdlab)"], // Gemini idle
     ["OC | [herdr] config", "OC | [herdr] config"], // OpenCode
-    ["π - [herdr] config - herdr-app", "π - [herdr] config - herdr-app"], // Pi
+    ["π - [herdr] config - nerdlab", "π - [herdr] config - nerdlab"], // Pi
     ["⠋ - Thinking - [herdr] config - grok", "Thinking - [herdr] config - grok"], // Grok: the spinner's " - " goes too
   ];
   for (const [raw, shown] of titles) expect(clean(raw)).toBe(shown);

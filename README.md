@@ -2,7 +2,7 @@
   <img src="defaults/icons/nerdlab-mascot.png" width="160" alt="The NerdLab mascot">
   <h1>NerdLab</h1>
   <p><strong>Terminals and AI agents on Windows, with style.</strong></p>
-  <p>Personal fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a> (Rust + GPUI) with improvements focused on Windows and on daily work with Claude Code, Codex, OpenCode, Gemini and friends.</p>
+  <p>Personal fork of <a href="https://github.com/herdrdev/nerdlab">Herdr</a> (Rust + GPUI) with improvements focused on Windows and on daily work with Claude Code, Codex, OpenCode, Gemini and friends.</p>
   <p>
     <a href="https://cancunjc.github.io/nerdlab/download.html"><strong>Download</strong></a> ·
     <a href="nerdlab/SETUP-WINDOWS.md">Step-by-step guide</a> ·
@@ -184,7 +184,7 @@ Step-by-step guide for Windows: [`nerdlab/SETUP-WINDOWS.md`](nerdlab/SETUP-WINDO
 ## Credits and license
 
 NerdLab is distributed under the **Apache License 2.0** (see [`LICENSE`](LICENSE)) and is a fork of
-[herdrdev/herdr-app](https://github.com/herdrdev/herdr-app), also Apache-2.0. The original
+[herdrdev/nerdlab](https://github.com/herdrdev/nerdlab), also Apache-2.0. The original
 project's copyright and notices are kept.
 
 It includes third-party code or ideas under their own licenses, kept in their

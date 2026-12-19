@@ -6,7 +6,7 @@
 
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { props, closeOverlay, theme } from "herdr";
+import { props, closeOverlay, theme } from "nerdlab";
 import * as ops from "./ops.js";
 import { nameError } from "./git.js";
 

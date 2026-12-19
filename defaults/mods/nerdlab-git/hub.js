@@ -5,7 +5,7 @@
 // A repository that is not on GitHub, or a machine without `gh` or not logged in to it, has
 // no marks, and nothing says so: the panel is about git first.
 
-import { exec } from "herdr";
+import { exec } from "nerdlab";
 import { sh } from "./sh.js";
 
 const TIMEOUT = 20000;

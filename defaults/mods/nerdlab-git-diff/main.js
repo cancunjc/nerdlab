@@ -34,7 +34,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, v_virtual_list, VirtualListScrollHandle } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, props, openOverlay, run, shared, setShared, nextCommand, checking, appHome, window as app } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, props, openOverlay, run, shared, setShared, nextCommand, checking, appHome, window as app } from "nerdlab";
 import { mkdir, unlink, writeFile } from "fs/promises";
 import * as diff from "./diff.js";
 import * as images from "./images.js";

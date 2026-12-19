@@ -3,9 +3,9 @@
     "Cargo.lock",
     "Cargo.toml",
     "crates/ghostty-sys/Cargo.toml",
-    "crates/herdr-shell/Cargo.toml",
-    "crates/herdr-shell/LICENSE-APACHE",
-    "crates/herdr-shell/rquickjs-compat/Cargo.toml",
+    "crates/nerdlab-shell/Cargo.toml",
+    "crates/nerdlab-shell/LICENSE-APACHE",
+    "crates/nerdlab-shell/rquickjs-compat/Cargo.toml",
     "defaults/icons/LICENSES.md",
     "vendor/gpui-kit/Cargo.toml",
     "vendor/gpui-kit/LICENSE-APACHE",
@@ -50,10 +50,10 @@
       ]
     },
     {
-      "name": "gpui-kit shell (origin of crates/herdr-shell)",
+      "name": "gpui-kit shell (origin of crates/nerdlab-shell)",
       "source": "https://github.com/longbridge/gpui-kit/tree/1ccf011/crates/shell",
       "files": [
-        "crates/herdr-shell/LICENSE-APACHE"
+        "crates/nerdlab-shell/LICENSE-APACHE"
       ]
     },
     {

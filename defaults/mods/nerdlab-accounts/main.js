@@ -9,7 +9,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { props, closeOverlay, theme, checking, knownAgents, notify, run, shared, setShared, terminals, window } from "herdr";
+import { props, closeOverlay, theme, checking, knownAgents, notify, run, shared, setShared, terminals, window } from "nerdlab";
 import { folderOf, sync, who } from "./sync.js";
 import { inAccount } from "./argv.js";
 

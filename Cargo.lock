@@ -3563,82 +3563,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
-name = "herdr-app"
-version = "1.0.1"
-dependencies = [
- "anyhow",
- "async-channel",
- "base64",
- "fancy-regex 0.19.2",
- "ghostty-sys",
- "gpui-base",
- "gpui-pre",
- "gpui-pre-linux",
- "gpui-pre-macos",
- "gpui-pre-platform",
- "gpui-pre-wgpu",
- "gpui-pre-windows",
- "herdr-shell",
- "image",
- "libc",
- "notify",
- "objc2 0.6.4",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "png 0.17.16",
- "raw-window-handle",
- "regex",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "skrifa 0.44.0",
- "smallvec",
- "swash",
- "tiny-skia",
- "tracing",
- "tracing-subscriber",
- "ttf-parser",
- "uds_windows",
- "unicode-bidi",
- "windows-sys 0.61.2",
- "winresource",
-]
-
-[[package]]
-name = "herdr-shell"
-version = "0.7.1"
-dependencies = [
- "anyhow",
- "async-channel",
- "cap-std",
- "gpui-base",
- "gpui-fps",
- "gpui-pre",
- "gpui-pre-platform",
- "image",
- "jiff",
- "libc",
- "quickjs-jit",
- "quickjs-jit-runtime",
- "quickjs-jit-stdlib",
- "reqwest",
- "schemars",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "smallvec",
- "smol",
- "syntect",
- "tempfile",
- "tracing",
- "tungstenite",
- "usvg",
- "wait-timeout",
- "windows 0.58.0",
-]
-
-[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4989,6 +4913,82 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee6cda3051665f1fb8d9e08fc35c96d5a244fb1be711a03b71118828afc9a873"
 dependencies = [
  "jni-sys 0.3.1",
+]
+
+[[package]]
+name = "nerdlab"
+version = "1.0.1"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "base64",
+ "fancy-regex 0.19.2",
+ "ghostty-sys",
+ "gpui-base",
+ "gpui-pre",
+ "gpui-pre-linux",
+ "gpui-pre-macos",
+ "gpui-pre-platform",
+ "gpui-pre-wgpu",
+ "gpui-pre-windows",
+ "image",
+ "libc",
+ "nerdlab-shell",
+ "notify",
+ "objc2 0.6.4",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "png 0.17.16",
+ "raw-window-handle",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "skrifa 0.44.0",
+ "smallvec",
+ "swash",
+ "tiny-skia",
+ "tracing",
+ "tracing-subscriber",
+ "ttf-parser",
+ "uds_windows",
+ "unicode-bidi",
+ "windows-sys 0.61.2",
+ "winresource",
+]
+
+[[package]]
+name = "nerdlab-shell"
+version = "0.7.1"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "cap-std",
+ "gpui-base",
+ "gpui-fps",
+ "gpui-pre",
+ "gpui-pre-platform",
+ "image",
+ "jiff",
+ "libc",
+ "quickjs-jit",
+ "quickjs-jit-runtime",
+ "quickjs-jit-stdlib",
+ "reqwest",
+ "schemars",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "smallvec",
+ "smol",
+ "syntect",
+ "tempfile",
+ "tracing",
+ "tungstenite",
+ "usvg",
+ "wait-timeout",
+ "windows 0.58.0",
 ]
 
 [[package]]

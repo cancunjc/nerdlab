@@ -1,7 +1,4 @@
-# Builds NerdLab (a fork of herdr-app) and outputs the binary as nerdlab.exe.
-#
-# The Cargo target is still called "herdr-app" to avoid touching Cargo.toml and
-# upstream tests; here the output is just copied under another name.
+# Builds NerdLab: target\debug\nerdlab.exe (or target\release\nerdlab.exe).
 #
 # Usage:  .\nerdlab\build.ps1           # development (incremental) -> target\debug\nerdlab.exe
 #         .\nerdlab\build.ps1 -Release  # optimized (slow)          -> target\release\nerdlab.exe
@@ -9,8 +6,8 @@
 #         Extra arguments are passed to cargo build (or cargo test).
 # Requires zig 0.16.0 in PATH (or in $env:ZIG) and the vendor/ghostty submodule.
 #
-# To test the binary without touching your real Herdr (see AGENTS.md):
-#   $env:HERDR_APP_HOME = "$env:TEMP\nerdlab-home"; .\target\debug\nerdlab.exe
+# To test the binary without touching your real NerdLab (see AGENTS.md):
+#   $env:NERDLAB_HOME = "$env:TEMP\nerdlab-home"; .\target\debug\nerdlab.exe
 
 param(
     [switch] $Release,
@@ -75,9 +72,7 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     $out = Join-Path $root $(if ($Release) { 'target\release' } else { 'target\debug' })
-    $dest = Join-Path $out 'nerdlab.exe'
-    Copy-Item (Join-Path $out 'herdr-app.exe') $dest -Force -ErrorAction Stop
-    Write-Host "Done: $dest"
+    Write-Host "Done: $(Join-Path $out 'nerdlab.exe')"
 }
 finally {
     Pop-Location

@@ -1,7 +1,7 @@
 // The two branch pickers use the refs the panel has already read on the checkout's machine.
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, VirtualListScrollHandle, v_virtual_list } from "gpui-base";
-import { props, closeOverlay, theme, nextCommand, keys } from "herdr";
+import { props, closeOverlay, theme, nextCommand, keys } from "nerdlab";
 import { request } from "./ops.js";
 
 const CHROME = (name) => `mods/workspace-chrome/${name}.svg`;

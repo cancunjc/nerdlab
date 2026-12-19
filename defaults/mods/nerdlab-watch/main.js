@@ -26,7 +26,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar, InputState, Input } from "gpui-base";
 import { props, closeOverlay, openOverlay, theme, agents, terminals, panes, run, hc, exec, home,
-  readTextFile, notify, nextCommand, checking, layout, shared, setShared } from "herdr";
+  readTextFile, notify, nextCommand, checking, layout, shared, setShared } from "nerdlab";
 import * as L from "./logic.js";
 import { agentAt, deskNerd } from "./desk.js";
 

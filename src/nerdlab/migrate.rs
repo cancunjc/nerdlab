@@ -7,6 +7,9 @@
 //! - text that names them (shared storage, view, settings, keys, clicks,
 //!   personal layouts) says `nerdlab`. Shipped layouts and `installed.json`
 //!   stay byte for byte, so the start upgrades them as untouched originals.
+//!
+//! `rename_module` is separate: the mods' host module was called `"herdr"` and is
+//! `"nerdlab"` now, so the user's own mods get their imports rewritten once.
 
 use std::io;
 use std::path::Path;
@@ -46,6 +49,46 @@ fn copy(from: &Path, to: &Path, rel: &Path) -> io::Result<()> {
             }
         } else {
             std::fs::copy(entry.path(), &target)?;
+        }
+    }
+    Ok(())
+}
+
+/// Marks a home whose own mods already import `"nerdlab"`.
+const MODULE_DONE: &str = ".module-nerdlab";
+
+/// Rewrites `from "herdr"` to `from "nerdlab"` in the mods of `home` that the app
+/// does not ship (the user's own, and the `-edited` copies of shipped ones), once
+/// per home. Shipped mods are replaced by the start, so they need nothing.
+pub fn rename_module(home: &Path, shipped: &[(&str, &[u8])]) -> io::Result<()> {
+    let marker = home.join(MODULE_DONE);
+    let mods = home.join("mods");
+    if marker.exists() || !mods.is_dir() {
+        return Ok(());
+    }
+    let shipped: std::collections::BTreeSet<&str> = shipped.iter().filter_map(|(path, _)| path.split('/').next()).collect();
+    for entry in std::fs::read_dir(&mods)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() && !shipped.contains(entry.file_name().to_string_lossy().as_ref()) {
+            rewrite_imports(&entry.path())?;
+        }
+    }
+    std::fs::write(marker, "")
+}
+
+fn rewrite_imports(dir: &Path) -> io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            rewrite_imports(&path)?;
+        } else if path.extension().is_some_and(|ext| ext == "js" || ext == "mjs") {
+            if let Ok(text) = std::fs::read_to_string(&path) {
+                let new = text.replace("from \"herdr\"", "from \"nerdlab\"").replace("from 'herdr'", "from 'nerdlab'");
+                if new != text {
+                    std::fs::write(&path, new)?;
+                }
+            }
         }
     }
     Ok(())
@@ -103,5 +146,31 @@ mod tests {
         assert!(old.join("mods/promax-files/main.js").exists(), "the old home stays");
         assert!(!migrate(&old, &new).unwrap(), "only once");
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn own_mods_import_the_nerdlab_module() {
+        let home = std::env::temp_dir().join(format!("nerdlab-module-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let write = |p: &str, s: &str| {
+            let p = home.join(p);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, s).unwrap();
+        };
+        write("mods/mine/main.js", "import { run } from \"herdr\";\nimport { x } from 'herdr';\n");
+        write("mods/mine/lib/util.js", "import { run } from \"herdr\";\n");
+        write("mods/nerds-tabs/main.js", "import { run } from \"herdr\";\n");
+        let shipped: &[(&str, &[u8])] = &[("nerds-tabs/main.js", b"")];
+
+        rename_module(&home, shipped).unwrap();
+        let read = |p: &str| std::fs::read_to_string(home.join(p)).unwrap();
+        assert_eq!(read("mods/mine/main.js"), "import { run } from \"nerdlab\";\nimport { x } from 'nerdlab';\n");
+        assert_eq!(read("mods/mine/lib/util.js"), "import { run } from \"nerdlab\";\n");
+        assert_eq!(read("mods/nerds-tabs/main.js"), "import { run } from \"herdr\";\n", "shipped mods are replaced by the start");
+
+        write("mods/mine/main.js", "import { run } from \"herdr\";\n");
+        rename_module(&home, shipped).unwrap();
+        assert_eq!(read("mods/mine/main.js"), "import { run } from \"herdr\";\n", "only once per home");
+        std::fs::remove_dir_all(home).unwrap();
     }
 }

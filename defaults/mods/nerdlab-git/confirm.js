@@ -4,7 +4,7 @@
 
 import { div, svg } from "gpui-kit";
 import { Checkbox, v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, theme } from "herdr";
+import { props, closeOverlay, theme } from "nerdlab";
 import * as ops from "./ops.js";
 
 export default class Confirm {

@@ -7,7 +7,7 @@
 // the transparency can be worked out; ImageMagick cuts the sheet up and joins
 // the frames. Needs Chrome (or Chromium, Edge, Brave) and ImageMagick.
 
-import { appHome, readTextFile, writeTextFile, exec, window } from "herdr";
+import { appHome, readTextFile, writeTextFile, exec, window } from "nerdlab";
 
 export const PLAYS = /\.(gif|webp)$/i;
 const HEIGHT = 128; // px per frame: crisp at 45 px on a 2x screen

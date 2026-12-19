@@ -12,7 +12,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, Scrollbar } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile, notify, window, checking } from "herdr";
+import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile, notify, window, checking } from "nerdlab";
 import { readConfigFiles, saveConfigFiles, formatStepsText, parseStepsText, parseCopyList, formatCopyList,
   bootstrapWorktree, teardownWorktree } from "./worktree-setup.js";
 

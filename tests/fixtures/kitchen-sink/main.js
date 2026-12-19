@@ -136,7 +136,7 @@ import {
   setShared,
   nextCommand,
   watchFolder,
-} from "herdr";
+} from "nerdlab";
 
 class ChildCard extends View {
   /** @param {import("gpui-shell").Props} props */
@@ -420,7 +420,7 @@ export default class KitchenSink extends View {
     void osArch();
     void EOL;
 
-    // Exercise all synchronous `herdr` module functions (against test stub)
+    // Exercise all synchronous `nerdlab` module functions (against test stub)
     void home();
     void appHome();
     void checking();
@@ -456,7 +456,7 @@ export default class KitchenSink extends View {
     setShared("ks-key", { ok: true });
     void shared("ks-key");
 
-    // Tasks, timers & async `herdr` module functions
+    // Tasks, timers & async `nerdlab` module functions
     const onceTimer = cx.timer.after(1, (tcx) => {
       this.events.push("timer-after");
       tcx.notify();

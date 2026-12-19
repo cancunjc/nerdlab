@@ -53,7 +53,7 @@ Usage:
   nerdlab do <command> [args]      run a command: --name api --argv '[\"pi\"]', or one JSON object
   nerdlab commands                 every command, its arguments, what it does
   nerdlab status                   what the window shows, and any errors
-  nerdlab shot [file.png]          save the current window frame (default: herdr-shot.png)
+  nerdlab shot [file.png]          save the current window frame (default: nerdlab-shot.png)
   nerdlab check <mod folder>       load a mod once and report what's wrong
   nerdlab --skill                  Agent Skill: driving the window, and where hc fits
   nerdlab --version
@@ -62,16 +62,16 @@ The terminals run in the background core (`hc`), which keeps them alive when the
 window closes. `hc --help`: start, read, wait on and talk to terminals and
 agents. The app shows them and arranges them in spaces and tabs.
 
-Home: NerdLab's data folder (HERDR_APP_HOME picks another).
+Home: NerdLab's data folder (NERDLAB_HOME picks another).
 ";
 
-/// The folder tests put their scratch data in: `HERDR_TEST_TMPDIR` if set, else /var/tmp.
+/// The folder tests put their scratch data in: `NERDLAB_TEST_TMPDIR` if set, else /var/tmp.
 #[cfg(test)]
 fn test_tmp() -> std::path::PathBuf {
-    std::env::var_os("HERDR_TEST_TMPDIR").map_or_else(|| "/var/tmp".into(), Into::into)
+    std::env::var_os("NERDLAB_TEST_TMPDIR").map_or_else(|| "/var/tmp".into(), Into::into)
 }
 
-/// A Windows window app has no console: answers to `herdr-app ls` and the
+/// A Windows window app has no console: answers to `nerdlab ls` and the
 /// like go to the terminal it was started from. Output already piped (agents,
 /// scripts) keeps its pipes.
 #[cfg(windows)]
@@ -110,10 +110,10 @@ fn main() {
     if args.len() > 1 {
         attach_console();
     }
-    // `herdr-app check <mod>` / `herdr-app types <mod>`: gpui-shell's own checker, with Herdr's module installed.
+    // `nerdlab check <mod>` / `nerdlab types <mod>`: gpui-shell's own checker, with Herdr's module installed.
     if matches!(args.get(1).map(String::as_str), Some("check" | "types")) {
         if args[1] == "check" && let Err(error) = prepare_wsl_check() {
-            eprintln!("herdr-app check: {error}");
+            eprintln!("nerdlab check: {error}");
             std::process::exit(1);
         }
         mods::install_check_policy();
@@ -126,12 +126,12 @@ fn main() {
                 }
                 Ok(_) => {}
                 Err(error) => {
-                    eprintln!("herdr-app check: {error:#}");
+                    eprintln!("nerdlab check: {error:#}");
                     std::process::exit(1);
                 }
             }
         }
-        herdr_shell::host::main_with_components(herdr_shell::FrozenComponentRegistry::default());
+        nerdlab_shell::host::main_with_components(nerdlab_shell::FrozenComponentRegistry::default());
         return;
     }
     if matches!(args.get(1).map(String::as_str), Some("do" | "status" | "ls" | "commands" | "shot")) {
@@ -150,7 +150,7 @@ fn main() {
         Some("--skill") => return print!("{}", include_str!("SKILL.md")),
         Some("-V" | "--version" | "version") => return println!("nerdlab {}", nerdlab::VERSION), // NERDLAB: own name and version
         Some(other) => {
-            eprint!("herdr-app: unknown argument {other:?}\n\n{HELP}");
+            eprint!("nerdlab: unknown argument {other:?}\n\n{HELP}");
             std::process::exit(2);
         }
     }
@@ -159,9 +159,9 @@ fn main() {
     core_bin::fill_path();
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_env("HERDR_APP_LOG")
+            tracing_subscriber::EnvFilter::try_from_env("NERDLAB_LOG")
                 // Keep gpui_shell=info for JS console logs (SCRIPT_TARGET = "gpui_shell::script").
-                .unwrap_or_else(|_| "warn,herdr_app=info,herdr_shell=info,gpui_shell=info".into()),
+                .unwrap_or_else(|_| "warn,nerdlab=info,nerdlab_shell=info,gpui_shell=info".into()),
         )
         .init();
 
@@ -180,7 +180,7 @@ fn main() {
                 // One that can't serve this app gets the screen that fixes it.
                 Ok(core) => hc::check(&core.hello).map(|()| core).map_err(setup::Need::Fix),
                 Err(e) => {
-                    eprintln!("herdr-app: {e:#}");
+                    eprintln!("nerdlab: {e:#}");
                     Err(setup::Need::connection(e))
                 }
             }
@@ -190,12 +190,12 @@ fn main() {
     core_bin::install_cli_link();
     bench::start();
     if let Err(e) = mods::write_workspace() {
-        eprintln!("herdr-app: cannot write {}: {e}", mods::app_dir().display());
+        eprintln!("nerdlab: cannot write {}: {e}", mods::app_dir().display());
     }
 
     gpui_platform::application()
         // Mods run programs already; the user's own links (dotfiles, Nix) may point out.
-        .with_assets(herdr_shell::AppAssets::new(mods::app_dir()).following_links())
+        .with_assets(nerdlab_shell::AppAssets::new(mods::app_dir()).following_links())
         .run(move |cx| {
             let fonts = settings::BUNDLED_FONTS.iter().map(|f| std::borrow::Cow::Borrowed(*f)).collect();
             if let Err(e) = cx.text_system().add_fonts(fonts) {
@@ -266,7 +266,7 @@ pub fn open_main(core: std::sync::Arc<hc::Core>, requests: async_channel::Receiv
                 // it to 20x20; turning it on later (a "system" layout) is fine.
                 window_decorations: Some(WindowDecorations::Client),
                 // Herdr Dev and other side-by-side builds get their own dock icon.
-                app_id: Some(std::env::var("HERDR_APP_ID").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "herdr-app".into())),
+                app_id: Some(std::env::var("NERDLAB_APP_ID").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "nerdlab".into())),
                 ..Default::default()
             };
             cx.open_window(options, |window, cx| cx.new(|cx| window::AppWindow::new(core, requests, window, cx)))

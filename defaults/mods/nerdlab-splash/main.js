@@ -5,7 +5,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { props, openOverlay, closeOverlay, shared, theme, checking } from "herdr";
+import { props, openOverlay, closeOverlay, shared, theme, checking } from "nerdlab";
 
 const SELF = "nerdlab-splash";
 const ORANGE = "#E86A24";

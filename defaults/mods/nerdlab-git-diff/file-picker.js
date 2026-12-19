@@ -3,7 +3,7 @@
 // found by, where a file is found by its path.
 import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, VirtualListScrollHandle, v_virtual_list } from "gpui-base";
-import { closeOverlay, theme, setShared, nextCommand, keys } from "herdr";
+import { closeOverlay, theme, setShared, nextCommand, keys } from "nerdlab";
 
 export const FILE_PICK = "nerdlab-git-diff.file-pick";
 const ROW = 30;

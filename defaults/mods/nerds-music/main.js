@@ -1,5 +1,5 @@
 import { View, div } from "gpui-kit";
-import { shared, setShared, closeOverlay, props, checking } from "herdr";
+import { shared, setShared, closeOverlay, props, checking } from "nerdlab";
 
 // Ctrl+Shift+M and the office radio open this mod: it turns MusicBox on or off, or brings it
 // back when its status-bar button was hidden. Closes itself right away.

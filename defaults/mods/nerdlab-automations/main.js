@@ -14,7 +14,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, Scrollbar } from "gpui-base";
 import { props, closeOverlay, openOverlay, theme, spaces, panes, terminals, agents, knownAgents, exec, hc, run, notify,
-  checking, window, shared, setShared, nextCommand, pickFolder, home } from "herdr";
+  checking, window, shared, setShared, nextCommand, pickFolder, home } from "nerdlab";
 import { cronOf, describe, nextAfter, DAYS } from "./schedule.js";
 
 const SELF = "nerdlab-automations";

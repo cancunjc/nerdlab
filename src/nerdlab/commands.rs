@@ -1,5 +1,5 @@
 //! NerdLab's own app commands: found by `commands::find` (`NERDLAB:`), so
-//! keys.json, `herdr-app do` and mod palettes accept them, and run by
+//! keys.json, `nerdlab do` and mod palettes accept them, and run by
 //! `AppWindow::nerdlab_run` (src/nerdlab/app_window.rs) before Herdr's.
 
 use crate::commands::Command;

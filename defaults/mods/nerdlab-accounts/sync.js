@@ -6,7 +6,7 @@
 //   they change there. What you change inside an account stays until then.
 // Nothing here writes to ~/.claude, and credentials are never read.
 
-import { appHome, exec, home, window } from "herdr";
+import { appHome, exec, home, window } from "nerdlab";
 import { exists, mkdir, readFile, writeFile } from "fs/promises";
 
 const LINKED = ["projects", "sessions", "skills", "plugins", "commands", "agents", "output-styles"];

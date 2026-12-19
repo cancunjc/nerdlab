@@ -15,7 +15,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { checking, closeOverlay, focused, layout, nextCommand, openOverlay, panes, props, run, spaces, theme } from "herdr";
+import { checking, closeOverlay, focused, layout, nextCommand, openOverlay, panes, props, run, spaces, theme } from "nerdlab";
 import * as H from "./history.js";
 
 const SELF = "nerdlab-nav";

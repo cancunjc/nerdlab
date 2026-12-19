@@ -8,7 +8,7 @@
 // The same file is in sheet-tabs and nerds-tabs (a mod imports from its own folder only):
 // keep them the same.
 
-import { spaces, panes, focused, exec, shared, setShared, checking, home } from "herdr";
+import { spaces, panes, focused, exec, shared, setShared, checking, home } from "nerdlab";
 import { sh } from "./sh.js";
 
 export const VCS = "nerdlab.vcs";

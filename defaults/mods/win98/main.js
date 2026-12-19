@@ -10,7 +10,7 @@
 //   clippy   the Office Assistant (a floating window)
 
 import { View, div } from "gpui-kit";
-import { props } from "herdr";
+import { props } from "nerdlab";
 import Taskbar from "./taskbar.js";
 import Desktop from "./desktop.js";
 import PaneWindow from "./window.js";

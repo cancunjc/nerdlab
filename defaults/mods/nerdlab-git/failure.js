@@ -2,7 +2,7 @@
 // stay with it when the user moves to another space.
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState } from "gpui-base";
-import { closeOverlay, props, settings, theme } from "herdr";
+import { closeOverlay, props, settings, theme } from "nerdlab";
 import { failedJobs, failedLog } from "./hub.js";
 
 function button(t, id, label, click) {

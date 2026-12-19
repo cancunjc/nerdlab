@@ -1,6 +1,6 @@
 // Find spaces whose live terminals are in a checkout of the chosen local branch.
 // A space's original folder and a terminal's reported branch can both be stale.
-import { exec, panes, spaces } from "herdr";
+import { exec, panes, spaces } from "nerdlab";
 import { sh } from "./sh.js";
 
 // One call on the repository's machine. Compare Git's common directories by identity:

@@ -7,7 +7,7 @@
 // Shared by nerdlab-worktree, nerdlab-merge and nerds-agents (copied into each mod:
 // a mod cannot import files from another mod's folder).
 
-import { readTextFile, writeTextFile } from "herdr";
+import { readTextFile, writeTextFile } from "nerdlab";
 
 export const SETUP_FILE = ".herdr/worktree-setup.json";
 export const COPY_FILE = ".herdr/worktree-copy.list";

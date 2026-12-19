@@ -5,7 +5,7 @@
 
 import { div } from "gpui-kit";
 import { v_flex } from "gpui-base";
-import { checking, shared, home, layoutOptions, run } from "herdr";
+import { checking, shared, home, layoutOptions, run } from "nerdlab";
 import { vcsHere } from "./vcs.js";
 
 export const TAB_COLORS = "nerdlab.tab.colors"; // { [tab id]: theme color name }

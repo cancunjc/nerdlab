@@ -6,7 +6,7 @@
 // folder, answers once and keeps no session. What it is sent is the diff of what is about to
 // be committed, so whatever is in that diff goes to the program's provider.
 
-import { exec, home } from "herdr";
+import { exec, home } from "nerdlab";
 import { READ } from "./git.js";
 
 // Who can write, and with which model. The first is the default. A model's name is the

@@ -3,7 +3,7 @@
 // only shows files: nothing is run. The panel picks the request up from
 // shared state (main.js, OPEN) and shows itself.
 
-import { setShared, run, layout } from "herdr";
+import { setShared, run, layout } from "nerdlab";
 
 const has = (node, id) => node?.id === id || (node?.children ?? []).some((c) => has(c, id));
 

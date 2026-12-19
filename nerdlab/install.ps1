@@ -2,7 +2,7 @@
 # "Open with NerdLab" to the Explorer right-click menu (on folders, on a
 # folder background and on drives), and a Start menu shortcut for the user.
 # Only writes to HKCU and the user's Start menu; does not touch the official
-# app (%LOCALAPPDATA%\Programs\herdr-app) or its data (~/.config/herdr-app).
+# app (%LOCALAPPDATA%\Programs\nerdlab) or its data (~/.config/nerdlab).
 #
 # Usage:  .\nerdlab\install.ps1             # installs the development build
 #         .\nerdlab\install.ps1 -Release    # installs the optimized build
@@ -10,7 +10,7 @@
 #
 # Build first with .\nerdlab\build.ps1. NerdLab stores its data in
 # %APPDATA%\nerdlab and its own herdr-core session (HC_SESSION=nerdlab): it does not share terminals with the official app.
-# herdr-app.svg is not copied next to the exe: without it, the app never self-updates
+# nerdlab.svg is not copied next to the exe: without it, the app never self-updates
 # (an update would install the official app over NerdLab).
 
 param([switch] $Release, [switch] $Uninstall)

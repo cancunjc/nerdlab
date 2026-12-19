@@ -1,4 +1,4 @@
-"""NerdLab's app icon: nerdlab.svg -> assets/icons/herdr-app.ico.
+"""NerdLab's app icon: nerdlab.svg -> assets/icons/nerdlab.ico.
 
 The .ico is what build.rs embeds in the exe (window, taskbar, Start menu and the
 Explorer's "Open with NerdLab"). It replaces upstream's file; if a merge
@@ -21,7 +21,7 @@ SVG = HERE / "nerdlab.svg"
 # A simpler drawing for the small sizes (taskbar, title bar), where the full scene turns into a blur.
 SMALL_SVG = HERE / "nerdlab-small.svg"
 SMALL_MAX = 48
-ICO = ROOT / "assets" / "icons" / "herdr-app.ico"
+ICO = ROOT / "assets" / "icons" / "nerdlab.ico"
 SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
 
 

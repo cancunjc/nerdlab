@@ -13,7 +13,7 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, openOverlay, checking, window, appHome, readTextFile, writeTextFile,
-  exec, shared, setShared } from "herdr";
+  exec, shared, setShared } from "nerdlab";
 
 const STORE = "nerdlab.spaceIcons";
 const DATA = () => "data/nerdlab-space-icons";

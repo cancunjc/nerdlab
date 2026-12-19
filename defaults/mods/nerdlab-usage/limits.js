@@ -12,7 +12,7 @@
 //
 // Readings are kept in localStorage so the recent pace can be measured.
 
-import { home, readTextFile, terminals } from "herdr";
+import { home, readTextFile, terminals } from "nerdlab";
 
 export const WEEK = 7 * 24 * 3600e3, FIVE = 5 * 3600e3;
 const KEEP = 8 * 24 * 3600e3, MOST = 600;

@@ -70,7 +70,7 @@ def main():
         measure("tui", [g])
         kill(g)
         return
-    env = dict(os.environ, HERDR_SESSION="hb1", PATH=os.path.expanduser("~/.local/bin") + ":/opt/homebrew/bin:" + os.environ["PATH"])
+    env = dict(os.environ, NERDLAB_SESSION="hb1", PATH=os.path.expanduser("~/.local/bin") + ":/opt/homebrew/bin:" + os.environ["PATH"])
     h = lambda *a: json.loads(subprocess.run(["herdr", *a], env=env, capture_output=True, text=True).stdout or "{}")
     g = ghostty(os.path.expanduser("~/.local/bin/herdr"), "--session", "hb1")
     client = int(subprocess.run(["pgrep", "-fx", "herdr --session hb1"], capture_output=True, text=True).stdout)

@@ -18,7 +18,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, terminals, agents, focused, exec, home, appHome, readTextFile,
-  notify, openOverlay, checking, window, knownAgents, shared, setShared, nextCommand } from "herdr";
+  notify, openOverlay, checking, window, knownAgents, shared, setShared, nextCommand } from "nerdlab";
 import { inAccount } from "./argv.js";
 
 const SELF = "nerdlab-sleep";

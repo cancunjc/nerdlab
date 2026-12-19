@@ -3,7 +3,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { spaces, agents, run, theme, props, closeOverlay, nextCommand } from "herdr";
+import { spaces, agents, run, theme, props, closeOverlay, nextCommand } from "nerdlab";
 // NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
 let _themeNow = null;
 const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));

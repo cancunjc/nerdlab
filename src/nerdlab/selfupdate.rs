@@ -5,7 +5,7 @@
 //! `<home>/update/ready.json`. When the person picks "Later" (or the window
 //! closes first), the update is left staged: the next plain launch hands it to
 //! the mod's `apply.ps1` and exits, and `apply.ps1` installs it and opens the
-//! new version. Never with `HERDR_APP_HOME` (tests, `run-isolated.ps1`).
+//! new version. Never with `NERDLAB_HOME` (tests, `run-isolated.ps1`).
 
 use std::path::{Path, PathBuf};
 
@@ -40,7 +40,7 @@ fn sha256(path: &Path) -> Option<String> {
 /// On a plain launch: installs a staged update instead of opening this
 /// version. True when it handed the update over (the caller then exits).
 pub fn apply_staged(home: &Path) -> bool {
-    if !cfg!(windows) || cfg!(test) || std::env::var_os("HERDR_APP_HOME").is_some() {
+    if !cfg!(windows) || cfg!(test) || std::env::var_os("NERDLAB_HOME").is_some() {
         return false;
     }
     let dir = home.join("update");

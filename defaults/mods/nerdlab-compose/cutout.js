@@ -6,7 +6,7 @@
 // nerds-pane, nerds-spaces, nerdlab-watch, nerdlab-compose and nerds-toast keep identical copies of this file (mods do not import each other); assets stay in nerds-agents.
 
 import { div, image } from "gpui-kit";
-import { agents, appHome, readTextFile, writeTextFile, shared, setShared } from "herdr";
+import { agents, appHome, readTextFile, writeTextFile, shared, setShared } from "nerdlab";
 
 export const CAST_IDS = [
   "einstein", "clara", "steve", "dex", "bruno", "pina", "dario", "astro", "sam", "herme",

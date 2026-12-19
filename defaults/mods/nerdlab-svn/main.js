@@ -15,7 +15,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, Scrollbar } from "gpui-base";
-import { readTextFile, theme, settings, props, shared, layout, nextCommand, checking } from "herdr";
+import { readTextFile, theme, settings, props, shared, layout, nextCommand, checking } from "nerdlab";
 import { writeFile, unlink } from "fs/promises";
 import { svn, LONG, parseStatus, parseLog, parseList, parseInfo, when, join } from "./svn.js";
 

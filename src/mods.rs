@@ -1,9 +1,9 @@
-//! Mods: folders of JavaScript under ~/.config/herdr-app/mods that agents write and
-//! Herdr runs live (gpui-shell), plus the `herdr` module they import.
+//! Mods: folders of JavaScript under ~/.config/nerdlab/mods that agents write and
+//! Herdr runs live (gpui-shell), plus the `nerdlab` module they import.
 
 use crate::{layout::Node, links};
 use gpui::App;
-use herdr_shell::{Capabilities, ExecuteGrant, HostError, HostModule, HostObject, HostValue, NetworkGrant};
+use nerdlab_shell::{Capabilities, ExecuteGrant, HostError, HostModule, HostObject, HostValue, NetworkGrant};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -42,7 +42,7 @@ thread_local! {
     static CHECKING: Cell<bool> = const { Cell::new(false) };
 }
 
-/// True while `herdr-app check` loads a mod: `init()` runs there with live
+/// True while `nerdlab check` loads a mod: `init()` runs there with live
 /// exec and write capabilities, so mods can see it (`herdr.checking()`) and
 /// those side effects warn.
 fn checking() -> bool {
@@ -61,12 +61,12 @@ pub fn note_fonts(cx: &gpui::App) {
     *FONTS.lock().unwrap() = names;
 }
 
-/// The app's home: `$HERDR_APP_HOME` (tests, experiments), else
-/// `$XDG_CONFIG_HOME/herdr-app`, else `~/.config/herdr-app`, on every OS.
+/// The app's home: `$NERDLAB_HOME` (tests, experiments), else
+/// `$XDG_CONFIG_HOME/nerdlab`, else `~/.config/nerdlab`, on every OS.
 pub fn app_dir() -> PathBuf {
     let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     // NERDLAB: NerdLab keeps its own home, apart from the official app's.
-    env("HERDR_APP_HOME").or_else(crate::nerdlab::home).unwrap_or_else(|| env("XDG_CONFIG_HOME").unwrap_or_else(|| os_home().join(".config")).join("herdr-app"))
+    env("NERDLAB_HOME").or_else(crate::nerdlab::home).unwrap_or_else(|| env("XDG_CONFIG_HOME").unwrap_or_else(|| os_home().join(".config")).join("nerdlab"))
 }
 
 pub fn mods_dir() -> PathBuf {
@@ -106,8 +106,10 @@ pub fn write_workspace() -> std::io::Result<()> {
     if std::fs::read_to_string(dir.join("CLAUDE.md")).is_ok_and(|s| s == "@AGENTS.md\n") {
         let _ = std::fs::remove_file(dir.join("CLAUDE.md"));
     }
-    write_if_changed(&dir.join("herdr.d.ts"), DECLARATIONS)?;
-    let types = herdr_shell::type_declarations(&herdr_shell::FrozenComponentRegistry::default());
+    // The declarations were herdr.d.ts before the rename.
+    let _ = std::fs::remove_file(dir.join("herdr.d.ts"));
+    write_if_changed(&dir.join("nerdlab.d.ts"), DECLARATIONS)?;
+    let types = nerdlab_shell::type_declarations(&nerdlab_shell::FrozenComponentRegistry::default());
     write_if_changed(&dir.join("gpui-kit.d.ts"), &types)?;
     let _ = std::fs::remove_dir_all(frame_dir());
     for (path, bytes) in FRAME_MODS {
@@ -115,7 +117,8 @@ pub fn write_workspace() -> std::io::Result<()> {
         std::fs::create_dir_all(file.parent().unwrap())?;
         std::fs::write(&file, bytes)?;
     }
-    sync_defaults(&mods_dir(), &dir.join("installed.json"), DEFAULT_MODS)
+    sync_defaults(&mods_dir(), &dir.join("installed.json"), DEFAULT_MODS)?;
+    crate::nerdlab::migrate::rename_module(&dir, DEFAULT_MODS)
 }
 
 // Seed a shipped replacement before any view can open its store. A store the
@@ -132,7 +135,7 @@ fn import_shipped_store(
     }
     let source = home.join("data").join(legacy).join("store.json");
     use std::io::Read as _;
-    // Match herdr-shell's storage limits so the new store can be opened.
+    // Match nerdlab-shell's storage limits so the new store can be opened.
     const MAX_STORE_BYTES: u64 = 8 * 1024 * 1024;
     const MAX_VALUE_BYTES: usize = 1024 * 1024;
 
@@ -534,7 +537,7 @@ pub enum Request {
     /// The app icon's badge (the Dock on macOS); `None` clears it.
     SetBadge(Option<String>),
     Refresh,
-    /// From `herdr-app do` / `herdr-app status` (control.rs); answer on `reply`.
+    /// From `nerdlab do` / `nerdlab status` (control.rs); answer on `reply`.
     Control { cmd: Value, reply: std::sync::mpsc::Sender<Value> },
 }
 
@@ -901,7 +904,7 @@ fn read(reads: &RefCell<LiveReads>, key: &'static str, f: impl FnOnce(&Snapshot)
             let background = snapshot.program_backgrounds.get(id).map(|&crate::vt::Rgb(r, g, b)| format!("#{r:02x}{g:02x}{b:02x}"));
             pane["program_background"] = json!(background);
         }
-        herdr_shell::with_current_app(|cx| {
+        nerdlab_shell::with_current_app(|cx| {
             PANE_VIEWS.with_borrow(|views| {
                 for pane in panes.as_array_mut().into_iter().flatten() {
                     let id = pane["pane"].as_str().unwrap_or_default();
@@ -917,11 +920,11 @@ fn read(reads: &RefCell<LiveReads>, key: &'static str, f: impl FnOnce(&Snapshot)
     })
 }
 
-fn terminal_rows(args: &herdr_shell::HostArguments) -> herdr_shell::HostResult {
+fn terminal_rows(args: &nerdlab_shell::HostArguments) -> nerdlab_shell::HostResult {
     let terminal = args.string(0)?;
     let from = u64::try_from(args.integer(1)?).map_err(|_| HostError::new("from must be nonnegative"))?;
     let count = u64::try_from(args.integer(2)?).map_err(|_| HostError::new("count must be nonnegative"))?;
-    let rows = herdr_shell::with_current(|window, cx| {
+    let rows = nerdlab_shell::with_current(|window, cx| {
         SNAPSHOT.with_borrow(|snapshot| {
             let own_pane = snapshot.panes.as_array().into_iter().flatten()
                 .find(|p| p["terminal"].as_str() == Some(terminal)).and_then(|p| p["pane"].as_str());
@@ -951,7 +954,7 @@ fn terminal_rows(args: &herdr_shell::HostArguments) -> herdr_shell::HostResult {
     ]))
 }
 
-fn reader(reads: Rc<RefCell<LiveReads>>, key: &'static str, f: fn(&Snapshot) -> &Value) -> impl Fn(&herdr_shell::HostArguments) -> herdr_shell::HostResult {
+fn reader(reads: Rc<RefCell<LiveReads>>, key: &'static str, f: fn(&Snapshot) -> &Value) -> impl Fn(&nerdlab_shell::HostArguments) -> nerdlab_shell::HostResult {
     move |_| Ok(read(&reads, key, f))
 }
 
@@ -1041,7 +1044,7 @@ pub fn from_host(v: &HostValue) -> Value {
     }
 }
 
-pub const DECLARATIONS: &str = include_str!("../defaults/herdr.d.ts");
+pub const DECLARATIONS: &str = include_str!("../defaults/nerdlab.d.ts");
 
 fn strings(v: Option<&HostValue>) -> Vec<String> {
     v.and_then(HostValue::as_array).map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect()).unwrap_or_default()
@@ -1344,7 +1347,7 @@ fn module(inst: Instance, copy: u64) -> HostModule {
         commands.retain(|(_, _, tx)| !tx.is_closed());
         commands.push((copy, inst.name.clone(), cmd_tx));
     });
-    let module = HostModule::new("herdr")
+    let module = HostModule::new("nerdlab")
         .async_function("exec", |a| {
             let command = a.string(0)?.to_owned();
             if checking() { tracing::warn!("check: mod exec'd `{command}`; the child runs for real"); }
@@ -1396,7 +1399,7 @@ fn module(inst: Instance, copy: u64) -> HostModule {
         })
         .async_function("pickFolder", |a| {
             let prompt = a.get(0).map(from_host).and_then(|v| v.get("prompt").and_then(Value::as_str).map(str::to_owned)).unwrap_or_else(|| "Open".into());
-            let picked = herdr_shell::with_current_app(|cx| cx.prompt_for_paths(gpui::PathPromptOptions {
+            let picked = nerdlab_shell::with_current_app(|cx| cx.prompt_for_paths(gpui::PathPromptOptions {
                 files: false, directories: true, multiple: false, prompt: Some(prompt.into()),
             })).ok_or_else(|| HostError::new("no window to pick from"))?;
             Ok(async move {
@@ -1412,7 +1415,7 @@ fn module(inst: Instance, copy: u64) -> HostModule {
             let options = a.get(0);
             let prompt = opt_str(options, "prompt").unwrap_or_else(|| "Open".into());
             let multiple = options.and_then(|o| o.get("multiple")).and_then(HostValue::as_bool).unwrap_or(false);
-            let picked = herdr_shell::with_current_app(|cx| cx.prompt_for_paths(gpui::PathPromptOptions {
+            let picked = nerdlab_shell::with_current_app(|cx| cx.prompt_for_paths(gpui::PathPromptOptions {
                 files: true, directories: false, multiple, prompt: Some(prompt.into()),
             })).ok_or_else(|| HostError::new("no window to pick from"))?;
             Ok(async move {
@@ -1533,7 +1536,7 @@ fn module(inst: Instance, copy: u64) -> HostModule {
         .cancellable_async_function("watchFolder", HostValue::Array(vec![]), |a| {
             let path = a.string(0)?.to_owned();
             let executor = if crate::wsl::active().is_some() {
-                Some(herdr_shell::with_current_app(|cx| cx.background_executor().clone())
+                Some(nerdlab_shell::with_current_app(|cx| cx.background_executor().clone())
                     .ok_or_else(|| HostError::new("no app to watch folders"))?)
             } else {
                 None
@@ -1549,7 +1552,7 @@ fn module(inst: Instance, copy: u64) -> HostModule {
         })
         .async_function("nextCommand", move |_| {
             let rx = commands.clone();
-            Ok(async move { rx.recv().await.map(HostValue::Str).map_err(|_| HostError::new("herdr-app is shutting down")) })
+            Ok(async move { rx.recv().await.map(HostValue::Str).map_err(|_| HostError::new("nerdlab is shutting down")) })
         });
     if settings_frame {
         module
@@ -1562,7 +1565,7 @@ fn module(inst: Instance, copy: u64) -> HostModule {
 
 /// The runtime's base layer, themed from settings.json.
 pub fn init(cx: &mut App) {
-    herdr_shell::init(cx);
+    nerdlab_shell::init(cx);
     apply_theme(cx);
 }
 
@@ -1622,43 +1625,43 @@ pub fn install_check_policy() {
     install_policy();
 }
 
-/// What mods may touch, and the `herdr` module they import.
+/// What mods may touch, and the `nerdlab` module they import.
 pub fn install_policy() -> async_channel::Receiver<Request> {
-    herdr_shell::policy::update_default(|p| {
+    nerdlab_shell::policy::update_default(|p| {
         p.with_capabilities(capabilities())
             .with_host_module(module(Instance { name: String::new(), props: Value::Null }, 0))
-            .expect("herdr module is valid")
+            .expect("nerdlab module is valid")
     });
     let (tx, rx) = async_channel::unbounded();
     let _ = REQUESTS.set(tx);
     rx
 }
 
-/// Gives the next mod copy to load a policy of its own: its `herdr` module
+/// Gives the next mod copy to load a policy of its own: its `nerdlab` module
 /// (its props, its identity) and its localStorage file. The shell hands every
 /// view a copy of the default, so each copy needs a fresh policy for its host
 /// module. Persistent storage is shared by path.
 /// Readies the next load of `inst`; returns the copy's number (for commands).
 pub fn prepare_load(inst: &Instance) -> u64 {
     let (copy, policy) = mod_policy(inst);
-    herdr_shell::policy::set_default(policy);
+    nerdlab_shell::policy::set_default(policy);
     copy
 }
 
-fn mod_policy(inst: &Instance) -> (u64, herdr_shell::policy::Policy) {
+fn mod_policy(inst: &Instance) -> (u64, nerdlab_shell::policy::Policy) {
     let copy = COPY_SEQ.with(|s| {
         s.set(s.get() + 1);
         s.get()
     });
     let path = mod_store_path(&app_dir(), inst);
     let _ = std::fs::create_dir_all(path.parent().unwrap());
-    let policy = herdr_shell::policy::Policy::new()
+    let policy = nerdlab_shell::policy::Policy::new()
         .with_application(inst.key())
         // The shipped palette reads manifests even when the app home is outside the login home.
         .with_capabilities(capabilities_at(home(), app_dir(), inst.name == "frame-palette"))
         .with_shared_storage_path(path)
         .with_host_module(module(inst.clone(), copy))
-        .expect("herdr module is valid");
+        .expect("nerdlab module is valid");
     (copy, policy)
 }
 
@@ -1683,7 +1686,7 @@ pub fn handle_link(
 ) -> impl std::future::Future<Output = anyhow::Result<String>> + use<> {
     use std::{future::{Future, poll_fn}, pin::pin, task::Poll};
     let (_, policy) = mod_policy(&Instance { name: name.to_owned(), props: Value::Null });
-    let call = herdr_shell::ShellRuntime::call_module(dir, "link.js", "handleLink", click, Rc::new(policy), window, cx);
+    let call = nerdlab_shell::ShellRuntime::call_module(dir, "link.js", "handleLink", click, Rc::new(policy), window, cx);
     let timeout = cx.background_executor().timer(Duration::from_secs(30));
     async move {
         let mut call = pin!(call);
@@ -1705,12 +1708,12 @@ pub fn check_link_mod(dir: &Path) -> anyhow::Result<bool> {
     anyhow::ensure!(rules.is_empty() || has_link, "mod.json declares link_handlers but link.js is missing");
     let handles_links = standalone || !rules.is_empty();
     if handles_links {
-        herdr_shell::ShellRuntime::check_module(dir, "link.js", "handleLink")?;
+        nerdlab_shell::ShellRuntime::check_module(dir, "link.js", "handleLink")?;
     }
     Ok(handles_links)
 }
 
-fn picked_files(paths: Option<Vec<PathBuf>>) -> herdr_shell::HostResult {
+fn picked_files(paths: Option<Vec<PathBuf>>) -> nerdlab_shell::HostResult {
     let Some(paths) = paths.filter(|paths| !paths.is_empty()) else {
         return Ok(HostValue::Null);
     };
@@ -1960,7 +1963,7 @@ mod tests {
 
     #[test]
     fn hc_runs_the_core_the_app_uses_even_without_an_hc_link() {
-        const CHILD: &str = "HERDR_TEST_HC_IS_THE_CORE";
+        const CHILD: &str = "NERDLAB_TEST_HC_IS_THE_CORE";
         if std::env::var_os(CHILD).is_none() {
             let output = std::process::Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "mods::tests::hc_runs_the_core_the_app_uses_even_without_an_hc_link", "--nocapture"])
@@ -2003,7 +2006,7 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn exec_keeps_a_background_job_running() {
-        const CHILD: &str = "HERDR_TEST_BACKGROUND_EXEC";
+        const CHILD: &str = "NERDLAB_TEST_BACKGROUND_EXEC";
         if std::env::var_os(CHILD).is_some() {
             let args = ["--noprofile", "--norc", "-ic", "printf ready"].map(String::from);
             let (code, stdout, stderr) = run_blocking("/bin/bash", &args, None, Duration::from_secs(2)).unwrap();
@@ -2023,7 +2026,7 @@ mod tests {
                 "script",
                 "-qec",
                 r#"exec /bin/bash --noprofile --norc -mc '
-                    "$HERDR_TEST_BINARY" --exact mods::tests::exec_keeps_a_background_job_running &
+                    "$NERDLAB_TEST_BINARY" --exact mods::tests::exec_keeps_a_background_job_running &
                     child=$!
                     wait "$child"
                     status=$?
@@ -2036,7 +2039,7 @@ mod tests {
                 "/dev/null",
             ])
             .env(CHILD, "1")
-            .env("HERDR_TEST_BINARY", std::env::current_exe().unwrap())
+            .env("NERDLAB_TEST_BINARY", std::env::current_exe().unwrap())
             .stdin(Stdio::null())
             .output()
             .unwrap();
@@ -2266,7 +2269,7 @@ mod tests {
 
     #[test]
     fn an_added_file_makes_a_shipped_mod_edited() {
-        let dir = std::env::temp_dir().join(format!("herdr-app-shipped-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("nerdlab-shipped-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("icons")).unwrap();
         std::fs::write(dir.join("main.js"), "a").unwrap();
@@ -2438,7 +2441,7 @@ mod tests {
 
     #[test]
     fn default_mods_restore_shipped_and_move_edits_to_clones() {
-        let root = std::env::temp_dir().join(format!("herdr-app-sync-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("nerdlab-sync-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (mods, record) = (root.join("mods"), root.join("installed.json"));
         let read = |p: &str| std::fs::read_to_string(mods.join(p)).unwrap_or_default();

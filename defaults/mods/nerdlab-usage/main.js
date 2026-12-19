@@ -33,7 +33,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { props, closeOverlay, theme, agents, panes, focused, home, appHome, exec, run, checking, window, layout,
-  notify, shared, setShared, watchFolder, nextCommand, settings, readTextFile, writeTextFile } from "herdr";
+  notify, shared, setShared, watchFolder, nextCommand, settings, readTextFile, writeTextFile } from "nerdlab";
 import * as L from "./limits.js";
 import * as P from "./providers.js";
 import { panel } from "./panel.js";

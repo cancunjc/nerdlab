@@ -3,7 +3,7 @@
 // waiting on a terminal nobody sees. Listings are read as XML, which svn writes in UTF-8
 // whatever the console's code page.
 
-import { exec } from "herdr";
+import { exec } from "nerdlab";
 
 export const LONG = 120000; // update, commit, log and the repository browser wait for the network
 

@@ -33,7 +33,7 @@
 // have switched branch, or a stash may have moved down the list, between the click and the
 // run: then the request is refused and nothing is touched.
 
-import { exec, shared, setShared, home } from "herdr";
+import { exec, shared, setShared, home } from "nerdlab";
 import { READ, parseStatus } from "./git.js";
 import { guard, probe } from "./git-guard.js";
 import { sh } from "./sh.js";

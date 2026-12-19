@@ -15,7 +15,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Input, Scrollbar, v_virtual_list } from "gpui-base";
-import { spaces, panes, focused, exec, theme, settings, window, props, openOverlay, closeOverlay, shared, setShared, checking } from "herdr";
+import { spaces, panes, focused, exec, theme, settings, window, props, openOverlay, closeOverlay, shared, setShared, checking } from "nerdlab";
 import Changes from "./upstream.js";
 
 // Copies of upstream.js helpers, which it keeps to itself.

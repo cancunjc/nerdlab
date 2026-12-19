@@ -11,7 +11,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { props, closeOverlay, theme, spaces, panes, terminals, agents, exec, appHome, run, window, checking,
-  setShared } from "herdr";
+  setShared } from "nerdlab";
 
 const REFRESH_MS = 5000;
 const WATCH_MS = 10000;

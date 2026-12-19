@@ -7,7 +7,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { props, closeOverlay, theme, spaces, panes, focused, exec, run, setShared, layout, checking, window, settings } from "herdr";
+import { props, closeOverlay, theme, spaces, panes, focused, exec, run, setShared, layout, checking, window, settings } from "nerdlab";
 
 const SHOWN = 60;
 

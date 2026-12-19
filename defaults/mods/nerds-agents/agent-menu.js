@@ -5,7 +5,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, terminals, theme, shared, setShared, props, closeOverlay, openOverlay, run, appHome, readTextFile, writeTextFile } from "herdr";
+import { agents, terminals, theme, shared, setShared, props, closeOverlay, openOverlay, run, appHome, readTextFile, writeTextFile } from "nerdlab";
 import { CAST_IDS, castIdOf, pickCast } from "./cutout.js";
 import { duckMood, speciesOf } from "./duck.js";
 

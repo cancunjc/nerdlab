@@ -4,7 +4,7 @@
 
 import { div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { props, closeOverlay, setShared, shared } from "herdr";
+import { props, closeOverlay, setShared, shared } from "nerdlab";
 import { C, ASSETS, MENU, unit, root, bevel, label, icon, perform, openMenu, etch, scale, gradient } from "./kit.js";
 
 function openMenus() {

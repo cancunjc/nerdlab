@@ -2,7 +2,7 @@
 //!
 //! When `wsl` is set in `settings.json` on Windows, `herdr-core` (`hc`), local
 //! terminals, and local mod commands run inside that distribution via `wsl.exe`
-//! while `herdr-app` itself and `~/.config/herdr-app` stay on the Windows host.
+//! while `nerdlab` itself and `~/.config/nerdlab` stay on the Windows host.
 
 use std::collections::VecDeque;
 use std::ffi::OsStr;
@@ -366,15 +366,15 @@ $ProgressPreference = 'SilentlyContinue'
 $lock = [Threading.Mutex]::new($false, 'Local\HerdrAppWslKeepAwake')
 if (!$lock.WaitOne(5000)) { return }
 try {
-    $distro = $env:HERDR_WSL_DISTRO
+    $distro = $env:NERDLAB_WSL_DISTRO
     if ($distro -match '[\s"]') {
         $distro = '"' + ($distro -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
     }
-    $arguments = '-d ' + $distro + ' --exec sh -c "exec tail -f /dev/null" herdr-app-keep-awake'
+    $arguments = '-d ' + $distro + ' --exec sh -c "exec tail -f /dev/null" nerdlab-keep-awake'
     $session = (Get-Process -Id $PID).SessionId
     $keepers = Get-CimInstance Win32_Process -Filter "Name = 'wsl.exe' AND SessionId = $session" |
         Where-Object { $_.CommandLine -and $_.CommandLine.TrimEnd().EndsWith(" $arguments", [StringComparison]::OrdinalIgnoreCase) }
-    if ($env:HERDR_WSL_AWAKE -eq '1') {
+    if ($env:NERDLAB_WSL_AWAKE -eq '1') {
         if (!$keepers) {
             Start-Process "$env:SystemRoot\System32\wsl.exe" -ArgumentList $arguments -WindowStyle Hidden
         }
@@ -390,8 +390,8 @@ try {
         .encode(script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>());
     if let Err(error) = crate::spawn::command("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &script])
-        .env("HERDR_WSL_DISTRO", distro)
-        .env("HERDR_WSL_AWAKE", if start { "1" } else { "0" })
+        .env("NERDLAB_WSL_DISTRO", distro)
+        .env("NERDLAB_WSL_AWAKE", if start { "1" } else { "0" })
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::inherit())
@@ -775,7 +775,7 @@ mod tests {
             assert!(save(&path, "bad", None).is_err());
             assert_eq!(std::fs::read_to_string(&path).unwrap(), "new\0日本語\n");
         }
-        assert!(!std::fs::read_dir(&root).unwrap().any(|p| p.unwrap().file_name().to_string_lossy().starts_with(".herdr-app-write")));
+        assert!(!std::fs::read_dir(&root).unwrap().any(|p| p.unwrap().file_name().to_string_lossy().starts_with(".nerdlab-write")));
         std::fs::remove_dir_all(root).unwrap();
     }
 

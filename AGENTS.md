@@ -1,6 +1,6 @@
 # Herdr app
 
-The Herdr 2 desktop app (`herdr-app`): a native GPUI client of
+The Herdr 2 desktop app (`nerdlab`): a native GPUI client of
 [herdr-core](https://github.com/herdrdev/herdr-core). Can (`ogulcancelik`)
 maintains it.
 
@@ -12,7 +12,7 @@ Preserve compatibility with released versions and installed user data.
 Discuss breaking changes and removal of compatibility code with the maintainer
 before changing documented behavior.
 
-The mod API (`gpui-kit.d.ts` and `defaults/herdr.d.ts`) is locked in `api/` and
+The mod API (`gpui-kit.d.ts` and `defaults/nerdlab.d.ts`) is locked in `api/` and
 `api/released/`. After adding to it, run `just api-update` so the new
 declarations show up in the PR diff; a breaking change fails the TypeScript
 compatibility check and needs Can's OK (`just api-bless`) before landing. Before
@@ -36,12 +36,12 @@ If all three are no, it belongs in mods (their shared storage, their own
 code), even at the price of some repetition. Same for herdr-core: what the
 app asks of it goes through Can too.
 
-`herdr-app --skill` prints the window manual in `src/SKILL.md`.
+`nerdlab --skill` prints the window manual in `src/SKILL.md`.
 Keep it current when changing agent-facing behavior.
 
 ## The guide users' agents read
 
-`defaults/AGENTS.md` is written into every user's `~/.config/herdr-app` on
+`defaults/AGENTS.md` is written into every user's `~/.config/nerdlab` on
 every start: it's how their agents learn what the app can do. A change to
 what users or agents can do (a command, a setting, a layout or mod
 feature, a file) updates it in the same commit. `cargo test` checks that it
@@ -72,12 +72,12 @@ checked on those systems, not only by cross-compiling.
 
 `just build`, `just test` (what CI runs, on Linux), `just check` (the tests).
 `just install` builds and installs the desktop app using the platform installer.
-On Windows it updates `%LOCALAPPDATA%\Programs\herdr-app` and the Start menu;
+On Windows it updates `%LOCALAPPDATA%\Programs\nerdlab` and the Start menu;
 quit and reopen Herdr to use the new build. Windows recipes use PowerShell by default;
 `just --shell pwsh --shell-arg -Command <recipe>` uses pwsh.
 
-Never run a bare `target/*/herdr-app` (no arguments) on a machine where you
-also use the app without `HERDR_APP_HOME` pointing at a scratch home: it
+Never run a bare `target/*/nerdlab` (no arguments) on a machine where you
+also use the app without `NERDLAB_HOME` pointing at a scratch home: it
 opens a second window on your real setup. Subcommands and `--help` only
 talk.
 
@@ -85,7 +85,7 @@ On Linux, test UI changes in the sandbox: `scripts/sandbox up`, then `do
 <command> [json]`, `status`, `shot` (screenshot), `move|click|drag`
 (pointer input, window px), `type`, `key <keysym> [Control_L ...]`, `hc
 ...`, `restart`, `down`. It has its own core, home and a headless display
-(Weston + Xwayland) under `/var/tmp/herdr-app-sandbox`, so nothing pops up
+(Weston + Xwayland) under `/var/tmp/nerdlab-sandbox`, so nothing pops up
 on your screen. Never fake input on a real display. Run `scripts/sandbox
 down` when done.
 

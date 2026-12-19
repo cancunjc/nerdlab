@@ -1,6 +1,6 @@
 //! `nerdlab mcp`: an MCP server on stdin/stdout, so Claude or another AI can
 //! drive the NerdLab window. It talks to the open window over the socket
-//! `herdr-app do` uses (src/control.rs), so it can do whatever that can, and
+//! `nerdlab do` uses (src/control.rs), so it can do whatever that can, and
 //! reads and types into terminals through `hc` (NerdLab's own core session).
 
 use base64::Engine;
@@ -13,7 +13,7 @@ use std::os::unix::net::UnixStream;
 #[cfg(windows)]
 use uds_windows::UnixStream;
 
-/// The window manual (`herdr-app --skill`), handed to the client as the server's instructions.
+/// The window manual (`nerdlab --skill`), handed to the client as the server's instructions.
 const MANUAL: &str = include_str!("../SKILL.md");
 
 /// Answers one JSON-RPC message per line until stdin closes.
@@ -64,40 +64,40 @@ fn tools() -> Value {
     let none = json!({ "type": "object", "properties": {} });
     json!([
         {
-            "name": "herdr_commands",
-            "description": "Every command herdr_do takes, with its arguments and what it does.",
+            "name": "nerdlab_commands",
+            "description": "Every command nerdlab_do takes, with its arguments and what it does.",
             "inputSchema": none,
         },
         {
-            "name": "herdr_do",
-            "description": "Run one NerdLab window command, like `herdr-app do`: spaces, tabs, panes, terminals, layout, overlays, mods, settings. herdr_commands lists them all.",
+            "name": "nerdlab_do",
+            "description": "Run one NerdLab window command, like `nerdlab do`: spaces, tabs, panes, terminals, layout, overlays, mods, settings. nerdlab_commands lists them all.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "command": { "type": "string", "description": "The command, such as space.new, pane.split or layout.toggle" },
-                    "args": { "type": "object", "description": "The command's arguments, as herdr_commands describes them" },
+                    "args": { "type": "object", "description": "The command's arguments, as nerdlab_commands describes them" },
                 },
                 "required": ["command"],
             },
         },
         {
-            "name": "herdr_ls",
+            "name": "nerdlab_ls",
             "description": "The spaces, their tabs and terminals, with ids and which are shown.",
             "inputSchema": none,
         },
         {
-            "name": "herdr_status",
+            "name": "nerdlab_status",
             "description": "The window's current layout, focus, overlays, zoom and file or mod errors.",
             "inputSchema": none,
         },
         {
-            "name": "herdr_screenshot",
+            "name": "nerdlab_screenshot",
             "description": "A picture of the NerdLab window as it looks now.",
             "inputSchema": none,
         },
         {
-            "name": "herdr_read",
-            "description": "Read a terminal's screen and the history above it, as text (hc read). Terminal ids (t7) come from herdr_ls.",
+            "name": "nerdlab_read",
+            "description": "Read a terminal's screen and the history above it, as text (hc read). Terminal ids (t7) come from nerdlab_ls.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -108,7 +108,7 @@ fn tools() -> Value {
             },
         },
         {
-            "name": "herdr_send",
+            "name": "nerdlab_send",
             "description": "Type text into a terminal and press Enter (hc send): a prompt for an agent, or a command for a shell. It waits for a person's unfinished draft and never answers an agent's dialog.",
             "inputSchema": {
                 "type": "object",
@@ -121,7 +121,7 @@ fn tools() -> Value {
             },
         },
         {
-            "name": "herdr_open_folder",
+            "name": "nerdlab_open_folder",
             "description": "Make a space in a folder on this computer and show it, opening NerdLab first if it is closed.",
             "inputSchema": {
                 "type": "object",
@@ -134,16 +134,16 @@ fn tools() -> Value {
 
 fn call(name: &str, args: Value) -> Value {
     let reply = match name {
-        "herdr_commands" => Ok(crate::commands::listing()),
-        "herdr_do" => match args.get("command").and_then(Value::as_str) {
+        "nerdlab_commands" => Ok(crate::commands::listing()),
+        "nerdlab_do" => match args.get("command").and_then(Value::as_str) {
             Some(command) => request(&json!({ "do": command, "args": args.get("args").cloned().unwrap_or(Value::Null) })),
             None => Err("command is required".into()),
         },
-        "herdr_ls" => request(&json!({ "ls": true })),
-        "herdr_status" => request(&json!({ "status": true })),
-        "herdr_screenshot" => return screenshot(),
-        "herdr_open_folder" => open_folder(&args),
-        "herdr_read" | "herdr_send" => return terminal_tool(name, &args),
+        "nerdlab_ls" => request(&json!({ "ls": true })),
+        "nerdlab_status" => request(&json!({ "status": true })),
+        "nerdlab_screenshot" => return screenshot(),
+        "nerdlab_open_folder" => open_folder(&args),
+        "nerdlab_read" | "nerdlab_send" => return terminal_tool(name, &args),
         _ => Err(format!("unknown tool {name}")),
     };
     match reply {
@@ -158,8 +158,8 @@ fn text(text: &str, error: bool) -> Value {
 
 /// One request to the open window, one JSON line each way.
 fn request(command: &Value) -> Result<Value, String> {
-    let socket = crate::mods::app_dir().join("herdr-app.sock");
-    let mut stream = UnixStream::connect(&socket).map_err(|_| "NerdLab is not open (herdr_open_folder opens it)".to_string())?;
+    let socket = crate::mods::app_dir().join("nerdlab.sock");
+    let mut stream = UnixStream::connect(&socket).map_err(|_| "NerdLab is not open (nerdlab_open_folder opens it)".to_string())?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(35)));
     let mut line = String::new();
     if stream.write_all(format!("{command}\n").as_bytes()).is_err() || BufReader::new(&stream).read_line(&mut line).is_err() {
@@ -190,13 +190,13 @@ fn screenshot() -> Value {
     }
 }
 
-/// `herdr_read` and `herdr_send`, through `hc`: its answer as text.
+/// `nerdlab_read` and `nerdlab_send`, through `hc`: its answer as text.
 fn terminal_tool(name: &str, args: &Value) -> Value {
     let Some(terminal) = args.get("terminal").and_then(Value::as_str).filter(|t| !t.trim().is_empty()) else {
-        return text("terminal is required (an id like t7 from herdr_ls)", true);
+        return text("terminal is required (an id like t7 from nerdlab_ls)", true);
     };
     let mut hc = crate::core_bin::command();
-    if name == "herdr_read" {
+    if name == "nerdlab_read" {
         let lines = args.get("lines").and_then(Value::as_u64).unwrap_or(100).min(2000);
         hc.args(["read", terminal, "--lines", &lines.to_string()]);
     } else {
@@ -212,7 +212,7 @@ fn terminal_tool(name: &str, args: &Value) -> Value {
     match hc.stdin(std::process::Stdio::null()).output() {
         Ok(out) if out.status.success() => {
             let said = String::from_utf8_lossy(&out.stdout).trim_end().to_owned();
-            text(if said.is_empty() && name == "herdr_send" { "sent" } else { said.as_str() }, false)
+            text(if said.is_empty() && name == "nerdlab_send" { "sent" } else { said.as_str() }, false)
         }
         Ok(out) => text(String::from_utf8_lossy(&out.stderr).trim(), true),
         Err(e) => text(&format!("cannot run hc: {e}"), true),
@@ -254,7 +254,7 @@ mod tests {
         assert!(answer(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
         let list = ask(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#);
         let names: Vec<_> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["herdr_commands", "herdr_do", "herdr_ls", "herdr_status", "herdr_screenshot", "herdr_read", "herdr_send", "herdr_open_folder"]);
+        assert_eq!(names, ["nerdlab_commands", "nerdlab_do", "nerdlab_ls", "nerdlab_status", "nerdlab_screenshot", "nerdlab_read", "nerdlab_send", "nerdlab_open_folder"]);
         assert_eq!(init["result"]["serverInfo"]["version"], crate::nerdlab::VERSION);
         assert_eq!(ask(r#"{"jsonrpc":"2.0","id":3,"method":"nope"}"#)["error"]["code"], -32601);
         assert_eq!(ask("not json")["error"]["code"], -32700);
@@ -262,17 +262,17 @@ mod tests {
 
     #[test]
     fn lists_commands_and_checks_arguments() {
-        let commands = ask(r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"herdr_commands"}}"#);
+        let commands = ask(r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nerdlab_commands"}}"#);
         assert_eq!(commands["result"]["isError"], false);
         assert!(commands["result"]["content"][0]["text"].as_str().unwrap().contains("space.new"));
-        let missing = ask(r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"herdr_do","arguments":{}}}"#);
+        let missing = ask(r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nerdlab_do","arguments":{}}}"#);
         assert_eq!(missing["result"]["isError"], true);
-        let folder = ask(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"herdr_open_folder","arguments":{"folder":"no/such/folder/anywhere"}}}"#);
+        let folder = ask(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nerdlab_open_folder","arguments":{"folder":"no/such/folder/anywhere"}}}"#);
         assert_eq!(folder["result"]["isError"], true);
         // No terminal, or nothing to type: refused before hc runs.
-        let read = ask(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"herdr_read","arguments":{}}}"#);
+        let read = ask(r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"nerdlab_read","arguments":{}}}"#);
         assert_eq!(read["result"]["isError"], true);
-        let send = ask(r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"herdr_send","arguments":{"terminal":"t1"}}}"#);
+        let send = ask(r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"nerdlab_send","arguments":{"terminal":"t1"}}}"#);
         assert_eq!(send["result"]["isError"], true);
     }
 }

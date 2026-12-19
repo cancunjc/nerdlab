@@ -4,7 +4,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { theme, spaces, closeOverlay, props, knownAgents, run, appHome } from "herdr";
+import { theme, spaces, closeOverlay, props, knownAgents, run, appHome } from "nerdlab";
 import { MOODS } from "./duck.js";
 import {
   SLOTS, MOTIONS, OWN_MOTION, SHIPPED, DEFAULT_SET, OWN_DIR, configPath, config, allSets, isShipped, setIdFor, specFor, figure,

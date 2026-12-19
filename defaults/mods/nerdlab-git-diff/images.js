@@ -1,7 +1,7 @@
 // A Git object spec names an immutable side once resolved. null reads the working file.
 import { Buffer } from "buffer";
 import { mkdir, unlink, writeFile } from "fs/promises";
-import { appHome, exec, settings, window } from "herdr";
+import { appHome, exec, settings, window } from "nerdlab";
 import { sh } from "./sh.js";
 import { oid, sourceEnds } from "./review.js";
 

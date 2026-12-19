@@ -49,7 +49,7 @@ pub fn run(args: &[String]) -> Option<i32> {
 
 /// NerdLab's own app home on Windows (`%APPDATA%\nerdlab`), so it never
 /// shares, and rewrites on start, the official app's layouts and mods. It also
-/// has its own herdr-core session (`own_core`). `HERDR_APP_HOME` wins over it.
+/// has its own herdr-core session (`own_core`). `NERDLAB_HOME` wins over it.
 pub fn home() -> Option<PathBuf> {
     if !cfg!(windows) || cfg!(test) {
         return None;
@@ -58,9 +58,9 @@ pub fn home() -> Option<PathBuf> {
 }
 
 /// The first start after the rename from HerdrProMax brings `%APPDATA%\herdrpromax`
-/// over (`migrate`). Not with `HERDR_APP_HOME` (tests, `run-isolated.ps1`).
+/// over (`migrate`). Not with `NERDLAB_HOME` (tests, `run-isolated.ps1`).
 fn carry_old_home() {
-    if std::env::var_os("HERDR_APP_HOME").is_some() {
+    if std::env::var_os("NERDLAB_HOME").is_some() {
         return;
     }
     let (Some(new), Some(appdata)) = (home(), std::env::var_os("APPDATA")) else { return };

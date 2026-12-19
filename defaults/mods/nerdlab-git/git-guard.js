@@ -1,5 +1,5 @@
 // Shared with nerdlab-git-diff. Check the checkout and any refs a write was based on.
-import { exec } from "herdr";
+import { exec } from "nerdlab";
 import { sh } from "./sh.js";
 
 // Start the shell on the target machine even when the checkout has disappeared.

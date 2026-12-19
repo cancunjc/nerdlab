@@ -10,7 +10,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, notify, window } from "herdr";
+import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, notify, window } from "nerdlab";
 import { teardownWorktree } from "./worktree-setup.js";
 
 // Where a space is now: its first terminal's live folder, else where it was made.

@@ -2,7 +2,7 @@
 // that opened them. Clipboard output always identifies that comparison's pinned tip.
 import { div } from "gpui-kit";
 import { v_flex, h_flex, Textarea, TextareaState, Scrollbar } from "gpui-base";
-import { closeOverlay, shared, setShared, theme } from "herdr";
+import { closeOverlay, shared, setShared, theme } from "nerdlab";
 import * as diff from "./diff.js";
 import * as review from "./review.js";
 

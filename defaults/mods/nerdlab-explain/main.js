@@ -6,7 +6,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
-import { props, closeOverlay, theme, focused, panes, hc, exec, home, writeTextFile, checking } from "herdr";
+import { props, closeOverlay, theme, focused, panes, hc, exec, home, writeTextFile, checking } from "nerdlab";
 
 const LINES = "200";
 const ASK = "On stdin is the end of a terminal on Windows: the commands someone ran and what they printed. "

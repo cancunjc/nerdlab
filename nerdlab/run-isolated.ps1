@@ -21,13 +21,12 @@ New-Item -ItemType Directory -Force $sandbox | Out-Null
 foreach ($key in 'HC_SOCKET', 'HC_TERMINAL_ID', 'HC_TERMINAL_SOCKET', 'HC_SCOPE') {
     Remove-Item "env:$key" -ErrorAction SilentlyContinue
 }
-$env:HERDR_APP_HOME = Join-Path $sandbox 'home'
+$env:NERDLAB_HOME = Join-Path $sandbox 'home'
 $env:XDG_CONFIG_HOME = Join-Path $sandbox 'config'
 $env:XDG_STATE_HOME = Join-Path $sandbox 'state'
 $env:HC_SESSION = 'nerdlab-test'
 # herdr-core does not create its state folder: without it, it cannot save new terminals.
 New-Item -ItemType Directory -Force (Join-Path $env:XDG_STATE_HOME "herdr-core\$env:HC_SESSION") | Out-Null
-$env:HERDR_APP_NO_UPDATE = '1'
 
 $process = Start-Process $exe -WorkingDirectory $root -PassThru
 Write-Host "Isolated NerdLab: PID $($process.Id), data in $sandbox"

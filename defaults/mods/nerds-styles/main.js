@@ -9,7 +9,7 @@
 
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { props, closeOverlay, run, shared, setShared, theme, appHome, readTextFile, checking } from "herdr";
+import { props, closeOverlay, run, shared, setShared, theme, appHome, readTextFile, checking } from "nerdlab";
 
 const SELF = "nerds-styles";
 const SOURCES = [{ dir: "mods/nerds-styles/styles", shipped: true }, { dir: "nerds-styles", shipped: false }];

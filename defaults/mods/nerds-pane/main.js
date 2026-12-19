@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, InputState, Input } from "gpui-base";
-import { panes, props, run, theme, home, layout, shared, setShared, appHome, readTextFile, writeTextFile, window } from "herdr";
+import { panes, props, run, theme, home, layout, shared, setShared, appHome, readTextFile, writeTextFile, window } from "nerdlab";
 import { agentOf, duckMood, duckWidth, mood } from "./duck.js";
 // NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
 let _themeNow = null;

@@ -6,7 +6,7 @@
 // not import each other).
 
 import { div, image } from "gpui-kit";
-import { agents, panes, spaces, shared, theme } from "herdr";
+import { agents, panes, spaces, shared, theme } from "nerdlab";
 import { castFigure, castFurniture, castSpecies } from "./cutout.js";
 // NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
 let _themeNow = null;

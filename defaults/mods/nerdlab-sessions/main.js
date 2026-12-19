@@ -4,7 +4,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, run, theme, appHome, readTextFile, checking } from "herdr";
+import { props, closeOverlay, run, theme, appHome, readTextFile, checking } from "nerdlab";
 
 const ROW = 44;
 const MAX_ROWS = 6;

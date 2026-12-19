@@ -1,6 +1,6 @@
 import { div, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { shared, setShared, props, openOverlay, closeOverlay } from "herdr";
+import { shared, setShared, props, openOverlay, closeOverlay } from "nerdlab";
 import { unit, scale, root, win, icon, own, button, label, bevel, well, apps, setApp, openMenu, openDialog, sfx } from "./kit.js";
 
 const W = 596, H = 355, CW = 71, CH = 96;

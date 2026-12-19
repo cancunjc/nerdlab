@@ -23,8 +23,8 @@ use crate::layout_sync;
 use crate::terminal::{TerminalEvent, TerminalView, scroll_target};
 use gpui::prelude::FluentBuilder as _;
 use gpui::*;
-use herdr_shell::action::ShellAction;
-use herdr_shell::{ShellRoot, ShellRuntime, Watcher};
+use nerdlab_shell::action::ShellAction;
+use nerdlab_shell::{ShellRoot, ShellRuntime, Watcher};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -2040,7 +2040,7 @@ impl AppWindow {
     fn load(&self, inst: Instance, window: &mut Window, cx: &mut Context<Self>) -> Copy {
         let mut copy = Copy { inst, id: 0, root: None, _watch: None, error: None };
         let (Some(runtime), Some(folder)) = (&self.runtime, self.view_mod(&copy.inst.name)) else {
-            copy.error = Some(format!("no mod folder ~/.config/herdr-app/mods/{}", copy.inst.name));
+            copy.error = Some(format!("no mod folder ~/.config/nerdlab/mods/{}", copy.inst.name));
             return copy;
         };
         copy.id = mods::prepare_load(&copy.inst);
@@ -3291,7 +3291,7 @@ impl AppWindow {
                 return json!({ "ok": true });
             }
             tracing::warn!("unknown command {name:?}");
-            return json!({ "error": format!("unknown command {name:?}: see `herdr-app commands`; a mod's are <mod>.<command> and need the mod loaded") });
+            return json!({ "error": format!("unknown command {name:?}: see `nerdlab commands`; a mod's are <mod>.<command> and need the mod loaded") });
         };
         if let Err(error) = crate::commands::validate_args(command, &args) {
             return json!({ "error": error });
@@ -4439,7 +4439,7 @@ impl AppWindow {
         json!({ "error": "expected { do }, { ls }, { commands } or { status }" })
     }
 
-    /// Spaces, their tabs and terminals, for `herdr-app ls`. Sub-agents are listed
+    /// Spaces, their tabs and terminals, for `nerdlab ls`. Sub-agents are listed
     /// under the terminal that started them.
     fn world(&self) -> Value {
         let m = &self.model;
@@ -6173,7 +6173,7 @@ impl Render for AppWindow {
 }
 
 fn invalidate_asset(path: &std::path::Path, window: &mut Window, cx: &mut gpui::App) {
-    let key = herdr_shell::AppAssets::cache_key(&path.to_string_lossy());
+    let key = nerdlab_shell::AppAssets::cache_key(&path.to_string_lossy());
     invalidate_image(&gpui::Resource::Embedded(key.clone()), window, cx);
     window.invalidate_svg(&key);
 }
@@ -6546,7 +6546,7 @@ mod tests {
         }
         drop(encoder);
         image::RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255])).save(&png).unwrap();
-        let assets = herdr_shell::AppAssets::new(home.clone());
+        let assets = nerdlab_shell::AppAssets::new(home.clone());
         assert_eq!(
             assets.image_resource(&Resource::Path(gif.clone().into())),
             Resource::Path(gif.clone().into())
@@ -6624,7 +6624,7 @@ mod tests {
 
     #[test]
     fn asset_cache_keys_match_file_events_without_requiring_the_file() {
-        use herdr_shell::AppAssets;
+        use nerdlab_shell::AppAssets;
         let expected = AppAssets::cache_key("mods/probe/icon.svg");
         for alias in ["./mods/probe/icon.svg", "/mods/probe/icon.svg", "mods//probe/./icon.svg"] {
             assert_eq!(AppAssets::cache_key(alias), expected);
@@ -6819,8 +6819,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
         let out = std::process::Command::new(std::env::current_exe().unwrap())
             .args(["--exact", &format!("window::tests::{name}"), "--nocapture", "--test-threads=1"])
-            .env("HERDR_APP_HOME", &home)
-            .env("HERDR_TEST_WINDOW", name)
+            .env("NERDLAB_HOME", &home)
+            .env("NERDLAB_TEST_WINDOW", name)
             .envs(env.iter().copied())
             .output()
             .unwrap();
@@ -6850,7 +6850,7 @@ mod tests {
 
     /// In the process `in_own_process` started for `name`: whether to go on.
     fn running_alone(name: &str) -> bool {
-        std::env::var("HERDR_TEST_WINDOW").as_deref() == Ok(name)
+        std::env::var("NERDLAB_TEST_WINDOW").as_deref() == Ok(name)
     }
 
     /// The window on a core that's never there (`hc::offline`), showing
@@ -6937,7 +6937,7 @@ mod tests {
         });
         let probe = r#"
 import { View } from "gpui-kit";
-import { keys, layoutOptions, machines, setShared } from "herdr";
+import { keys, layoutOptions, machines, setShared } from "nerdlab";
 export default class Probe extends View {
   init() {
     setShared("init.inputs", {
@@ -7027,7 +7027,7 @@ export default class Probe extends View {
         if !running_alone("option_layout_window") { return; }
         let script = r#"
 import { View, div } from "gpui-kit";
-import { layout, layoutOptions, props, setShared } from "herdr";
+import { layout, layoutOptions, props, setShared } from "nerdlab";
 export default class Probe extends View {
   init() {
     const shown = layout();
@@ -7143,7 +7143,7 @@ export default class Probe extends View {
         if !running_alone("layout_set_uses_clicked_tree") { return; }
         let script = r#"
 import { View, div } from "gpui-kit";
-import { layout, nextCommand, run, setShared } from "herdr";
+import { layout, nextCommand, run, setShared } from "nerdlab";
 export default class Probe extends View {
   init(_, cx) {
     cx.spawn(async () => {
@@ -7323,7 +7323,7 @@ export default class Probe extends View {
         std::fs::write(&state, r#"{"floats":{"float":{"hidden":false}}}"#).unwrap();
         let script = r#"
 import { View, div } from "gpui-kit";
-import { layout, setShared } from "herdr";
+import { layout, setShared } from "nerdlab";
 export default class Probe extends View {
   init() { setShared("float.hidden", layout().children[0].floating[0].hidden === true); }
   render() { return div(); }
@@ -7386,7 +7386,7 @@ export default class Probe extends View {
         }
         let probe = r#"
 import { View, div } from "gpui-kit";
-import { layout, layoutOptions, nextCommand, run, setShared } from "herdr";
+import { layout, layoutOptions, nextCommand, run, setShared } from "nerdlab";
 export default class Probe extends View {
   init(_, cx) {
     this.initial = layoutOptions().compact;
@@ -7440,7 +7440,7 @@ export default class TestSettings extends Settings {
             cx.update(|window, cx| {
                 window.draw(cx).clear(cx);
                 view.read(cx).copies["overlay:settings"].root.as_ref().unwrap()
-                    .read(cx).content().clone().downcast::<herdr_shell::ScriptView>().unwrap()
+                    .read(cx).content().clone().downcast::<nerdlab_shell::ScriptView>().unwrap()
                     .read(cx).snapshot().unwrap().debug_tree()
             })
         };
@@ -8068,7 +8068,7 @@ export default class TestSettings extends Settings {
         }
         let (view, cx) = open_window(cx, "order", r#"
             import { View, div } from "gpui-kit";
-            import { setAgentOrder } from "herdr";
+            import { setAgentOrder } from "nerdlab";
             export default class Order extends View {
                 render() {
                     setAgentOrder(["t2", "t1"]);
@@ -8407,12 +8407,12 @@ export default class TestSettings extends Settings {
         let running = |cx: &mut gpui::VisualTestContext| roots.iter().filter(|r| r.read_with(cx, |r, _| r.toast_clock_running())).count();
         assert_eq!(running(cx), 0, "no toasts, no clock");
         let root = roots[0].clone();
-        cx.update(|window, cx| root.update(cx, |r, cx| r.push_toast(herdr_shell::ToastRequest::new("Saved"), window, cx)));
+        cx.update(|window, cx| root.update(cx, |r, cx| r.push_toast(nerdlab_shell::ToastRequest::new("Saved"), window, cx)));
         assert_eq!(running(cx), 1, "a toast starts its root's clock, and only its");
-        cx.executor().advance_clock(herdr_shell::ToastRequest::DEFAULT_TIMEOUT / 2);
+        cx.executor().advance_clock(nerdlab_shell::ToastRequest::DEFAULT_TIMEOUT / 2);
         cx.run_until_parked();
         assert_eq!((running(cx), root.read_with(cx, |r, _| r.toast_count())), (1, 1), "still up, still ticking");
-        cx.executor().advance_clock(herdr_shell::ToastRequest::DEFAULT_TIMEOUT * 2);
+        cx.executor().advance_clock(nerdlab_shell::ToastRequest::DEFAULT_TIMEOUT * 2);
         cx.run_until_parked();
         assert_eq!(root.read_with(cx, |r, _| r.toast_count()), 0, "the toast timed out and left");
         assert_eq!(running(cx), 0, "and the clock stopped with it");
@@ -8431,7 +8431,7 @@ export default class TestSettings extends Settings {
         }
         let probe = r#"import { View, div } from "gpui-kit";
 import { Input, InputState } from "gpui-base";
-import { nextCommand, setShared } from "herdr";
+import { nextCommand, setShared } from "nerdlab";
 
 export default class Probe extends View {
   init(_, cx) {
@@ -8508,7 +8508,7 @@ export default class Probe extends View {
         }
         let probe = r#"
 import { View, div } from "gpui-kit";
-import { panes, props, setShared } from "herdr";
+import { panes, props, setShared } from "nerdlab";
 export default class Probe extends View {
   render() {
     setShared("probe.color", panes().find(p => p.pane === props().pane).program_background);
@@ -8628,7 +8628,7 @@ export default class Probe extends View {
             return;
         }
         let probe = r#"import { View, div } from "gpui-kit";
-import { window, shared, setShared } from "herdr";
+import { window, shared, setShared } from "nerdlab";
 
 export default class Probe extends View {
   render() {
@@ -8674,7 +8674,7 @@ export default class Probe extends View {
             return;
         }
         let probe = r#"import { View, div } from "gpui-kit";
-import { window, setShared } from "herdr";
+import { window, setShared } from "nerdlab";
 
 export default class Probe extends View {
   init(_props, cx) {
@@ -8715,7 +8715,7 @@ export default class Probe extends View {
             return;
         }
         let probe = r#"import { View, div } from "gpui-kit";
-import { focused, setShared } from "herdr";
+import { focused, setShared } from "nerdlab";
 export default class Probe extends View {
   render() {
     const value = focused();
@@ -8778,7 +8778,7 @@ export default class Probe extends View {
             return;
         }
         let probe = r#"import { View, div } from "gpui-kit";
-import { nextCommand, setShared, terminalRows } from "herdr";
+import { nextCommand, setShared, terminalRows } from "nerdlab";
 
 export default class Probe extends View {
   init(_, cx) {
@@ -8909,7 +8909,7 @@ export default class Probe extends View {
             return;
         }
         let probe = r#"import { View, div } from "gpui-kit";
-import { setWindowTitle, shared } from "herdr";
+import { setWindowTitle, shared } from "nerdlab";
 
 export default class Probe extends View {
   render() {
@@ -9237,7 +9237,7 @@ export default class Probe extends View {
             return;
         }
         let forward = r#"import { View, div } from "gpui-kit";
-import { props, closeOverlay, shared, setShared } from "herdr";
+import { props, closeOverlay, shared, setShared } from "nerdlab";
 
 export default class SystemToast extends View {
   render() {
@@ -9290,7 +9290,7 @@ export default class SystemToast extends View {
             return;
         }
         let fixture = r#"import { View, div } from "gpui-kit";
-import { closeOverlay, props } from "herdr";
+import { closeOverlay, props } from "nerdlab";
 export default class Fixture extends View {
   render() {
     return div().id("fixture").size_full().on_click(() => closeOverlay(props().overlay));

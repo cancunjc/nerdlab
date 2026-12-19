@@ -3,7 +3,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { keys, props, closeOverlay, theme, window } from "herdr";
+import { keys, props, closeOverlay, theme, window } from "nerdlab";
 
 const GROUPS = [
   ["spaces", /^space\./],

@@ -2,7 +2,7 @@ name: nerdlab-ci
 
 # NerdLab tests on Windows on every push to main (the local nerdlab branch) and
 # on every pull request: copies in sync, mod syntax, cargo test and
-# `herdr-app check` for the fork's own mods. upstream's ci.yml (Linux) is
+# `nerdlab check` for the fork's own mods. upstream's ci.yml (Linux) is
 # deleted in the fork; this one has another name to avoid clashing with theirs.
 on:
   push:
@@ -65,10 +65,10 @@ jobs:
 
       - name: Check NerdLab's mods
         run: |
-          $env:HERDR_APP_HOME = Join-Path $env:RUNNER_TEMP 'nerdlab-check-home'
+          $env:NERDLAB_HOME = Join-Path $env:RUNNER_TEMP 'nerdlab-check-home'
           $bad = 0
           foreach ($mod in Get-ChildItem defaults/mods -Directory | Where-Object { $_.Name -like 'nerdlab-*' -or $_.Name -like 'nerds-*' }) {
-            .\target\debug\herdr-app.exe check $mod.FullName
+            .\target\debug\nerdlab.exe check $mod.FullName
             if ($LASTEXITCODE -ne 0) { Write-Host "::error::$($mod.Name) failed its check"; $bad++ }
           }
           if ($bad) { throw "$bad mod(s) failed their check" }

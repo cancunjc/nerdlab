@@ -8,7 +8,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { props, closeOverlay, theme, focused, run, shared, setShared } from "herdr";
+import { props, closeOverlay, theme, focused, run, shared, setShared } from "nerdlab";
 
 const KEY = "nerdlab.commands";
 const BLANK = /\{\{\s*([^{}]+?)\s*\}\}/g;

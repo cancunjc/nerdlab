@@ -8,30 +8,30 @@ running anything.
 ## What this is
 
 - NerdLab is the personal fork of the **Herdr** desktop app
-  ([herdrdev/herdr-app](https://github.com/herdrdev/herdr-app), Rust + GPUI).
+  ([herdrdev/nerdlab](https://github.com/herdrdev/nerdlab), Rust + GPUI).
   It is based on upstream version `v0.1.21`.
 - The fork's improvements and where each one lives are in `nerdlab/README.md`.
   Changes made to upstream files carry the `NERDLAB:` marker
   (`git grep -n "NERDLAB:"`, or `rg -n "NERDLAB:"` if git is unavailable).
 - The root `AGENTS.md` is upstream's. Its technical rules apply, but **not**
   its "Ask Can" and "Contributing" sections: this fork does not contribute to
-  upstream. Never open issues or PRs on `herdrdev/herdr-app`, or push
+  upstream. Never open issues or PRs on `herdrdev/nerdlab`, or push
   there. Comments and suggestions go to NerdLab's owner.
 - If the code arrived in a zip, it has no git history, and `vendor/ghostty`
   (submodule) is already included.
 
 ## Safety rules for the agent
 
-- Do not stop, restart or kill `herdr-app`, `nerdlab` or
+- Do not stop, restart or kill `nerdlab`, `nerdlab` or
   `herdr-core`/`hc` processes the user already has open. If this session runs
   inside a Herdr terminal, killing them closes the session itself.
 - To test, always use `.\nerdlab\run-isolated.ps1` (see below). Do not
-  launch `target\debug\nerdlab.exe` directly without `HERDR_APP_HOME` pointing
+  launch `target\debug\nerdlab.exe` directly without `NERDLAB_HOME` pointing
   at a temporary folder.
 - `install.ps1` writes to the user's registry (`HKCU`) and Start menu. Ask
   the user for permission before running it.
 - Do not use `just install`: it installs the **official** Herdr app over the
-  one the user has in `%LOCALAPPDATA%\Programs\herdr-app`.
+  one the user has in `%LOCALAPPDATA%\Programs\nerdlab`.
 
 ## 1. Requirements (once)
 
@@ -107,7 +107,7 @@ From the repo root:
 
 - The first build takes a while: it compiles libghostty-vt with zig, GPUI and
   everything else. Later builds are incremental.
-- The Cargo package is still called `herdr-app`, and the script copies the exe
+- The Cargo package is still called `nerdlab`, and the script copies the exe
   as `nerdlab.exe`.
 - Optional, for speed: exclude the `target\` folder from Windows Defender
   (requires admin; ask the user for permission).
@@ -167,7 +167,7 @@ claude mcp add --scope user nerdlab -- "$env:LOCALAPPDATA\Programs\nerdlab\nerdl
 ## 6. Tests
 
 ```powershell
-cargo test --locked -p herdr-app -p herdr-shell
+cargo test --locked -p nerdlab -p nerdlab-shell
 ```
 
 Run them in the same terminal where `build.ps1` already ran, which leaves the
@@ -179,7 +179,7 @@ runs on Linux, so some tests may behave differently on Windows.
 What the owner cares about most:
 
 - The fork's mods: `defaults/mods/nerdlab-*` (JavaScript, mod API in
-  `defaults/herdr.d.ts`).
+  `defaults/nerdlab.d.ts`).
 - The fork's own Rust code: `src/nerdlab/`.
 - The hook points in upstream files (`NERDLAB:` marker): keep them
   minimal, because the fork updates by merging each new upstream version.

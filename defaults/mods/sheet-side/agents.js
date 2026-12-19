@@ -1,6 +1,6 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "herdr";
+import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions } from "nerdlab";
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };

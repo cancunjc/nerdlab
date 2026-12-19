@@ -27,7 +27,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { props, closeOverlay, openOverlay, theme, appHome, readTextFile, writeTextFile, exec,
-  run, shared, setShared, checking, nextCommand, agents } from "herdr";
+  run, shared, setShared, checking, nextCommand, agents } from "nerdlab";
 
 const SELF = "nerdlab-updater";
 const STATE = "nerdlab.updater";

@@ -24,7 +24,7 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, openOverlay, theme } from "herdr";
+import { props, closeOverlay, openOverlay, theme } from "nerdlab";
 import * as ops from "./ops.js";
 
 const MOD = "nerdlab-git";

@@ -2,7 +2,7 @@
 // release range; only entries shown in full here count as presented.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
-import { theme, props, closeOverlay, presentUpdateNotes, updates } from "herdr";
+import { theme, props, closeOverlay, presentUpdateNotes, updates } from "nerdlab";
 import { versionHeader, releaseItems } from "./release-notes.js";
 
 export default class WhatsNew extends View {

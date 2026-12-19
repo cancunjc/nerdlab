@@ -7,7 +7,7 @@ import { div, image, svg } from "gpui-kit";
 let _themeNow = null;
 const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
-import { shared, theme } from "herdr"; // NERDLAB: the active style says where the office art lives
+import { shared, theme } from "nerdlab"; // NERDLAB: the active style says where the office art lives
 import { ladySpot, LADY_H, catSpot, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO, the lady with the water and the kitten
 import { sunTimes } from "./sun.js"; // NERDLAB: the day's real sunrise and sunset
 

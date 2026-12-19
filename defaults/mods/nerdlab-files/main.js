@@ -51,7 +51,7 @@
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input, TextView, Scrollbar, ScrollHandle, v_virtual_list } from "gpui-base";
 import { spaces, panes, focused, exec, readTextFile, writeTextFile, theme, settings, window, props,
-  openOverlay, closeOverlay, notify, shared, setShared, appHome, checking, layoutOptions, run, layout } from "herdr";
+  openOverlay, closeOverlay, notify, shared, setShared, appHome, checking, layoutOptions, run, layout } from "nerdlab";
 import Files from "./upstream.js";
 
 // Back from a file to the list, the panel goes back to its narrowest width: the file was what it got widened for.

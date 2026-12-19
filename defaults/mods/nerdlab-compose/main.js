@@ -17,7 +17,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, Scrollbar } from "gpui-base";
-import { props, closeOverlay, openOverlay, theme, focused, panes, agents, terminals, run, shared, setShared, hc, exec, checking } from "herdr";
+import { props, closeOverlay, openOverlay, theme, focused, panes, agents, terminals, run, shared, setShared, hc, exec, checking } from "nerdlab";
 import { agentAt, deskNerd } from "./desk.js";
 
 const QUEUE = "nerdlab.queue"; // [{ id, terminal, text, label }], in order

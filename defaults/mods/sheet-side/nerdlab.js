@@ -6,7 +6,7 @@
 // line marked `NERDLAB:`.
 
 import { div } from "gpui-kit";
-import { terminals, shared } from "herdr";
+import { terminals, shared } from "nerdlab";
 
 const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
 

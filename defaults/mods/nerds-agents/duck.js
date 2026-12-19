@@ -18,7 +18,7 @@ import { isCast, castFigure } from "./cutout.js";
 let _themeNow = null;
 const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
-import { theme } from "herdr"; // Nerds: cut-out cast
+import { theme } from "nerdlab"; // Nerds: cut-out cast
 
 const BODY = "#D97757";   // Claude orange
 const SHADE = "#B5593B";  // claws and legs

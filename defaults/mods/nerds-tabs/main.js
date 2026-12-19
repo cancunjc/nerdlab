@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings } from "nerdlab";
 import { nerdlabPanels, nerdlabColorBar, nerdlabPanelSize } from "./nerdlab.js"; // NERDLAB: Git/Usage panels, tab color, panel width per space
 
 function find(node, id) {

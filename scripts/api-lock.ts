@@ -111,7 +111,7 @@ function createStandaloneProgram(
   const files = new Map<string, string>([
     ["/runtime-builtins.d.ts", RUNTIME_BUILTINS_DTS],
     ["/gpui-kit.d.ts", kitDts.replace(/\r\n/g, "\n")],
-    ["/herdr.d.ts", wrapHerdrModule(herdrDts)],
+    ["/nerdlab.d.ts", wrapHerdrModule(herdrDts)],
   ]);
   return ts.createProgram(
     [...files.keys()],
@@ -142,7 +142,7 @@ function getOrCreateOldCache(kit: string, herdr: string) {
 
 function collectBundleDiagnostics(prog: ts.Program): Set<string> {
   const out = new Set<string>();
-  for (const fileName of ["/gpui-kit.d.ts", "/herdr.d.ts"]) {
+  for (const fileName of ["/gpui-kit.d.ts", "/nerdlab.d.ts"]) {
     const sf = prog.getSourceFile(fileName);
     if (!sf) continue;
     for (const d of ts.getPreEmitDiagnostics(prog, sf)) {
@@ -702,7 +702,7 @@ function checkClassVisibilityRegressions(
     prog: ts.Program,
   ): Map<string, Map<string, "public" | "protected" | "private">> => {
     const map = new Map<string, Map<string, "public" | "protected" | "private">>();
-    for (const fileName of ["/gpui-kit.d.ts", "/herdr.d.ts"]) {
+    for (const fileName of ["/gpui-kit.d.ts", "/nerdlab.d.ts"]) {
       const sf = prog.getSourceFile(fileName);
       if (!sf) continue;
       const walk = (node: ts.Node, scope: string) => {
@@ -1186,7 +1186,7 @@ function checkInputPropertyPreservation(
   // `ShellFetchResponse`, `window`, `localStorage`, etc.).
   const collectGlobalSymbols = (prog: ts.Program, checker: ts.TypeChecker): Map<string, ts.Symbol> => {
     const globals = new Map<string, ts.Symbol>();
-    for (const fileName of ["/gpui-kit.d.ts", "/herdr.d.ts"]) {
+    for (const fileName of ["/gpui-kit.d.ts", "/nerdlab.d.ts"]) {
       const sf = prog.getSourceFile(fileName);
       if (!sf) continue;
       for (const stmt of sf.statements) {
@@ -2160,7 +2160,7 @@ function emitOverloadProbes(
  * Rule for automatic API inventory:
  * - Every exported runtime value (`function`, `const`, `class`, `var`, plus
  *   `export default` values) in every declared module of `api/gpui-kit.d.ts`
- *   (except the `"gpui"` alias) and `api/herdr.d.ts`, plus every global runtime
+ *   (except the `"gpui"` alias) and `api/nerdlab.d.ts`, plus every global runtime
  *   declaration (`window`, `console`, `fetch`, `localStorage`, `sessionStorage`,
  *   `process`).
  * - Every static method or constructor on exported classes and object-typed
@@ -2226,14 +2226,14 @@ export function checkKitchenSinkCoverageSource(
   const files = new Map<string, string>([
     ["/runtime-builtins.d.ts", RUNTIME_BUILTINS_DTS],
     ["/gpui-kit.d.ts", normalizedKit],
-    ["/herdr.d.ts", wrapHerdrModule(herdrDts)],
+    ["/nerdlab.d.ts", wrapHerdrModule(herdrDts)],
     ["/fixture.js", fixtureSource],
   ]);
 
   // Match `typings.rs`'s `EDITOR_CONFIG` (`checkJs: true`, `strict: true`,
   // `strictNullChecks: false`) so `main.js` is checked the same way a mod is.
   const program = ts.createProgram(
-    ["/runtime-builtins.d.ts", "/gpui-kit.d.ts", "/herdr.d.ts", "/fixture.js"],
+    ["/runtime-builtins.d.ts", "/gpui-kit.d.ts", "/nerdlab.d.ts", "/fixture.js"],
     {
       ...COMPILER_OPTIONS,
       allowJs: true,
@@ -2549,8 +2549,8 @@ export function loadRepoApi(root = resolve(".")): {
 } {
   return {
     releasedKit: readFileSync(join(root, "api/released/gpui-kit.d.ts"), "utf8"),
-    releasedHerdr: readFileSync(join(root, "api/released/herdr.d.ts"), "utf8"),
+    releasedHerdr: readFileSync(join(root, "api/released/nerdlab.d.ts"), "utf8"),
     currentKit: readFileSync(join(root, "api/gpui-kit.d.ts"), "utf8"),
-    currentHerdr: readFileSync(join(root, "api/herdr.d.ts"), "utf8"),
+    currentHerdr: readFileSync(join(root, "api/nerdlab.d.ts"), "utf8"),
   };
 }

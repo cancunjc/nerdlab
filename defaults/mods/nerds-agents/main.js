@@ -3,7 +3,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, settings, openOverlay, closeOverlay, props, window, layout, appHome, home, exec, readTextFile, writeTextFile, nextCommand, hc, knownAgents, checking, layoutOptions } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, settings, openOverlay, closeOverlay, props, window, layout, appHome, home, exec, readTextFile, writeTextFile, nextCommand, hc, knownAgents, checking, layoutOptions } from "nerdlab";
 import { figureFor, load } from "./figures.js";
 import { agentOf, speciesOf, duckWidth, duckMood, mood, IDLE_SNOOZE, IDLE_URGE, DUCK_CENTER } from "./duck.js";
 import { castSpecies, loadCast, assignCast, castFurniture } from "./cutout.js"; // Nerds: cut-out cast
@@ -451,7 +451,7 @@ export default class Agents extends View {
   }
 
   start(cx) {
-    // Figure sets come from ~/.config/herdr-app/pond-agents.json; hand edits show within seconds.
+    // Figure sets come from ~/.config/nerdlab/pond-agents.json; hand edits show within seconds.
     this.file = {};
     const reload = (cx) => cx.spawn(async (cx) => {
       const error = await load(this.file);
@@ -545,7 +545,7 @@ export default class Agents extends View {
     this.castReady = false;
     cx.spawn(async (cx) => { await loadCast(); this.castReady = true; assignCast(); cx.notify(); });
     cx.timer.every(1000, (cx) => { if (this.castReady && assignCast()) cx.notify(); });
-    // `nerds-agents.hire` (a key binding, or herdr-app do) opens the hire form.
+    // `nerds-agents.hire` (a key binding, or nerdlab do) opens the hire form.
     cx.spawn(async (cx) => { for (;;) { const c = await nextCommand(); if (c === "hire") this.openHire(cx); if (c === "needsYou") this.openNeedsYou(); } });
     // OpenCode 1.x does not report a status by itself, so without help it never gets a desk. Once, if OpenCode is installed, drop its
     // status plugin (this mod's opencode-status.js) into OpenCode's plugins folder. Only ever replaces Pixel HQ's own older copy;

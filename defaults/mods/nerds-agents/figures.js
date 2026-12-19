@@ -2,20 +2,20 @@
 //
 // A set fills five slots (working, needs you, still waiting, done, idle) with a
 // figure. The person's own sets, the default set and which set each space uses
-// live in ~/.config/herdr-app/pond-agents.json, outside the mod folder, so
+// live in ~/.config/nerdlab/pond-agents.json, outside the mod folder, so
 // updating the mod never touches them. The shipped sets below are read-only:
 // duplicate one in the editor to change it.
 //
 // A figure is one of:
 //   { "duck": "stab" | "angry" | "scowl" | "happy" | "content", "still"?: true }
-//   { "image": "pond-figures/frog.png", "motion"?: "bob" }   path from ~/.config/herdr-app
+//   { "image": "pond-figures/frog.png", "motion"?: "bob" }   path from ~/.config/nerdlab
 //   { "text": ["🦆", "🐥"], "ms"?: 400, "motion"?: "hop" }    emoji or text, stepped natively
 // GIF and animated WebP play by themselves ("motion": "own" adds nothing on top);
 // SVG draws still, so an animated one is converted (animate.js) and keeps its
 // original as "source". Any other motion moves the picture natively.
 
 import { div, image } from "gpui-kit";
-import { appHome, readTextFile, writeTextFile, shared, setShared, exec, window } from "herdr";
+import { appHome, readTextFile, writeTextFile, shared, setShared, exec, window } from "nerdlab";
 import * as fs from "fs/promises";
 import { duckMood, duckWidth, DUCK_CENTER, BLOCKED_SCOWL, IDLE_SNOOZE, IDLE_URGE } from "./duck.js";
 import { PLAYS, svgAnimates } from "./animate.js";

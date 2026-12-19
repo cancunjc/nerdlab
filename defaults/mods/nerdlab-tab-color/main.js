@@ -4,7 +4,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { props, closeOverlay, theme, shared, setShared, spaces } from "herdr";
+import { props, closeOverlay, theme, shared, setShared, spaces } from "nerdlab";
 
 const TAB_COLORS = "nerdlab.tab.colors";
 // The same theme colors as the spaces' colors.

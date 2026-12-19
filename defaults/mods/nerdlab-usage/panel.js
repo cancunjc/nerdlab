@@ -6,7 +6,7 @@
 
 import { div, image } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
-import { run, shared } from "herdr";
+import { run, shared } from "nerdlab";
 import * as L from "./limits.js";
 import * as P from "./providers.js";
 
