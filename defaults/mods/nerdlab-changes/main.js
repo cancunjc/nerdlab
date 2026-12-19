@@ -1,8 +1,7 @@
-// NerdLab: Herdr's Changes panel plus a decision per file: accept it
+// NerdLab: the Changes panel plus a decision per file: accept it
 // (git add) or revert it to the last commit, so you can go through what an
-// agent changed file by file. upstream.js is an exact
-// copy of defaults/mods/changes/main.js; copy it again after each upstream
-// merge (nerdlab/README.md). Everything NerdLab adds lives in this file.
+// agent changed file by file. upstream.js is the base class (a frozen copy of
+// defaults/mods/changes/main.js); everything NerdLab adds lives in this file.
 //
 // - Hover a file (or open it) for ✓ Accept and ↺ Revert. Accept all stages
 //   everything. Accepted files (staged, nothing changed since) show ✓.

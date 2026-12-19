@@ -1,7 +1,6 @@
-// NerdLab: Herdr's Files panel plus file actions, editing and previews.
-// upstream.js is an exact copy of
-// defaults/mods/files/main.js; copy it again after each upstream merge
-// (nerdlab/README.md). Everything NerdLab adds lives in this file.
+// NerdLab: the Files panel plus file actions, editing and previews.
+// upstream.js is the base class (the plain tree, a frozen copy of
+// defaults/mods/files/main.js); everything NerdLab adds lives in this file.
 //
 // - Right-click a row, or the empty tree, for its menu. With the tree focused:
 //   ↑/↓ move, →/← open and close folders, Enter opens, F2 renames, Delete

@@ -1,4 +1,4 @@
-// NerdLab: Herdr's Worktree dialog (copied from defaults/mods/worktree/main.js)
+// NerdLab: the Worktree dialog (started from defaults/mods/worktree/main.js)
 // plus per-repository worktree setup/teardown:
 // - New worktree: copies the gitignored files listed in .herdr/worktree-copy.list
 //   and runs the `on_created` commands of .herdr/worktree-setup.json, with progress
