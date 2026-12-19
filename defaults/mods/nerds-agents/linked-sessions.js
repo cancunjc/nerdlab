@@ -1,10 +1,14 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, InputState, Input } from "gpui-base";
-import { agents, appHome, checking, exec, focused, hc, home, knownAgents, notify, panes, readTextFile, run, spaces, terminals, window, writeTextFile } from "herdr";
+import { agents, appHome, checking, exec, focused, hc, home, knownAgents, notify, panes, readTextFile, run, spaces, terminals, window, writeTextFile, theme } from "herdr";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
 const TITLE = "Resume Session";
 // NerdLab: same pixel palette as the office header ("ENGINEERING FLOOR" / "ALL SPACES") and "SPACES".
-const PIXEL = { bg: "#181825", panel: "#14141e", border: "#45475a", line: "#313244", shadow: "#11111b", accent: "#89b4fa", text: "#cdd6f4", muted: "#a6adc8", dim: "#6c7086" };
+const PIXEL = { get bg() { return th().chrome; }, panel: "#14141e", get border() { return th().ansi0; }, get line() { return th().raised; }, get shadow() { return th().canvas; },
+  get accent() { return th().ansi4; }, get text() { return th().terminal_foreground; }, get muted() { return th().ansi15; }, dim: "#6c7086" };
 const MONO = "JetBrains Mono";
 const frame = (bc, bg) => [
   div().absolute().left(2).right(2).top(0).bottom(0).bg(bg),
@@ -305,7 +309,7 @@ export class SessionHistory {
       .font_family(MONO).font_bold().text_size(9.5).cursor_pointer()
       .text_color(selected ? PIXEL.accent : PIXEL.dim)
       .when(selected, (el) => el.bg(PIXEL.line))
-      .hover((s) => s.bg("#262637").text_color(PIXEL.text))
+      .hover((s) => s.bg(th().surface).text_color(PIXEL.text))
       .on_click((_event, cx) => {
         this.provider = id;
         cx.notify();

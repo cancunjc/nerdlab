@@ -6,8 +6,11 @@
 // not import each other).
 
 import { div, image } from "gpui-kit";
-import { agents, panes, spaces, shared } from "herdr";
+import { agents, panes, spaces, shared, theme } from "herdr";
 import { castFigure, castFurniture, castSpecies } from "./cutout.js";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
 // The program's species (duck.js) for the laptop logo.
 const SPECIES = [[(k) => k.includes("hermes"), "herald"], [(k) => k.includes("claude"), "crab"], [(k) => k.includes("codex"), "bot"],
@@ -23,7 +26,7 @@ function spaceColor(id, t) {
   const name = (shared("space.colors") ?? {})[id];
   const c = !name ? null : name.startsWith("#") ? name : (SPACE_MARK[name] ?? t[name]);
   if (!/^#[0-9a-f]{6}$/i.test(c ?? "")) return null;
-  const [a, b] = [c, "#cdd6f4"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const [a, b] = [c, th().terminal_foreground].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
 }
 

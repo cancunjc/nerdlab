@@ -2,7 +2,7 @@
   "background": "#1e1e2e",
   "foreground": "#cdd6f4",
   "selection": "#585b70",
-  "cursor": "#89b4fa",
+  "cursor": "#E86A24",
   "ansi": [
     "#45475a",
     "#f38ba8",
@@ -20,5 +20,17 @@
     "#f5c2e7",
     "#94e2d5",
     "#a6adc8"
-  ]
+  ],
+  "colors": {
+    "accent": "#E86A24",
+    "chrome": "#181825",
+    "canvas": "#11111b",
+    "background": "#1e1e2e",
+    "surface": "#262637",
+    "raised": "#313244",
+    "border": "#ffffff14",
+    "hover": "#ffffff10",
+    "selected": "#ffffff14",
+    "working": "#E86A24"
+  }
 }

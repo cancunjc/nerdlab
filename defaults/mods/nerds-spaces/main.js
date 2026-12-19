@@ -6,6 +6,9 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, agents, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home } from "herdr";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -96,7 +99,7 @@ const MONO = "JetBrains Mono";
 // A strong space color toned toward the layout's pale lavender, so frames and bars sit in the same soft palette.
 const soften = (c, k = 0.3) => {
   if (!/^#[0-9a-f]{6}$/i.test(c)) return c;
-  const [a, b] = [c, "#cdd6f4"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const [a, b] = [c, th().terminal_foreground].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, "0")).join("");
 };
 const GUTTER = 22;
@@ -118,17 +121,17 @@ function rail(t, line, h, { stop = null, here = false, last = false, crew = [] }
   const c = Math.round(h / 2);
   const blocked = crew.some((a) => a.status === "blocked");
   const moving = blocked || crew.some((a) => a.status === "working");
-  const lamp = div().absolute().left(3).top(10).w(4).h(2).bg(blocked ? "#f38ba8" : "#f9e2af");
+  const lamp = div().absolute().left(3).top(10).w(4).h(2).bg(blocked ? th().ansi1 : th().ansi3);
   const end = last ? c : h;
   const sleepers = [];
   for (let y = 2; y < end; y += 8) sleepers.push(div().absolute().left(5).top(y).w(10).h(2).bg("#00000038"));
   const node = div().absolute().left(3).top(c - 7).w(14).h(14).children(pix(line, 14, 14))
-    .child(div().absolute().left(3).top(3).w(8).h(8).bg(blocked ? "#f38ba8" : here ? "#f9e2af" : "#ffffff"));
+    .child(div().absolute().left(3).top(3).w(8).h(8).bg(blocked ? th().ansi1 : here ? th().ansi3 : "#ffffff"));
   return div().relative().w(GUTTER).h(h).flex_none()
     .child(div().absolute().left(8).top(0).w(4).h(end).bg(line))
     .child(div().absolute().left(8).top(0).w(1).h(end).bg("#ffffff40"))
     .children(sleepers)
-    .when(stop === "station" && (here || blocked), (el) => el.child(div().absolute().left(0).top(c - 10).w(20).h(20).children(pix(blocked ? "#f38ba8" : "#f9e2af", 20, 20)).opacity(0.28)
+    .when(stop === "station" && (here || blocked), (el) => el.child(div().absolute().left(0).top(c - 10).w(20).h(20).children(pix(blocked ? th().ansi1 : th().ansi3, 20, 20)).opacity(0.28)
       .loop("opacity", { from: 0.1, to: 0.45, period: blocked ? 800 : 1800, easing: "ease-in-out" })))
     .when(stop === "station", (el) => el.child(node))
     .when(stop === "end", (el) => el.child(div().absolute().left(4).top(c - 6).w(12).h(12).border_2().border_dashed().border_color(line).bg(t.chrome)))
@@ -437,7 +440,7 @@ export default class Spaces extends View {
       const line = connected ? LINES[n % LINES.length] : t.dim;
       const draw = (r, k) => (collapsed ? this.compact(r, t) : this.row({ ...r, sep: k > 0 && !r.tree }, t, line));
       const bullet = div().relative().w(20).h(20).flex_none().children(pix(line, 20, 20))
-        .child(h_flex().absolute().left(0).top(0).size(20).items_center().justify_center().font_family(MONO).font_bold().text_size(10).text_color("#11111b")
+        .child(h_flex().absolute().left(0).top(0).size(20).items_center().justify_center().font_family(MONO).font_bold().text_size(10).text_color(th().canvas)
           .child([...(m ?? "this computer")][0].toUpperCase()))
         .when(!folded && !rebuilt && !login && (mine.length > 0 || !loading(m)), (el) => el.child(div().absolute().left(8).top(18).w(4).h(10).bg(line)));
       const icon = svg(`mods/nerds-spaces/${m ? "server" : "monitor"}.svg`).size(13).flex_none();
@@ -445,7 +448,7 @@ export default class Spaces extends View {
       const head = h_flex().relative().id(`machine-${m ?? "local"}`).h(collapsed ? 26 : 28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().text_size(11).text_color(t.dim)
         .when(collapsed, el => el.mt(4).w(RAIL_CELL).justify_center().tooltip(login ? `${m} needs a login: run ${login}. Click for Copy.` : m ? `${m} · ${connected ? "connected" : (machine?.state ?? "asleep").replace(/_/g, " ")}` : "This computer"))
         .when(collapsed, el => el.cursor_pointer())
-        .when(!collapsed, el => el.bg("#181825").mb(2).h(30).child(div().absolute().left(0).right(0).bottom(0).h(2).bg(line)))
+        .when(!collapsed, el => el.bg(th().chrome).mb(2).h(30).child(div().absolute().left(0).right(0).bottom(0).h(2).bg(line)))
         .hover(s => s.bg(t.hover))
         .on_click((_e, cx) => {
           if (renaming) return;
@@ -604,12 +607,12 @@ export default class Spaces extends View {
     const branchLabel = raw ? (repoName && repoName.toLowerCase() !== w.name.toLowerCase() && repoName.toLowerCase() !== raw.toLowerCase() ? `${repoName} · ${raw}` : raw) : null;
     const done = count("done");
     const idle = crew.length - blocked - working - done;
-    const dot = blocked > 0 ? "#f38ba8" : working > 0 ? (t.working ?? "#89b4fa") : null;
+    const dot = blocked > 0 ? th().ansi1 : working > 0 ? (t.working ?? th().ansi4) : null;
     const folder = shortFolder(place(w, ps));
     const people = div().relative().w(7).h(8).flex_none().children([[2, 0, 3, 3], [0, 4, 7, 4]].map(([x, y, w2, h2]) => div().absolute().left(x).top(y).w(w2).h(h2).bg(t.muted)));
     const aboard = h_flex().flex_none().h(15).px(6).gap(4).items_center().rounded(8).border_1().border_color("#ffffff1f").bg("#ffffff0d")
       .font_family(MONO).font_bold().text_size(9.5).text_color(t.muted).child(people).child(String(crew.length));
-    const glyph = div().relative().w(8).h(10).flex_none().children([[0, 0, 2, 2], [0, 8, 2, 2], [5, 2, 2, 2], [0, 2, 1, 6], [1, 4, 5, 1]].map(([x, y, w2, h2]) => div().absolute().left(x).top(y).w(w2).h(h2).bg("#89b4fa")));
+    const glyph = div().relative().w(8).h(10).flex_none().children([[0, 0, 2, 2], [0, 8, 2, 2], [5, 2, 2, 2], [0, 2, 1, 6], [1, 4, 5, 1]].map(([x, y, w2, h2]) => div().absolute().left(x).top(y).w(w2).h(h2).bg(th().ansi4)));
     const iconSlot = spaceIconSlot(t, w.id, fill);
     const plate = h_flex().min_w(0).h(20).px(7).gap(5).items_center().border_1().border_color("#1b1b2b").bg(soften(fill))
       .when(Boolean(iconSlot), (el) => el.child(iconSlot))
@@ -628,7 +631,7 @@ export default class Spaces extends View {
         .child(h_flex().gap(5).items_center().text_size(10.5).font_family(MONO).text_color(t.dim)
           .when(Boolean(branchLabel), (el) => el
             .child(glyph)
-            .child(div().min_w(0).truncate().text_color("#89b4fa").child(branchLabel))
+            .child(div().min_w(0).truncate().text_color(th().ansi4).child(branchLabel))
             .when(g?.ahead > 0, (el) => el.child(div().flex_none().text_color(t.ansi2).child(`↑${g.ahead}`)))
             .when(g?.behind > 0, (el) => el.child(div().flex_none().text_color(t.ansi1).child(`↓${g.behind}`)))
             .when(Boolean(folder), (el) => el.child(div().flex_none().child("·")))

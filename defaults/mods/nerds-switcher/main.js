@@ -4,6 +4,9 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, agents, run, theme, props, closeOverlay, nextCommand } from "herdr";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 
@@ -165,7 +168,7 @@ export default class CompanySwitcher extends View {
       .size_full()
       .min_h(0)
       .relative()
-      .children(box("#45475a", "#181825", "#11111b"))
+      .children(box(th().ansi0, th().chrome, th().canvas))
       .child(
         v_flex()
           .relative()
@@ -180,31 +183,31 @@ export default class CompanySwitcher extends View {
               .items_center()
               .justify_between()
               .border_b(1)
-              .border_color("#313244")
+              .border_color(th().raised)
               .child(
                 h_flex()
                   .gap(8)
                   .items_center()
-                  .child(svg("mods/nerds-spaces/monitor.svg").size(15).text_color("#89b4fa"))
+                  .child(svg("mods/nerds-spaces/monitor.svg").size(15).text_color(th().ansi4))
                   .child(
                     div()
                       .font_family(MONO)
                       .text_size(12)
                       .font_bold()
-                      .text_color("#cdd6f4")
+                      .text_color(th().terminal_foreground)
                       .child("FLOOR SWITCHER // DIRECTORY"),
                   )
                   .child(
                     div()
                       .px(4)
                       .py(1)
-                      .bg("#89b4fa18")
+                      .bg((th().ansi4 + "18"))
                       .border_1()
-                      .border_color("#89b4fa44")
+                      .border_color((th().ansi4 + "44"))
                       .font_family(MONO)
                       .text_size(8.5)
                       .font_bold()
-                      .text_color("#89b4fa")
+                      .text_color(th().ansi4)
                       .child("CTRL+P"),
                   ),
               )
@@ -217,7 +220,7 @@ export default class CompanySwitcher extends View {
                   .items_center()
                   .justify_center()
                   .cursor_pointer()
-                  .children(box("#45475a", "#313244", "#11111b"))
+                  .children(box(th().ansi0, th().raised, th().canvas))
                   .hover((s) => s.text_color("#ffffff"))
                   .on_click(() => closeOverlay(props()?.overlay))
                   .child(
@@ -225,7 +228,7 @@ export default class CompanySwitcher extends View {
                       .font_family(MONO)
                       .text_size(9.5)
                       .font_bold()
-                      .text_color("#a6adc8")
+                      .text_color(th().ansi15)
                       .child("ESC"),
                   ),
               ),
@@ -239,15 +242,15 @@ export default class CompanySwitcher extends View {
               .items_center()
               .bg("#0d0e15")
               .border_1()
-              .border_color("#313244")
-              .child(div().font_family(MONO).font_bold().text_size(13).text_color("#89b4fa").child(">"))
+              .border_color(th().raised)
+              .child(div().font_family(MONO).font_bold().text_size(13).text_color(th().ansi4).child(">"))
               .child(
                 Input.new(this.input)
                   .h_full()
                   .w_full()
                   .font_family(MONO)
                   .text_size(11.5)
-                  .text_color("#cdd6f4"),
+                  .text_color(th().terminal_foreground),
               ),
           )
           .child(
@@ -264,7 +267,7 @@ export default class CompanySwitcher extends View {
                   const crew = crewMap.get(s.id) ?? [];
                   const working = crew.filter((a) => a.status === "working").length;
                   const blocked = crew.filter((a) => a.status === "blocked").length;
-                  const dotColor = blocked > 0 ? "#f38ba8" : working > 0 ? "#89b4fa" : "#a6e3a1";
+                  const dotColor = blocked > 0 ? th().ansi1 : working > 0 ? th().ansi4 : th().ansi2;
 
                   return h_flex()
                     .id(`space-row-${s.id}`)
@@ -273,9 +276,9 @@ export default class CompanySwitcher extends View {
                     .items_center()
                     .justify_between()
                     .cursor_pointer()
-                    .bg(isSel ? "#2a2b3d" : on ? "#1e1e2e" : "#14141e")
+                    .bg(isSel ? "#2a2b3d" : on ? th().background : "#14141e")
                     .border_1()
-                    .border_color(isSel ? "#89b4fa" : on ? "#45475a" : "#262637")
+                    .border_color(isSel ? th().ansi4 : on ? th().ansi0 : th().surface)
                     .hover((st) => st.bg("#2e3146"))
                     .on_click(() => {
                       run("space.select", { id: s.id });
@@ -285,19 +288,19 @@ export default class CompanySwitcher extends View {
                       h_flex()
                         .gap(8)
                         .items_center()
-                        .when(isSel, (el) => el.child(div().font_family(MONO).font_bold().text_size(11).text_color("#89b4fa").child("▶")))
+                        .when(isSel, (el) => el.child(div().font_family(MONO).font_bold().text_size(11).text_color(th().ansi4).child("▶")))
                         .when(!isSel, (el) => el.child(div().w(8)))
                         .child(
                           div()
                             .px(5)
                             .py(1.5)
-                            .bg("#11111b")
+                            .bg(th().canvas)
                             .border_1()
-                            .border_color(isSel ? "#89b4fa" : "#45475a")
+                            .border_color(isSel ? th().ansi4 : th().ansi0)
                             .font_family(MONO)
                             .text_size(9.5)
                             .font_bold()
-                            .text_color(isSel ? "#89b4fa" : "#a6adc8")
+                            .text_color(isSel ? th().ansi4 : th().ansi15)
                             .child(`F${i + 1}`)
                         )
                         .child(
@@ -312,7 +315,7 @@ export default class CompanySwitcher extends View {
                                     .font_family(MONO)
                                     .text_size(12)
                                     .font_bold()
-                                    .text_color(isSel ? "#89b4fa" : "#cdd6f4")
+                                    .text_color(isSel ? th().ansi4 : th().terminal_foreground)
                                     .child(s.name ?? "unnamed"),
                                 )
                                 .when(on, (ch) =>
@@ -323,10 +326,10 @@ export default class CompanySwitcher extends View {
                                       .font_family(MONO)
                                       .text_size(8.5)
                                       .font_bold()
-                                      .bg("#89b4fa26")
+                                      .bg((th().ansi4 + "26"))
                                       .border_1()
-                                      .border_color("#89b4fa55")
-                                      .text_color("#89b4fa")
+                                      .border_color((th().ansi4 + "55"))
+                                      .text_color(th().ansi4)
                                       .child("CURRENT FLOOR"),
                                   ),
                                 ),
@@ -354,7 +357,7 @@ export default class CompanySwitcher extends View {
                                 div()
                                   .font_family(MONO)
                                   .text_size(9.5)
-                                  .text_color("#a6adc8")
+                                  .text_color(th().ansi15)
                                   .child(`${crew.length} ABOARD`),
                               ),
                           ),
@@ -363,13 +366,13 @@ export default class CompanySwitcher extends View {
                           div()
                             .px(5)
                             .py(1.5)
-                            .bg("#11111b")
+                            .bg(th().canvas)
                             .border_1()
-                            .border_color("#45475a")
+                            .border_color(th().ansi0)
                             .text_size(9)
                             .font_family(MONO)
                             .font_bold()
-                            .text_color("#a6adc8")
+                            .text_color(th().ansi15)
                             .child(`ALT+${i + 1}`)
                         ),
                     );
@@ -383,7 +386,7 @@ export default class CompanySwitcher extends View {
               .items_center()
               .justify_between()
               .border_t(1)
-              .border_color("#313244")
+              .border_color(th().raised)
               .font_family(MONO)
               .text_size(9)
               .text_color("#6c7086")

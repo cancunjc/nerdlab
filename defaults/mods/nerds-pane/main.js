@@ -2,6 +2,10 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, InputState, Input } from "gpui-base";
 import { panes, props, run, theme, home, layout, shared, setShared, appHome, readTextFile, writeTextFile, window } from "herdr";
 import { agentOf, duckMood, duckWidth, mood } from "./duck.js";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
+
 import { castSpecies, loadCast } from "./cutout.js"; // Nerds: cut-out cast
 
 const MONO = "JetBrains Mono";
@@ -141,7 +145,7 @@ export default class CompanyPane extends View {
             cx.timer.after(1200, (cx) => { if (this.copied === pane) { this.copied = null; cx.notify(); } });
           })
       : null;
-    const working = t.working ?? "#89b4fa";
+    const working = t.working ?? th().ansi4;
     // Typing breathes and needs-you blinks, like the spaces' dots.
     const status = st === "working" ? chip("typing", working, spinner(working, this.frame)).loop("opacity", { from: 0.6, to: 1, period: 1800, easing: "ease-in-out" })
       : st === "blocked" ? chip("needs you", t.blocked ?? "#e8744f", bang(t.blocked ?? "#e8744f")).loop("opacity", { from: 0.4, to: 1, period: 800, easing: "ease-in-out" })
@@ -175,11 +179,11 @@ export default class CompanyPane extends View {
       .child(h_flex().flex_none().gap(7).items_center()
         .child(edit("name", div().id(`pn-${pane}`).truncate().max_w(220).px(3).font_family(MONO).font_bold().text_size(12).text_color(t.foreground).child(title), 170))
         .child(edit("role", div().id(`pr-${pane}`).flex_none().px(6).h(18).flex().items_center().relative()
-          .children(notch("#89b4fa22", [0, 0, 0, 0]))
-          .child(div().absolute().left(1).right(1).top(0).h(1).bg("#89b4fa66"))
-          .child(div().absolute().left(1).right(1).bottom(0).h(1).bg("#89b4fa66"))
-          .child(div().absolute().left(0).top(1).bottom(1).w(1).bg("#89b4fa66"))
-          .child(div().absolute().right(0).top(1).bottom(1).w(1).bg("#89b4fa66"))
+          .children(notch((th().ansi4 + "22"), [0, 0, 0, 0]))
+          .child(div().absolute().left(1).right(1).top(0).h(1).bg((th().ansi4 + "66")))
+          .child(div().absolute().left(1).right(1).bottom(0).h(1).bg((th().ansi4 + "66")))
+          .child(div().absolute().left(0).top(1).bottom(1).w(1).bg((th().ansi4 + "66")))
+          .child(div().absolute().right(0).top(1).bottom(1).w(1).bg((th().ansi4 + "66")))
           .font_family(MONO).font_bold().text_size(9.5).text_color("#b4befe")
           .child((custom.role ?? ROLE(p)).toUpperCase()), 120)))
       .when(Boolean(termId), el => el.child(termId))

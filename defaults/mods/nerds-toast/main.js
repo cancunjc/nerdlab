@@ -7,6 +7,9 @@ import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { props, closeOverlay, run, theme } from "herdr";
 import { agentAt, deskNerd } from "./desk.js";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 
@@ -24,10 +27,10 @@ const box = (frame, fill, shadow) => [
 const AGENT_MOOD = { error: "angry", warning: "angry", success: "happy", info: "happy" };
 
 const LEVEL_CONFIG = {
-  error: { badge: "ERR", color: "#f38ba8", bg: "#f38ba822", border: "#f38ba866" },
-  warning: { badge: "WARN", color: "#f9e2af", bg: "#f9e2af22", border: "#f9e2af66" },
-  success: { badge: "OK", color: "#a6e3a1", bg: "#a6e3a122", border: "#a6e3a166" },
-  info: { badge: "INFO", color: "#89b4fa", bg: "#89b4fa22", border: "#89b4fa66" },
+  error: { badge: "ERR", get color() { return th().ansi1; }, get bg() { return th().ansi1 + "22"; }, get border() { return th().ansi1 + "66"; } },
+  warning: { badge: "WARN", get color() { return th().ansi3; }, get bg() { return th().ansi3 + "22"; }, get border() { return th().ansi3 + "66"; } },
+  success: { badge: "OK", get color() { return th().ansi2; }, get bg() { return th().ansi2 + "22"; }, get border() { return th().ansi2 + "66"; } },
+  info: { badge: "INFO", get color() { return th().ansi4; }, get bg() { return th().ansi4 + "22"; }, get border() { return th().ansi4 + "66"; } },
 };
 
 export default class Toast extends View {
@@ -44,7 +47,7 @@ export default class Toast extends View {
       .id("nerds-toast")
       .size_full()
       .relative()
-      .children(box("#45475a", "#181825", "#11111b"))
+      .children(box(th().ansi0, th().chrome, th().canvas))
       .cursor_pointer()
       .hover((s) => s.opacity(0.96))
       .on_click(() => {
@@ -111,7 +114,7 @@ export default class Toast extends View {
                     .truncate()
                     .font_family(MONO)
                     .text_size(10)
-                    .text_color("#a6adc8")
+                    .text_color(th().ansi15)
                     .child(p.body ?? ""),
                 ),
               )
@@ -128,7 +131,7 @@ export default class Toast extends View {
                         .tooltip(command)
                         .font_family(MONO)
                         .text_size(10)
-                        .text_color("#a6adc8")
+                        .text_color(th().ansi15)
                         .child(command),
                     )
                     .child(
@@ -138,7 +141,7 @@ export default class Toast extends View {
                         .h(22)
                         .px(6)
                         .items_center()
-                        .children(box("#45475a", "#313244", "#11111b"))
+                        .children(box(th().ansi0, th().raised, th().canvas))
                         .cursor_pointer()
                         .hover((s) => s.text_color("#ffffff"))
                         .on_click((_e, cx) => {
@@ -152,7 +155,7 @@ export default class Toast extends View {
                             .font_family(MONO)
                             .font_bold()
                             .text_size(9)
-                            .text_color(this.copied ? "#a6e3a1" : "#89b4fa")
+                            .text_color(this.copied ? th().ansi2 : th().ansi4)
                             .child(this.copied ? "COPIED" : "COPY"),
                         ),
                     ),

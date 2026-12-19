@@ -1,6 +1,9 @@
 import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, panes, focused, agents, terminals, theme, run, window, keys, setBadge, openOverlay, shared, setShared, home, appHome, exec, checking, readTextFile, writeTextFile, settings, layoutOptions, notify } from "herdr";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 
@@ -332,7 +335,7 @@ export default class WorkspaceStatus extends View {
       .child(label(space?.machine ? "server" : "monitor", space?.machine ?? "This computer"))
       .when(Boolean(currentBranch), el => el.child(label("branch", currentBranch)))
       .child(div().text_color(t.dim).child(`${list.length} ON THE TEAM`))
-      .when(n("working") > 0, el => el.child(pill(t.working ?? "#89b4fa", `${n("working")} typing`)))
+      .when(n("working") > 0, el => el.child(pill(t.working ?? th().ansi4, `${n("working")} typing`)))
       .when(n("blocked") > 0, el => el.child(div().id("needs-you-pill").cursor_pointer().px(4).hover(s => s.bg(t.hover))
         .tooltip("Open the needs-you list")
         .on_click(() => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 340, height: Math.min(440, Math.max(150, 52 + n("blocked") * 56)), props: { needsYou: true } }))
@@ -358,7 +361,7 @@ export default class WorkspaceStatus extends View {
           ? `${enabled} on${running ? `, ${running} running` : ""}${waiting ? ", waiting for you" : ""}${failed ? ", last run failed" : ""}`
           : "Automations: scheduled prompts")
         .on_click(() => run("mod.open", { name: "nerdlab-automations" }))
-        .when(running > 0 || waiting || failed, el => el.child(div().size(5).bg(waiting || failed ? (t.blocked ?? "#e8744f") : (t.working ?? "#89b4fa"))))
+        .when(running > 0 || waiting || failed, el => el.child(div().size(5).bg(waiting || failed ? (t.blocked ?? "#e8744f") : (t.working ?? th().ansi4))))
         .child(running > 0 ? `AUTOMATIONS ${running}` : "AUTOMATIONS"))
       .child(chip(h_flex().id("btn-sleeping"), t)
         .tooltip(sleeping
@@ -397,8 +400,8 @@ export default class WorkspaceStatus extends View {
           const artist = String(spotify.artist ?? "").trim();
           const album = String(spotify.album ?? "").trim();
           const state = spotify.playing ? "Playing" : (String(spotify.status ?? "").trim() || "Paused");
-          const accent = isSpot ? "#a6e3a1" : "#89b4fa";
-          const stateColor = spotify.playing ? accent : "#f9e2af";
+          const accent = isSpot ? th().ansi2 : th().ansi4;
+          const stateColor = spotify.playing ? accent : th().ansi3;
           const track = artist ? `${title} — ${artist}` : title;
           const tip = `${[title, artist, album].filter(Boolean).join(" — ")} · ${state}${isSpot ? "" : ` · ${appName}`} · Click for controls · Right-click for options`;
           return this.musicboxChip(chip(h_flex().gap(6), t))
@@ -414,7 +417,7 @@ export default class WorkspaceStatus extends View {
             .when(Boolean(smtcError), (el) => el.child("MUSICBOX !"))
             .when(!smtcError, (el) => el.child(div().frames(["MUSICBOX", "MUSICBOX.", "MUSICBOX..", "MUSICBOX..."], 420)));
         }
-        const color = (v) => (v > 85 ? "#f38ba8" : v > 60 ? "#f9e2af" : "#89b4fa");
+        const color = (v) => (v > 85 ? th().ansi1 : v > 60 ? th().ansi3 : th().ansi4);
         const tip = `MusicBox: what Windows is playing${smtcError ? ` · Spotify controls unavailable: ${smtcError}` : ""} · Click for controls · Right-click for options`;
         return this.musicboxChip(chip(h_flex().gap(6), t))
           .tooltip(tip)

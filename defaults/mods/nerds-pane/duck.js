@@ -13,7 +13,12 @@
 // Everyone wears a company badge.
 
 import { div } from "gpui-kit";
-import { isCast, castFigure } from "./cutout.js"; // Nerds: cut-out cast
+import { isCast, castFigure } from "./cutout.js";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
+
+import { theme } from "herdr"; // Nerds: cut-out cast
 
 const BODY = "#D97757";   // Claude orange
 const SHADE = "#B5593B";  // claws and legs
@@ -280,7 +285,7 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
     props = motion(sparks, "opacity", { from: 0.2, to: 1, period: 420, easing: "ease-in-out" });
   } else if (rest) {
     if (urging) {
-      const ALARM = "#fab387", DARK = "#181825", BELL = "#f9e2af", LEG = "#b5593b";
+      const ALARM = "#fab387", DARK = th().chrome, BELL = th().ansi3, LEG = "#b5593b";
       const clockBody = [
         rect(-84, 120, 52, 48, ALARM),
         rect(-78, 114, 40, 60, ALARM),
@@ -292,7 +297,7 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
         rect(-82, 96, 10, 6, ALARM),
         rect(-38, 102, 18, 10, BELL),
         rect(-34, 96, 10, 6, ALARM),
-        rect(-62, 100, 12, 8, "#cdd6f4"),
+        rect(-62, 100, 12, 8, th().terminal_foreground),
         rect(-82, 172, 8, 14, LEG),
         rect(-34, 172, 8, 14, LEG),
       ];
@@ -315,8 +320,8 @@ export function duckMood(m, height, { still = false, species = "crab", pace = 1 
       const zzz = motion(
         div().absolute().left(0).top(0).w(px(1)).h(px(1)).children([
           ...z(-72, 84, 16, "#b4befe"),
-          ...z(-52, 54, 22, "#cdd6f4"),
-          ...z(-28, 20, 28, "#89b4fa"),
+          ...z(-52, 54, 22, th().terminal_foreground),
+          ...z(-28, 20, 28, th().ansi4),
         ]),
         "top", { from: px(0), to: px(-16), period: 1800, easing: "ease-out" }
       );

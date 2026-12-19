@@ -3,7 +3,11 @@
 // water cooler, a shelf with the radio and a snake plant (Christmas pines in both corners at Christmas); a striped carpet. Props are SVG cut-outs (office/*.svg, written by
 // scripts/build-office.mjs); what changes with the hour or the work (sky, city, clock hands, the sign) is drawn here.
 import { div, image, svg } from "gpui-kit";
-import { shared } from "herdr"; // NERDLAB: the active style says where the office art lives
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
+
+import { shared, theme } from "herdr"; // NERDLAB: the active style says where the office art lives
 import { ladySpot, LADY_H, catSpot, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, plane, UFO, the lady with the water and the kitten
 import { sunTimes } from "./sun.js"; // NERDLAB: the day's real sunrise and sunset
 
@@ -142,7 +146,7 @@ export function scene(W, H, opts = {}) {
   for (const b of buildings) {
     const k = buildings.indexOf(b), sp = spaceList[k] ?? null, st = sp?.status ?? null;
     L.push(r(b.x, b.y, b.w, b.h, P.city[b.i % 2]));
-    if (sp?.active) L.push(r(b.x, b.y, b.w, 2, "#89b4fa"));
+    if (sp?.active) L.push(r(b.x, b.y, b.w, 2, th().ansi4));
     const cols = Math.max(1, Math.floor((b.w - 2) / 6)), rows = Math.max(1, Math.min(5, Math.floor((b.h - 5) / 9)));
     for (let q = 0; q < rows * cols; q++) {
       const lx = b.x + 2 + (q % cols) * 6, ly = b.y + 5 + Math.floor(q / cols) * 9;
@@ -247,7 +251,7 @@ export function scene(W, H, opts = {}) {
     ...paper(sh.x, sh.y, sh.w, sh.h, "#B07A48", 1),
     pic("radio", rd.x, rd.y, rd.w, rd.h));
   if (opts.music) L.push(...[0, 1].map((i) => div().absolute().left(rd.x + 18 + i * 7).top(rd.y - 14).w(8).h(12)
-    .child(div().absolute().left(0).top(0).text_size(10).text_color("#F9E2AF").child(i ? "♫" : "♪").loop("top", { from: 2, to: -2, period: 900 + i * 300, easing: "ease-in-out" }))
+    .child(div().absolute().left(0).top(0).text_size(10).text_color(th().ansi3).child(i ? "♫" : "♪").loop("top", { from: 2, to: -2, period: 900 + i * 300, easing: "ease-in-out" }))
     .loop("opacity", { from: 0.25, to: 1, period: 1100 + i * 400, easing: "ease-in-out" })));
   if (season !== "xmas") L.push(pic("snake", p2.x, p2.y, p2.w, p2.h));
 
@@ -301,7 +305,7 @@ export function scene(W, H, opts = {}) {
       extra.push(div().id(`${v.id}-fly`).absolute().left(ahead(8)).top(v.pose === "leap" ? -30 : -12).w(8).h(6).transition("top", { duration: 500, easing: "ease-out" })
         .child(div().absolute().left(0).top(0).w(8).h(6).child(wings).loop("top", { from: 0, to: -5, period: 900, easing: "ease-in-out" }).loop("left", { from: 0, to: 3, period: 1300, easing: "ease-in-out" })));
     }
-    if (v.pose === "sleep") extra.push(...[0, 1, 2].map((i) => div().absolute().left((v.dir < 0 ? 2 : 22) + i * 3).top(6 - i * 5).text_size(5 + i).font_bold().text_color("#CDD6F4").child("z")
+    if (v.pose === "sleep") extra.push(...[0, 1, 2].map((i) => div().absolute().left((v.dir < 0 ? 2 : 22) + i * 3).top(6 - i * 5).text_size(5 + i).font_bold().text_color(th().terminal_foreground).child("z")
       .loop("opacity", { from: 0.1, to: 1, period: 1400 + i * 400, easing: "ease-in-out" })));
     const move = v.pose === "leap" ? { from: 0, to: -9, period: 800, easing: "ease-in-out" } : v.pose === "bat" ? { from: 0, to: -1, period: 380, easing: "ease-in-out" }
       : moving ? { from: 0, to: v.pose === "run" ? -2 : -1, period: beat, easing: "ease-in-out" } : null;

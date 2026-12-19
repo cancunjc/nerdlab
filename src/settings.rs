@@ -161,6 +161,31 @@ const PREVIOUS_THEMES: &[(&str, &str)] = &[
   }
 }
 "##),
+    // NERDLAB: the Nerds theme before its colors moved from the layout into the theme (styles own the palette).
+    ("nerds", r##"{
+  "background": "#1e1e2e",
+  "foreground": "#cdd6f4",
+  "selection": "#585b70",
+  "cursor": "#89b4fa",
+  "ansi": [
+    "#45475a",
+    "#f38ba8",
+    "#a6e3a1",
+    "#f9e2af",
+    "#89b4fa",
+    "#f5c2e7",
+    "#94e2d5",
+    "#bac2de",
+    "#585b70",
+    "#f38ba8",
+    "#a6e3a1",
+    "#f9e2af",
+    "#89b4fa",
+    "#f5c2e7",
+    "#94e2d5",
+    "#a6adc8"
+  ]
+}"##),
 ];
 
 pub fn install_themes() {
@@ -172,7 +197,7 @@ pub fn install_themes() {
 
 fn install_theme(path: &std::path::Path, name: &str, text: &str) {
     let previous = PREVIOUS_THEMES.iter().find(|(n, _)| *n == name).map(|(_, s)| *s);
-    if !path.exists() || std::fs::read_to_string(path).ok().as_deref().is_some_and(|s| Some(s) == previous) {
+    if !path.exists() || std::fs::read_to_string(path).ok().is_some_and(|s| previous.is_some_and(|p| s.replace("\r\n", "\n") == p.replace("\r\n", "\n"))) {
         let _ = crate::persist::write_atomic(path, text.as_bytes());
     }
 }
@@ -227,7 +252,7 @@ fn shipped_theme_upgrades_preserve_personal_edits() {
         std::fs::write(&path, previous).unwrap();
         install_theme(&path, name, current);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), current);
-        let edited = previous.replace("#abb2bf", "#abcdef").replace("#c0c0c0", "#abcdef");
+        let edited = previous.replace("#abb2bf", "#abcdef").replace("#c0c0c0", "#abcdef").replace("#1e1e2e", "#abcdef");
         std::fs::write(&path, &edited).unwrap();
         install_theme(&path, name, current);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), edited);

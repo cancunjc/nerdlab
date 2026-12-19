@@ -16,6 +16,10 @@ import AgentMenu from "./agent-menu.js"; // NERDLAB: right-click menu for one ag
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
 import { snapshot, clashes, hire, agentTaskArgv } from "./crew.js";
 import { bootstrapWorktree } from "./worktree-setup.js";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
+
 import { planWalk } from "./walk.js"; // NERDLAB: walks around the other desks to the cooler
 
 // The figure editor, as a dialog; `space` opens it on that space's pick.
@@ -35,10 +39,10 @@ const wakeSleeper = (id) => {
 const openSleepMenu = (sleepId) => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 270, height: 170, props: { agentMenu: true, sleepId } });
 // NERDLAB: the desk tooltip (variant A: taped paper card) with live Resources RAM/CPU.
 const TIP_STATES = {
-  working: { paper: "#fdf3dc", ink: "#2a1a14", accent: "#89b4fa", label: "WORKING" },
+  working: { paper: "#fdf3dc", ink: "#2a1a14", get accent() { return th().ansi4; }, label: "WORKING" },
   blocked: { paper: "#f6b3c2", ink: "#2a0f16", accent: "#e5484d", label: "NEEDS YOU" },
   done: { paper: "#fdf3dc", ink: "#2a1a14", accent: "#46a758", label: "SHIPPED" },
-  idle: { paper: "#cfc6b4", ink: "#5c4b3b", accent: "#a6adc8", label: "ON BREAK" },
+  idle: { paper: "#cfc6b4", ink: "#5c4b3b", get accent() { return th().ansi15; }, label: "ON BREAK" },
   clash: { paper: "#fdf3dc", ink: "#2a1a14", accent: "#f9b84a", label: "CLASH" },
   sleeping: { paper: "#e6ddca", ink: "#5c4b3b", accent: "#cba6f7", label: "SLEEPING" },
 };
@@ -210,7 +214,7 @@ function spaceColor(id, t) {
   const name = (shared("space.colors") ?? {})[id];
   const c = !name ? null : name.startsWith("#") ? name : (SPACE_MARK[name] ?? t[name]);
   if (!/^#[0-9a-f]{6}$/i.test(c ?? "")) return null;
-  const [a, b] = [c, "#cdd6f4"].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const [a, b] = [c, th().terminal_foreground].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
 }
 const INK = "#2a1a14"; // NERDLAB: the desk sheet's ink, as in the cut-out art
@@ -748,7 +752,7 @@ export default class Agents extends View {
     return div()
       .relative()
       .w(200)
-      .children(box("#45475a", "#181825", "#11111b"))
+      .children(box(th().ansi0, th().chrome, th().canvas))
       .child(
         v_flex()
           .relative()
@@ -761,7 +765,7 @@ export default class Agents extends View {
               .pt(2)
               .pb(4)
               .border_b(1)
-              .border_color("#313244")
+              .border_color(th().raised)
               .justify_between()
               .items_center()
               .child(div().font_bold().text_size(10).text_color(t.dim).child("SORT AGENTS"))
@@ -773,10 +777,10 @@ export default class Agents extends View {
                   .items_center()
                   .justify_center()
                   .cursor_pointer()
-                  .children(box("#45475a", "#313244", "#11111b"))
+                  .children(box(th().ansi0, th().raised, th().canvas))
                   .hover((s) => s.text_color("#ffffff"))
                   .on_click(() => closeOverlay(props().overlay))
-                  .child(div().font_family("JetBrains Mono").text_size(8.5).font_bold().text_color("#a6adc8").child("ESC"))
+                  .child(div().font_family("JetBrains Mono").text_size(8.5).font_bold().text_color(th().ansi15).child("ESC"))
               )
           )
           .child(
@@ -793,7 +797,7 @@ export default class Agents extends View {
                     .items_center()
                     .cursor_pointer()
                     .text_color(t.foreground)
-                    .hover((el) => el.bg("#313244"))
+                    .hover((el) => el.bg(th().raised))
                     .on_click(() => {
                       setShared("agents.sort", s.id);
                       closeOverlay(props().overlay);
@@ -838,7 +842,7 @@ export default class Agents extends View {
       .relative()
       .w(340)
       .h(h)
-      .children(box("#45475a", "#181825", "#11111b"))
+      .children(box(th().ansi0, th().chrome, th().canvas))
       .child(
         v_flex()
           .relative()
@@ -852,12 +856,12 @@ export default class Agents extends View {
               .px(6)
               .pb(4)
               .border_b(1)
-              .border_color("#313244")
+              .border_color(th().raised)
               .items_center()
               .justify_between()
               .child(
                 h_flex().gap(6).items_center()
-                  .child(div().font_family(mono).font_bold().text_size(11).text_color("#f9e2af").child("NEEDS YOU"))
+                  .child(div().font_family(mono).font_bold().text_size(11).text_color(th().ansi3).child("NEEDS YOU"))
                   .when(waiting.length > 0, (el) => el.child(div().text_size(9.5).text_color(t.dim).child(`(${waiting.length})`)))
               )
               .child(
@@ -868,10 +872,10 @@ export default class Agents extends View {
                   .items_center()
                   .justify_center()
                   .cursor_pointer()
-                  .children(box("#45475a", "#313244", "#11111b"))
+                  .children(box(th().ansi0, th().raised, th().canvas))
                   .hover((s) => s.text_color("#ffffff"))
                   .on_click(() => closeOverlay(props()?.overlay))
-                  .child(div().text_size(9).font_bold().text_color("#a6adc8").child("ESC"))
+                  .child(div().text_size(9).font_bold().text_color(th().ansi15).child("ESC"))
               )
           )
           .child(
@@ -893,8 +897,8 @@ export default class Agents extends View {
                   .gap(8)
                   .items_center()
                   .cursor_pointer()
-                  .children(box("#313244", "#1e1e2e", "#11111b"))
-                  .hover((s) => s.bg("#313244"))
+                  .children(box(th().raised, th().background, th().canvas))
+                  .hover((s) => s.bg(th().raised))
                   .on_click(() => {
                     run("pane.focus", { pane: a.pane });
                     closeOverlay(props()?.overlay);
@@ -903,7 +907,7 @@ export default class Agents extends View {
                   .child(v_flex().flex_1().min_w(0).gap(1)
                     .child(div().truncate().font_family(mono).font_bold().text_size(11.5).text_color(t.foreground).child(name))
                     .child(div().truncate().font_family(mono).text_size(9.5).text_color(t.muted).child(sub)))
-                  .child(div().flex_none().font_family(mono).font_bold().text_size(12).text_color("#89b4fa").child("→"));
+                  .child(div().flex_none().font_family(mono).font_bold().text_size(12).text_color(th().ansi4).child("→"));
               }))
           )
       );
@@ -1207,7 +1211,7 @@ export default class Agents extends View {
     const text = div().absolute().left(tx).top(B.y + 2).w(tw).h(B.h - 4).overflow_hidden().flex().items_center()
       .font_family("Comic Sans MS").font_bold().text_size(9).text_color(ink);
     const shown = frames.length > 1 ? text.frames(frames.slice(0, 600), 250) : text.child(frames[0] ?? "");
-    const fc = fuel ? (fuel.q <= 10 ? "#f38ba8" : fuel.q <= 25 ? "#f9b84a" : "#a6e3a1") : null;
+    const fc = fuel ? (fuel.q <= 10 ? th().ansi1 : fuel.q <= 25 ? "#f9b84a" : th().ansi2) : null;
     const gauge = fuel ? [
       // five segments, 20% each
       ...Array.from({ length: 5 }, (_, i) => {
@@ -1253,7 +1257,7 @@ export default class Agents extends View {
       .relative()
       .w(340)
       .h(h)
-      .children(box("#45475a", "#181825", "#11111b"))
+      .children(box(th().ansi0, th().chrome, th().canvas))
       .child(
         v_flex()
           .relative()
@@ -1267,12 +1271,12 @@ export default class Agents extends View {
               .px(6)
               .pb(4)
               .border_b(1)
-              .border_color("#313244")
+              .border_color(th().raised)
               .items_center()
               .justify_between()
               .child(
                 h_flex().gap(6).items_center()
-                  .child(div().font_family(mono).font_bold().text_size(11).text_color("#a6e3a1").child("SERVER RACK"))
+                  .child(div().font_family(mono).font_bold().text_size(11).text_color(th().ansi2).child("SERVER RACK"))
                   .when(rows.length > 0, (el) => el.child(div().text_size(9.5).text_color(t.dim).child(`(${total} running)`)))
               )
               .child(
@@ -1283,10 +1287,10 @@ export default class Agents extends View {
                   .items_center()
                   .justify_center()
                   .cursor_pointer()
-                  .children(box("#45475a", "#313244", "#11111b"))
+                  .children(box(th().ansi0, th().raised, th().canvas))
                   .hover((s) => s.text_color("#ffffff"))
                   .on_click(() => closeOverlay(props()?.overlay))
-                  .child(div().text_size(9).font_bold().text_color("#a6adc8").child("ESC"))
+                  .child(div().text_size(9).font_bold().text_color(th().ansi15).child("ESC"))
               )
           )
           .child(
@@ -1299,14 +1303,14 @@ export default class Agents extends View {
               .children(rows.map(({ a, x }) => {
                 const parts = [x.interns.length ? plural(x.interns.length, "sub-agent") : null, x.jobs ? `${plural(x.jobs, "shell job")}${x.long ? ` (${x.long} over a minute)` : ""}` : null].filter(Boolean).join(" · ");
                 return h_flex().id(`wl-${a.address}`).relative().h(52).px(6).gap(8).items_center().cursor_pointer()
-                  .children(box("#313244", "#1e1e2e", "#11111b"))
-                  .hover((st) => st.bg("#313244"))
+                  .children(box(th().raised, th().background, th().canvas))
+                  .hover((st) => st.bg(th().raised))
                   .on_click(() => { run("agent.focus", { terminal: a.address }); closeOverlay(props().overlay); })
                   .child(div().flex_none().child(figureFor(a.space_name, a.status, 34, 0, castSpecies(a, speciesOf(progOf(a))))))
                   .child(v_flex().flex_1().min_w(0).gap(1)
                     .child(div().truncate().font_family(mono).font_bold().text_size(11.5).text_color(t.foreground).child([a.space_name, a.program?.name].filter(Boolean).join(" · ")))
                     .child(div().truncate().font_family(mono).text_size(9.5).text_color(t.muted).child(parts)))
-                  .child(div().flex_none().font_family(mono).font_bold().text_size(12).text_color("#89b4fa").child("→"));
+                  .child(div().flex_none().font_family(mono).font_bold().text_size(12).text_color(th().ansi4).child("→"));
               }))
           )
       );
@@ -1327,7 +1331,7 @@ export default class Agents extends View {
     return div()
       .relative()
       .w(300)
-      .children(box("#45475a", "#181825", "#11111b"))
+      .children(box(th().ansi0, th().chrome, th().canvas))
       .child(
         v_flex()
           .relative()
@@ -1340,12 +1344,12 @@ export default class Agents extends View {
               .px(6)
               .pb(4)
               .border_b(1)
-              .border_color("#313244")
+              .border_color(th().raised)
               .items_center()
               .justify_between()
               .child(
                 h_flex().gap(6).items_center()
-                  .child(div().font_family(mono).font_bold().text_size(11).text_color("#f9e2af").child("TODAY STATS"))
+                  .child(div().font_family(mono).font_bold().text_size(11).text_color(th().ansi3).child("TODAY STATS"))
                   .child(div().text_size(9.5).text_color(t.dim).child(`${day} ${d.day}`))
               )
               .child(
@@ -1356,10 +1360,10 @@ export default class Agents extends View {
                   .items_center()
                   .justify_center()
                   .cursor_pointer()
-                  .children(box("#45475a", "#313244", "#11111b"))
+                  .children(box(th().ansi0, th().raised, th().canvas))
                   .hover((s) => s.text_color("#ffffff"))
                   .on_click(() => closeOverlay(props()?.overlay))
-                  .child(div().text_size(9).font_bold().text_color("#a6adc8").child("ESC"))
+                  .child(div().text_size(9).font_bold().text_color(th().ansi15).child("ESC"))
               )
           )
           .child(
@@ -1822,19 +1826,19 @@ export default class Agents extends View {
     const mono = "JetBrains Mono";
     const s = this.radioStatus;
     const isSpot = s.isSpotify === true || (s.isSpotify === undefined && /spotify/i.test(String(s.app ?? "")));
-    const accent = isSpot ? "#a6e3a1" : "#89b4fa";
+    const accent = isSpot ? th().ansi2 : th().ansi4;
     const appName = String(s.appName ?? (isSpot ? "Spotify" : "Media")).trim() || "Media";
     const title = String(s.title ?? "").trim() || appName;
     const artist = String(s.artist ?? "").trim();
     const playing = Boolean(s.playing);
     const btn = (id, icon, tip, action, primary) => h_flex().id(`radio-${id}`).h(primary ? 22 : 20).w(primary ? 26 : 22).flex_none()
-      .items_center().justify_center().rounded(3).cursor_pointer().bg(primary ? "#313244" : "#181825")
+      .items_center().justify_center().rounded(3).cursor_pointer().bg(primary ? th().raised : th().chrome)
       .tooltip(tip)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => { cx.stop_propagation(); this.radioCommand(action); cx.notify(); })
-      .child(svg(`mods/nerds-music-panel/${icon}.svg`).size(11).text_color(primary ? "#cdd6f4" : "#a6adc8"));
+      .child(svg(`mods/nerds-music-panel/${icon}.svg`).size(11).text_color(primary ? th().terminal_foreground : th().ansi15));
     return v_flex().id("ag-radio-card").absolute().left(Math.max(4, rd.x - 186)).top(Math.max(4, rd.y - 4)).w(178)
-      .p(7).gap(5).bg("#11111bee").border(1).border_color("#45475a").rounded(5)
+      .p(7).gap(5).bg((th().canvas + "ee")).border(1).border_color(th().ansi0).rounded(5)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_hover((on, cx) => {
         if (on) { this.radioHover = true; this.radioHideAt = 0; }
@@ -1844,8 +1848,8 @@ export default class Agents extends View {
       .child(h_flex().w_full().gap(7).items_center()
         .when(Boolean(s.cover), (el) => el.child(image(s.cover).w(26).h(26).rounded(3).flex_none()))
         .child(v_flex().flex_1().min_w(0).gap(1)
-          .child(div().font_family(mono).font_bold().text_size(10).text_color("#cdd6f4").truncate().child(title))
-          .child(div().font_family(mono).text_size(8.5).text_color("#a6adc8").truncate().child(artist || appName))
+          .child(div().font_family(mono).font_bold().text_size(10).text_color(th().terminal_foreground).truncate().child(title))
+          .child(div().font_family(mono).text_size(8.5).text_color(th().ansi15).truncate().child(artist || appName))
           .child(div().font_family(mono).text_size(7.5).text_color(accent).truncate()
             .child(`${playing ? "PLAYING" : String(s.status ?? "PAUSED").toUpperCase()} · ${appName.toUpperCase()}`))))
       .child(h_flex().w_full().items_center().justify_center().gap(8)
@@ -2273,7 +2277,7 @@ export default class Agents extends View {
             .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(`sleeping · ${sleptFor}`))));
         const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), lamp: evening, laptop: true, span: Math.max(petW + 22, cellW - 2), sheet, sheetH });
         const below = Math.round(sheetH - 9.8 * deskK);
-        const zs = [0, 1, 2].map((i) => div().absolute().left(Math.round(petW * 0.64) + i * Math.max(4, kk(5))).top(-Math.round(PET * (0.15 + i * 0.08))).text_size(Math.max(7, Math.round(PET * (0.14 + i * 0.04)))).font_family("Comic Sans MS").font_bold().text_color("#a6adc8").child("z")
+        const zs = [0, 1, 2].map((i) => div().absolute().left(Math.round(petW * 0.64) + i * Math.max(4, kk(5))).top(-Math.round(PET * (0.15 + i * 0.08))).text_size(Math.max(7, Math.round(PET * (0.14 + i * 0.04)))).font_family("Comic Sans MS").font_bold().text_color(th().ansi15).child("z")
           .loop("opacity", { from: 0.25, to: 0.95, period: 1500 + i * 450, easing: "ease-in-out" }));
         const seat = div().relative().w(petW).h(Math.round(PET * 1.23)).child(furniture.chair).children(zs).child(furniture.desk);
         const freed = fmtFreed(r.memory);
@@ -2331,7 +2335,7 @@ export default class Agents extends View {
       const space = a.space_name ?? "";
       const named = text === space ? a.program?.name || label(a) : text;
       const hinted = this.hint?.addr === a.address;
-      const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? ["#f9e2af", INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
+      const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? [th().ansi3, INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
       const sheet = v_flex().size_full().border(1).border_color(INK).bg(paper).px(4).pt(3).pb(3).gap(1).font_family("Comic Sans MS").text_color(ink)
         .child(h_flex().h(11).flex_none().items_center().text_size(8.5).font_bold()
           .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(space.toUpperCase())))
@@ -2375,7 +2379,7 @@ export default class Agents extends View {
           .when(this.drag?.addr !== a.address, (el) => el.transition("left", wms).transition("top", wms))
           .child(figureFor(a.space_name, out ? "idle" : isNudged ? "done" : a.status, PET, unseen, `${castSpecies(a, speciesOf(progOf(a)))}:${flags.join(":")}`, pace)))
         // Shipped: pixel confetti rains over the desk until someone looks at it.
-        .when(a.status === "done", (el) => el.children([["#f9e2af", 0.10, 900], ["#f38ba8", 0.22, 1300], ["#a6e3a1", 0.34, 1000], ["#89b4fa", 0.46, 1500], ["#cba6f7", 0.58, 1100], ["#fab387", 0.70, 1400], ["#94e2d5", 0.82, 950]]
+        .when(a.status === "done", (el) => el.children([[th().ansi3, 0.10, 900], [th().ansi1, 0.22, 1300], [th().ansi2, 0.34, 1000], [th().ansi4, 0.46, 1500], ["#cba6f7", 0.58, 1100], ["#fab387", 0.70, 1400], [th().ansi6, 0.82, 950]]
           .map(([c, fx0, p], j) => div().absolute().left(petW * fx0).top(-20).w(4).h(4).bg(c).loop("top", { from: -22 - (j % 3) * 6, to: PET * 0.55, period: p, easing: "linear" }))))
         // The paper desk, in front of the character.
         .child(furniture.desk)
@@ -2383,7 +2387,7 @@ export default class Agents extends View {
         .when(act.jobs > 0, (el) => {
           const rackTop = PET * 0.3, rackH = PET * 0.66, fit = Math.max(1, Math.floor((rackH - kk(4)) / kk(5)));
           const leds = Array.from({ length: Math.min(act.jobs, fit) }, (_, i) => div().absolute().left(kk(2)).top(kk(3) + i * kk(5)).w(kk(5)).h(Math.max(2, kk(3))).rounded(1)
-            .bg(i < act.long ? "#f9b84a" : "#a6e3a1").loop("opacity", { from: 0.3, to: 1, period: 360 + ((i * 137) % 420), easing: "linear" }));
+            .bg(i < act.long ? "#f9b84a" : th().ansi2).loop("opacity", { from: 0.3, to: 1, period: 360 + ((i * 137) % 420), easing: "linear" }));
           return el.child(div().absolute().left(petW + kk(5)).top(rackTop).w(kk(9)).h(rackH).rounded(2).bg("#2B2F48").border_1().border_color("#4A4F6E")
             .child(div().absolute().left(kk(2)).top(rackH - kk(4)).w(kk(5)).h(kk(1)).bg("#4A4F6E"))
             .children(leds));
@@ -2414,7 +2418,7 @@ export default class Agents extends View {
           };
           return el.children(Array.from({ length: shown }, (_, i) => bot(i)))
             .when(extra > 0, (e2) => e2.child(div().absolute().left(x1 + ru(4)).top(floor + ru(3)).px(2).rounded(3)
-              .bg("#0f111acc").text_size(Math.max(8, kk(9))).text_color("#cdd6f4").child(`+${extra}`)));
+              .bg("#0f111acc").text_size(Math.max(8, kk(9))).text_color(th().terminal_foreground).child(`+${extra}`)));
         })
         // Interns on top of the desk, one tiny pet per running sub-agent (three at most, then "+N").
         .when(act.interns.length > 0, (el) => {
@@ -2429,10 +2433,10 @@ export default class Agents extends View {
                 .child(glow(Math.round(ih * 2.2), "#FFD84D40")).child(glow(Math.round(ih * 1.6), "#FFD84D70")).child(glow(Math.round(ih * 1.15), "#FFD84DB0")))
               .child(duckMood(mood(it.status, 0), ih, { species: it.species }))))
             .when(extra > 0, (e2) => e2.child(div().absolute().left(kk(2) + shown.length * step + Math.round(iw * 0.45)).top(top + Math.round(ih * 0.3)).px(3).rounded(3)
-              .bg("#0f111acc").text_size(Math.max(8, kk(9))).text_color("#cdd6f4").child(`+${extra}`)));
+              .bg("#0f111acc").text_size(Math.max(8, kk(9))).text_color(th().terminal_foreground).child(`+${extra}`)));
         })
         .when(a.status === "done", (el) => el.child(div().id(`settle-${a.address}`).absolute().left(-kk(3)).top(-kk(13)).w(kk(13)).h(kk(13))
-          .bg("#a6e3a1").flex().items_center().justify_center().cursor_pointer()
+          .bg(th().ansi2).flex().items_center().justify_center().cursor_pointer()
           .tooltip("Settle: this staff clocks out until their next task")
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
           .on_click((_e, cx) => {
@@ -2553,8 +2557,8 @@ export default class Agents extends View {
         const rd = sceneLayout(sz.width, sz.height).radio;
         return el.child(this.radioCard(t, rd));
       })
-      .when(deskList.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
-      .when(deskList.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color("#313244").text_size(12).text_color("#a6e3a1").child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
+      .when(deskList.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color(th().raised).text_size(12).text_color("#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
+      .when(deskList.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color(th().raised).text_size(12).text_color(th().ansi2).child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
       .children(links)
       .children((() => {
         const front = this.drag?.moved ? this.drag.addr : outAddr;
@@ -2569,17 +2573,17 @@ export default class Agents extends View {
         const s = (36 * deskK) / CAT_W, cw = CAT_W * s, ch = CAT_H * s;
         const x = p.x - petW / 2 + deskX0 + 80 * deskK, y = p.y - PET * 0.5 + PET * 0.817 - ch + 2 * s;
         return [div().absolute().left(x).top(y).w(cw).h(ch).child(image(`${shared("nerds.style")?.assets?.office ?? "mods/nerds-agents/office"}/cat-sleep-${v.dir < 0 ? "l" : "r"}.svg`).absolute().left(0).top(0).w(cw).h(ch))
-          .children([0, 1, 2].map((i) => div().absolute().left(cw * 0.6 + i * 3).top(-2 - i * 5).text_size(5 + i).font_bold().text_color("#CDD6F4").child("z")
+          .children([0, 1, 2].map((i) => div().absolute().left(cw * 0.6 + i * 3).top(-2 - i * 5).text_size(5 + i).font_bold().text_color(th().terminal_foreground).child("z")
             .loop("opacity", { from: 0.1, to: 1, period: 1400 + i * 400, easing: "ease-in-out" })))];
       }))
       // NERDLAB: on the floor under the desks and drawn over them (at the wall the first row of desks hid it).
-      .when(hidden > 0, (el) => el.child(div().absolute().right(8).bottom(6).px(8).py(3).bg("#11111bdd").border_1().border_color("#45475a").text_size(11).text_color("#cdd6f4").child(`+${hidden} more · narrow the panel to list all`)))
+      .when(hidden > 0, (el) => el.child(div().absolute().right(8).bottom(6).px(8).py(3).bg((th().canvas + "dd")).border_1().border_color(th().ansi0).text_size(11).text_color(th().terminal_foreground).child(`+${hidden} more · narrow the panel to list all`)))
       .when(Boolean(this.notice), (el) => {
-        const box = v_flex().id("oc-notice").absolute().left(8).right(8).top(horizon + 6).px(8).py(6).gap(6).bg("#11111bee").border_1().border_color("#89b4fa").text_size(11).text_color("#cdd6f4")
+        const box = v_flex().id("oc-notice").absolute().left(8).right(8).top(horizon + 6).px(8).py(6).gap(6).bg((th().canvas + "ee")).border_1().border_color(th().ansi4).text_size(11).text_color(th().terminal_foreground)
           .on_mouse_down("left", (_e, cx) => cx.stop_propagation());
         return el.child(box.cursor_pointer().on_click((_e, cx) => { this.notice = null; cx.notify(); }).child(this.notice));
       })
-      .when(settledCount > 0, (el) => el.child(div().id("settled-undo").absolute().right(8).top(this.notice ? horizon + 84 : horizon + 6).px(8).py(3).bg("#11111bdd").border_1().border_color("#45475a").text_size(11).text_color("#a6e3a1").cursor_pointer()
+      .when(settledCount > 0, (el) => el.child(div().id("settled-undo").absolute().right(8).top(this.notice ? horizon + 84 : horizon + 6).px(8).py(3).bg((th().canvas + "dd")).border_1().border_color(th().ansi0).text_size(11).text_color(th().ansi2).cursor_pointer()
         .tooltip("Bring settled staff back on every floor")
         .on_click((_e, cx) => { this.settled.clear(); try { localStorage.removeItem("settled"); } catch { /* storage disabled: next render retries */ } cx.notify(); })
         .child(`✓ ${settledCount} settled`)))
@@ -2608,14 +2612,14 @@ export default class Agents extends View {
         .flex_none()
         .cursor_pointer()
         .border_1()
-        .border_color(allSpaces ? "#89b4fa" : "#00000000")
-        .bg(allSpaces ? "#89b4fa22" : "#00000000")
-        .hover((s) => s.bg(allSpaces ? "#89b4fa33" : "#313244"))
+        .border_color(allSpaces ? th().ansi4 : "#00000000")
+        .bg(allSpaces ? (th().ansi4 + "22") : "#00000000")
+        .hover((s) => s.bg(allSpaces ? (th().ansi4 + "33") : th().raised))
         .tooltip(tip)
         .on_click(toggleAllSpaces)
         .child(div().relative().w(iconSize).h(iconSize).flex_none().children(
           cells.map(([x, y], idx) =>
-            div().absolute().left(x).top(y).w(cell).h(cell).bg(allSpaces ? "#89b4fa" : idx === 0 ? "#a6adc8" : "#585b70")),
+            div().absolute().left(x).top(y).w(cell).h(cell).bg(allSpaces ? th().ansi4 : idx === 0 ? th().ansi15 : th().ansi8)),
         ));
     };
 
@@ -2631,23 +2635,23 @@ export default class Agents extends View {
       .when(Boolean(linkedSessions), (el) => el.child(linkedSessions))
       .when(!collapsed, (el) =>
         el.child(div().px(10).pt(10).pb(2).flex_none().child(
-          div().relative().h(30).w_full().child(div().absolute().left(2).right(2).bottom(-2).h(2).bg("#11111b"))
-            .children(frame("#45475a", "#181825"))
+          div().relative().h(30).w_full().child(div().absolute().left(2).right(2).bottom(-2).h(2).bg(th().canvas))
+            .children(frame(th().ansi0, th().chrome))
             .child(h_flex().size_full().px(8).gap(6).items_center().justify_between()
               .child(h_flex().min_w(0).gap(6).items_center()
-                .child(div().min_w(0).truncate().font_family(mono).font_bold().text_size(10).text_color("#89b4fa").child(allSpaces ? `ALL SPACES · ${list.length}` : "ENGINEERING FLOOR")))
+                .child(div().min_w(0).truncate().font_family(mono).font_bold().text_size(10).text_color(th().ansi4).child(allSpaces ? `ALL SPACES · ${list.length}` : "ENGINEERING FLOOR")))
               .child(h_flex().gap(7).items_center().flex_none()
                 .when(blockedAll.length > 0, (el) => el.child(div().id("ag-needs-you").relative().w(14).h(14).flex_none().cursor_pointer()
                   .tooltip(`${blockedAll.length} ${blockedAll.length === 1 ? "agent needs" : "agents need"} you · open the list`)
                   .on_click(() => this.openNeedsYou())
-                  .children([[6, 0, 2, 1], [4, 1, 6, 1], [3, 2, 8, 1], [2, 3, 10, 7], [1, 10, 12, 2], [0, 12, 14, 1], [5, 13, 4, 1], [6, 14, 2, 1]].map(([x, y, w, h]) => div().absolute().left(x).top(y).w(w).h(h).bg("#f9e2af")))
-                  .child(div().absolute().right(-5).top(-5).min_w(10).h(10).px(2).border_1().border_color("#11111b").bg("#f38ba8").flex().items_center().justify_center().text_size(7.5).font_bold().text_color("#11111b").child(String(blockedAll.length)))))
+                  .children([[6, 0, 2, 1], [4, 1, 6, 1], [3, 2, 8, 1], [2, 3, 10, 7], [1, 10, 12, 2], [0, 12, 14, 1], [5, 13, 4, 1], [6, 14, 2, 1]].map(([x, y, w, h]) => div().absolute().left(x).top(y).w(w).h(h).bg(th().ansi3)))
+                  .child(div().absolute().right(-5).top(-5).min_w(10).h(10).px(2).border_1().border_color(th().canvas).bg(th().ansi1).flex().items_center().justify_center().text_size(7.5).font_bold().text_color(th().canvas).child(String(blockedAll.length)))))
                 .when(Boolean(this.fileError), (el) => el.child(div().id("ag-file-error").text_size(11).font_bold().text_color(t.blocked)
                   .tooltip(`${this.fileError}. Using the last good figures.`).child("!")))
                 .child(div().id("ag-hire").relative().w(14).h(14).flex_none().cursor_pointer()
                   .tooltip("Hire staff: a new agent in its own git worktree")
                   .on_click((_e, cx) => this.openHire(cx))
-                  .children([[5, 1, 4, 12], [1, 5, 12, 4]].map(([x, y, w, h]) => div().absolute().left(x).top(y).w(w).h(h).bg(this.hiring.open ? "#f9e2af" : "#89b4fa"))))
+                  .children([[5, 1, 4, 12], [1, 5, 12, 4]].map(([x, y, w, h]) => div().absolute().left(x).top(y).w(w).h(h).bg(this.hiring.open ? th().ansi3 : th().ansi4))))
                 .child(allSpacesToggle("ag-all-spaces", 12, allSpaces ? "All spaces: ON (showing every floor) · click for active space" : "All spaces: OFF (active floor only) · click to show all spaces"))
                 .child(div()
                   .id("ag-figures")
@@ -2670,26 +2674,26 @@ export default class Agents extends View {
       )
       .when(!collapsed && this.hiring.open, (el) => {
         const h = this.hiring;
-        const box = (state) => div().w_full().h(26).px(8).flex().items_center().bg("#181825").border_1().border_color("#45475a")
+        const box = (state) => div().w_full().h(26).px(8).flex().items_center().bg(th().chrome).border_1().border_color(th().ansi0)
           .child(Input.new(state).h_full().w_full().text_size(11.5).font_family(mono).text_color(t.foreground));
         const btn = (id, text, fill, ink, act) => div().id(id).px(10).h(24).flex().items_center().cursor_pointer().bg(fill).text_size(10.5).font_family(mono).font_bold().text_color(ink).on_click(act).child(text);
-        return el.child(div().relative().mx(10).mt(8).flex_none().children(frame("#89b4fa", "#11111b"))
+        return el.child(div().relative().mx(10).mt(8).flex_none().children(frame(th().ansi4, th().canvas))
           .child(v_flex().px(12).py(10).gap(6)
-            .child(div().font_family(mono).font_bold().text_size(10).text_color("#89b4fa").child("HIRE STAFF · NEW WORKTREE"))
+            .child(div().font_family(mono).font_bold().text_size(10).text_color(th().ansi4).child("HIRE STAFF · NEW WORKTREE"))
             .child(box(this.ticketInput))
             .child(box(this.repoInput))
             .child(h_flex().gap(4).flex_wrap().children(["claude", "codex", "opencode", "agy", "hermes"].map((pg) => div().id(`hire-${pg}`).px(8).h(22).flex().items_center().cursor_pointer().border_1()
-              .border_color(h.program === pg ? "#89b4fa" : "#45475a").bg(h.program === pg ? "#89b4fa22" : "#181825").text_size(10.5).font_family(mono).text_color(h.program === pg ? "#89b4fa" : "#a6adc8")
+              .border_color(h.program === pg ? th().ansi4 : th().ansi0).bg(h.program === pg ? (th().ansi4 + "22") : th().chrome).text_size(10.5).font_family(mono).text_color(h.program === pg ? th().ansi4 : th().ansi15)
               .on_click((_e, cx) => { h.program = pg; cx.notify(); }).child(pg))))
             .when(Boolean(h.error), (e2) => e2.child(div().text_size(10.5).text_color("#ff5370").child(h.error)))
-            .child(h_flex().gap(6).child(btn("hire-go", h.busy ? "Creating..." : "Hire", "#89b4fa", "#11111b", (_e, cx) => this.doHire(cx)))
-              .child(btn("hire-cancel", "Cancel", "#313244", "#cdd6f4", (_e, cx) => this.openHire(cx))))));
+            .child(h_flex().gap(6).child(btn("hire-go", h.busy ? "Creating..." : "Hire", th().ansi4, th().canvas, (_e, cx) => this.doHire(cx)))
+              .child(btn("hire-cancel", "Cancel", th().raised, th().terminal_foreground, (_e, cx) => this.openHire(cx))))));
       })
       .when(!collapsed, (el) => el.child(div().id("staff-search").relative().mx(10).mt(4).mb(8).h(32).flex_none()
-        .child(div().absolute().left(2).right(2).bottom(-2).h(2).bg("#11111b"))
-        .children(frame(this.typing ? "#89b4fa" : "#45475a", "#11111b"))
+        .child(div().absolute().left(2).right(2).bottom(-2).h(2).bg(th().canvas))
+        .children(frame(this.typing ? th().ansi4 : th().ansi0, th().canvas))
         .child(h_flex().size_full().px(10).gap(8).items_center()
-          .child(magnifier(this.typing ? "#89b4fa" : "#7f849c"))
+          .child(magnifier(this.typing ? th().ansi4 : "#7f849c"))
           .child(div().flex_1().min_w(0).h_full().flex().items_center().cursor_text().on_mouse_down("left", (_e, cx) => cx.stop_propagation())
             .child(Input.new(this.searchInput).h_full().text_size(12).font_family(mono).text_color(t.foreground)))
           .when(Boolean(q), (e2) => e2
@@ -2697,7 +2701,7 @@ export default class Agents extends View {
             .child(div().id("staff-clear").flex_none().px(4).text_size(14).font_family(mono).text_color(t.dim).cursor_pointer().hover((s) => s.text_color(t.foreground))
               .on_click((_e, cx) => { this.searchInput.set_value(""); this.query = ""; cx.notify(); }).child("×"))))))
       .child(collapsed ? v_flex().id("ag-list").flex_1().min_h(0).px(0).overflow_y_scrollbar().mode("always").children(rows) : farm)
-      .when(collapsed && settledCount > 0, (el) => el.child(h_flex().h(22).px(6).items_center().child(div().id("settled-undo-rail").px(6).h(17).flex().items_center().border_1().border_color("#a6e3a155").bg("#a6e3a122").text_size(10).text_color("#a6e3a1").cursor_pointer()
+      .when(collapsed && settledCount > 0, (el) => el.child(h_flex().h(22).px(6).items_center().child(div().id("settled-undo-rail").px(6).h(17).flex().items_center().border_1().border_color((th().ansi2 + "55")).bg((th().ansi2 + "22")).text_size(10).text_color(th().ansi2).cursor_pointer()
         .tooltip("Bring settled staff back on every floor")
         .on_click((_e, cx) => { this.settled.clear(); try { localStorage.removeItem("settled"); } catch { /* storage disabled: next render retries */ } cx.notify(); })
         .child(`✓ ${settledCount} settled`))))

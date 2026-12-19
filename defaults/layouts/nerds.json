@@ -531,19 +531,6 @@
   ],
   "background": "#11111b",
   "padding": 8,
-  "colors": {
-    "accent": "#E86A24",
-    "chrome": "#181825",
-    "canvas": "#11111b",
-    "background": "#1e1e2e",
-    "surface": "#262637",
-    "raised": "#313244",
-    "border": "#ffffff14",
-    "hover": "#ffffff10",
-    "selected": "#ffffff14",
-    "working": "#E86A24",
-    "cursor": "#E86A24"
-  },
   "terminal_padding": [
     16,
     14

@@ -1,6 +1,9 @@
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { run, props, closeOverlay, keys, appHome, readTextFile, checking } from "herdr";
+import { run, props, closeOverlay, keys, appHome, readTextFile, checking, theme } from "herdr";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 
@@ -243,7 +246,7 @@ export default class CompanyHotkeys extends View {
       .size_full()
       .min_h(0)
       .relative()
-      .children(box("#45475a", "#181825", "#11111b"))
+      .children(box(th().ansi0, th().chrome, th().canvas))
       .child(
         v_flex()
           .relative()
@@ -260,29 +263,29 @@ export default class CompanyHotkeys extends View {
               .items_center()
               .justify_between()
               .border_b(1)
-              .border_color("#313244")
+              .border_color(th().raised)
               .child(
                 h_flex()
                   .gap(8)
                   .items_center()
-                  .child(svg("mods/nerds-brand/keyboard.svg").size(15).text_color("#89b4fa"))
+                  .child(svg("mods/nerds-brand/keyboard.svg").size(15).text_color(th().ansi4))
                   .child(
                     div()
                       .text_size(12)
                       .font_bold()
-                      .text_color("#cdd6f4")
+                      .text_color(th().terminal_foreground)
                       .child("HOTKEYS REFERENCE"),
                   )
                   .child(
                     div()
                       .px(5)
                       .py(1)
-                      .bg("#89b4fa18")
+                      .bg((th().ansi4 + "18"))
                       .border_1()
-                      .border_color("#89b4fa44")
+                      .border_color((th().ansi4 + "44"))
                       .text_size(9)
                       .font_bold()
-                      .text_color("#89b4fa")
+                      .text_color(th().ansi4)
                       .child(query ? `${shown} / ${total}` : `${total} KEYS`),
                   ),
               )
@@ -295,7 +298,7 @@ export default class CompanyHotkeys extends View {
                   .items_center()
                   .justify_center()
                   .cursor_pointer()
-                  .children(box("#45475a", "#313244", "#11111b"))
+                  .children(box(th().ansi0, th().raised, th().canvas))
                   .hover((s) => s.text_color("#ffffff"))
                   .on_click((_e, _cx) => this.closeModal())
                   .child(
@@ -303,7 +306,7 @@ export default class CompanyHotkeys extends View {
                       .font_family(MONO)
                       .text_size(9.5)
                       .font_bold()
-                      .text_color("#a6adc8")
+                      .text_color(th().ansi15)
                       .child("ESC"),
                   ),
               ),
@@ -318,8 +321,8 @@ export default class CompanyHotkeys extends View {
                   .h(26)
                   .px(8)
                   .border_1()
-                  .border_color("#313244")
-                  .bg("#11111b")
+                  .border_color(th().raised)
+                  .bg(th().canvas)
                   .child(
                     div().size_full().on_key_down((e, cx) => {
                       if (e.key === "escape") {
@@ -330,7 +333,7 @@ export default class CompanyHotkeys extends View {
                       Input.new(this.search)
                         .h_full()
                         .text_size(11)
-                        .text_color("#cdd6f4"),
+                        .text_color(th().terminal_foreground),
                     ),
                   ),
               ),
@@ -354,21 +357,21 @@ export default class CompanyHotkeys extends View {
                     .gap(5)
                     .bg("#14141e")
                     .border_1()
-                    .border_color("#262637")
+                    .border_color(th().surface)
                     .child(
                       h_flex()
                         .px(8)
                         .py(3)
-                        .bg("#1e1e2e")
+                        .bg(th().background)
                         .border_1()
-                        .border_color("#313244")
+                        .border_color(th().raised)
                         .items_center()
                         .child(
                           div()
                             .font_bold()
                             .font_family(MONO)
                             .text_size(10)
-                            .text_color("#89b4fa")
+                            .text_color(th().ansi4)
                             .child(`-- ${cat.category.toUpperCase()} --`),
                         ),
                     )
@@ -383,9 +386,9 @@ export default class CompanyHotkeys extends View {
                               .id(`hotkey-row-${catIdx}-${itemIdx}`)
                               .px(8)
                               .py(4)
-                              .bg("#181825")
+                              .bg(th().chrome)
                               .border_1()
-                              .border_color("#262637")
+                              .border_color(th().surface)
                               .items_center()
                               .justify_between()
                               .hover((s) => s.bg("#222334").border_color("#3b3e5b"))
@@ -399,7 +402,7 @@ export default class CompanyHotkeys extends View {
                                       .font_family(MONO)
                                       .text_size(11)
                                       .font_bold()
-                                      .text_color("#cdd6f4")
+                                      .text_color(th().terminal_foreground)
                                       .child(item.name),
                                   )
                                   .child(
@@ -421,20 +424,20 @@ export default class CompanyHotkeys extends View {
                                           div()
                                             .px(6)
                                             .py(1.5)
-                                            .bg("#11111b")
+                                            .bg(th().canvas)
                                             .border_1()
-                                            .border_color("#45475a")
+                                            .border_color(th().ansi0)
                                             .text_size(9)
                                             .font_bold()
                                             .font_family(MONO)
-                                            .text_color("#89b4fa")
+                                            .text_color(th().ansi4)
                                             .child(label),
                                         )
                                       : [
                                           div()
                                             .font_family(MONO)
                                             .text_size(11)
-                                            .text_color("#585b70")
+                                            .text_color(th().ansi8)
                                             .child("-"),
                                         ],
                                   ),
@@ -452,7 +455,7 @@ export default class CompanyHotkeys extends View {
               .items_center()
               .justify_between()
               .border_t(1)
-              .border_color("#313244")
+              .border_color(th().raised)
               .font_family(MONO)
               .text_size(9)
               .text_color("#6c7086")

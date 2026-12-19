@@ -5,6 +5,9 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { theme, shared, setShared, layout, appHome, home, exec, readTextFile, writeTextFile, window, checking, props, run, closeOverlay, notify, openOverlay, settings, layoutOptions } from "herdr";
+// NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
+let _themeNow = null;
+const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
 const MONO = "JetBrains Mono, Menlo, monospace";
 const BARS_KEY = "nerds.spectrum";
@@ -12,7 +15,7 @@ const HIDDEN_KEY = "nerds.musicbox.hidden";
 const NOTIFY_KEY = "nerds.musicbox.notifyTrack";
 const FRAME_MS = 40;
 const STATUS_MS = 250;
-const BAR_COLORS = ["#89b4fa", "#f9e2af", "#f38ba8"];
+const BAR_COLORS = { get 0() { return th().ansi4; }, get 1() { return th().ansi3; }, get 2() { return th().ansi1; } };
 // Wide: Spotify with art/controls or just bars. Rail: compact cover + play/pause or just bars.
 const HEIGHT = { wide: { spotify: 148, cover: 126, bars: 64 }, narrow: { spotify: 96, bars: 60 } };
 const isSpotifyStatus = (s) => s?.isSpotify === true || (s?.isSpotify === undefined && /spotify/i.test(String(s?.app ?? "")));
@@ -292,14 +295,14 @@ export default class MusicBoxSidebar extends View {
     return Math.min(cells, Math.max(1, Math.ceil(Math.pow(x / 100, 0.45) * cells)));
   }
 
-  greenBars(maxH, count, accent = "#a6e3a1") {
+  greenBars(maxH, count, accent = th().ansi2) {
     const values = Array.isArray(this.bars) && this.bars.length ? this.bars : Array(count).fill(0);
     const shown = Array.from({ length: count }, (_, i) => {
       const idx = Math.min(values.length - 1, Math.round((i / Math.max(1, count - 1)) * (values.length - 1)));
       return values[idx] ?? 0;
     });
     const levels = 4;
-    const top = accent === "#a6e3a1" ? "#c9f5c0" : "#b9cdff";
+    const top = accent === th().ansi2 ? "#c9f5c0" : "#b9cdff";
     return h_flex().h(maxH).gap(2).items_end()
       .children(shown.map((v) => {
         const lit = this.greenLevel(v, levels);
@@ -313,10 +316,10 @@ export default class MusicBoxSidebar extends View {
       }));
   }
 
-  greenEqualizer(accent = "#a6e3a1") {
+  greenEqualizer(accent = th().ansi2) {
     const count = 24, cells = 4, cellH = 4;
     const values = Array.isArray(this.bars) && this.bars.length ? this.bars : Array(count).fill(0);
-    const top = accent === "#a6e3a1" ? "#c9f5c0" : "#b9cdff";
+    const top = accent === th().ansi2 ? "#c9f5c0" : "#b9cdff";
     return h_flex().w_full().h(cells * cellH + (cells - 1)).gap(2).items_end()
       .children(values.map((v) => {
         const lit = this.greenLevel(v, cells);
@@ -337,8 +340,8 @@ export default class MusicBoxSidebar extends View {
     const artist = String(status.artist ?? "").trim();
     const album = String(status.album ?? "").trim();
     const state = status.playing ? "Playing" : (String(status.status ?? "").trim() || "Paused");
-    const accent = isSpotify ? "#a6e3a1" : "#89b4fa";
-    const stateColor = status.playing ? accent : "#f9e2af";
+    const accent = isSpotify ? th().ansi2 : th().ansi4;
+    const stateColor = status.playing ? accent : th().ansi3;
     const label = isSpotify ? "SPOTIFY" : appName.toUpperCase();
     const tip = `${[title, artist, album].filter(Boolean).join(" — ")} · ${state}${isSpotify ? "" : ` · ${appName}`}`;
     return { title, artist, album, state, accent, stateColor, label, tip, isSpotify, appName };
@@ -532,7 +535,7 @@ export default class MusicBoxSidebar extends View {
       this.flushVolume();
     };
     return v_flex().id("musicbox-volume").size_full().bg(t.popover).border(1).border_color(t.surface).rounded(8).p(8).gap(5).items_center()
-      .child(div().font_family(MONO).font_bold().text_size(8.5).text_color(muted ? t.dim : "#a6e3a1").child(muted ? "MUTE" : `${volume}%`))
+      .child(div().font_family(MONO).font_bold().text_size(8.5).text_color(muted ? t.dim : th().ansi2).child(muted ? "MUTE" : `${volume}%`))
       .child(h_flex().id("mbv-bar").relative().w(26).h(110).items_center().justify_center().cursor_pointer().tooltip(`Spotify volume: ${volume}%`)
         .on_mouse_down("left", (e, c) => {
           c.stop_propagation();
@@ -547,7 +550,7 @@ export default class MusicBoxSidebar extends View {
         .on_window_mouse_up("left", (_e, c) => { dropVolume(); c.notify(); })
         .on_size_change((size) => { this.volumeHeight = size.height; })
         .child(v_flex().relative().w(14).h_full().bg(t.raised).rounded(3).overflow_hidden().justify_end()
-          .child(div().w_full().h(`${pct}%`).bg(muted ? t.dim : "#a6e3a1"))))
+          .child(div().w_full().h(`${pct}%`).bg(muted ? t.dim : th().ansi2))))
       .child(h_flex().id("mbv-mute").size(20).flex_none().items_center().justify_center().rounded(3).cursor_pointer()
         .hover((s) => s.bg(t.hover)).tooltip(muted ? "Unmute Spotify" : "Mute Spotify")
         .on_mouse_down("left", (_e, c) => c.stop_propagation())
