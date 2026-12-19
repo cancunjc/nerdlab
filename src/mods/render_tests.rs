@@ -134,19 +134,11 @@ struct Calls {
     shared: BTreeMap<String, Value>,
 }
 
-fn updates(app: &str, core: &str) -> Value {
+fn updates(_app: &str, core: &str) -> Value {
     json!({
-        "app": {
-            "version": "0.1.0",
-            "updates": app != "source",
-            "ready": (app == "ready").then_some("0.1.1"),
-            "available": matches!(app, "available" | "downloading" | "failed").then_some("0.1.1"),
-            "downloading": app == "downloading",
-            "error": (app == "failed").then_some("offline"),
-        },
+        "app": { "version": "1.0.0" },
+        "notes": [],
         "core": {"version":"0.1.5", "ready":(core == "ready").then_some("0.1.6"), "managed":(core == "managed").then_some("homebrew"), "error":(core == "error").then_some("offline"), "updating":core == "updating"},
-        "mode": "auto", "off_because": null, "check_failed": false,
-        "checked":1700000000, "checks":app != "source", "checking":false
     })
 }
 
@@ -165,7 +157,6 @@ fn fixture(populated: bool, props: Value, update: Value) -> BTreeMap<String, Val
         ("settings".into(), serde_json::to_value(crate::settings::Settings::default()).unwrap()),
         ("themes".into(), json!([{"name":"graphite", "colors": &*crate::settings::theme()}])),  ("fonts".into(), json!(["Monospace", "Sans"])),
         ("updates".into(), update),
-        ("telemetry".into(), json!({"enabled":true,"setting":true,"sends":true,"off_because":null,"endpoint":"https://invalid.example", "draft":{},"queued":[],"last_sent":null})),
         ("window".into(), json!({"platform":"linux","titlebar":"none","buttons":true,"maximized":false,"fullscreen":false,"active":true,"visible":true})),
         ("placement".into(), Value::Null),
         ("home".into(), json!("/fixture")), ("appHome".into(), json!("/fixture/app")),
@@ -194,11 +185,6 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
     for (name, value) in values {
         module = module.function(name, move |_| Ok(to_host(&value)));
     }
-    module = module.function("feedbackPreview", |a| {
-        Ok(to_host(
-            &json!({"available":true,"body":{"message":a.string(0)?,"email":a.string(1)?}}),
-        ))
-    });
     let shared = calls.clone();
     module = module.function("shared", move |a| {
         Ok(shared.borrow().shared.get(a.string(0)?).map(to_host).unwrap_or(HostValue::Null))
@@ -228,16 +214,12 @@ fn module(values: BTreeMap<String, Value>, calls: Rc<RefCell<Calls>>) -> HostMod
             })
         });
     }
-    for name in ["feedbackPasteImage", "feedbackClearImages", "feedbackAttachImages"] {
-        module = module.function(name, |_| Ok(HostValue::Null));
-    }
-    module = module.async_function("feedbackPickImages", |_| Ok(async { Ok(HostValue::Array(vec![])) }));
     module = module.async_function("knownAgents", |_| Ok(async { Ok(HostValue::Array(vec![])) }));
     module = module.async_function("pickFolder", |_| Ok(async { Ok(HostValue::Null) }));
     module = module.async_function("pickFiles", |_| Ok(async { Ok(HostValue::Null) }));
     module = module.async_function("nextCommand", |_| Ok(std::future::pending::<herdr_shell::HostResult>()));
     module = module.cancellable_async_function("watchFolder", HostValue::Array(vec![]), |_| Ok(std::future::pending::<herdr_shell::HostResult>()));
-    for name in ["exec", "hc", "readTextFile", "writeTextFile", "sendFeedback"] {
+    for name in ["exec", "hc", "readTextFile", "writeTextFile"] {
         let calls = calls.clone();
         module = module.async_function(name, move |a| {
             let first = a.get(0).map(from_host).unwrap_or(Value::Null);
@@ -1395,129 +1377,18 @@ fn option_key_settings_are_only_shown_on_macos(cx: &mut TestAppContext) {
 #[gpui::test]
 fn settings_sections_and_updates(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
-    let start = Instant::now();
     let staged = Staged::new();
-    for section in ["look", "alerts", "privacy", "updates"] {
+    for section in ["look", "alerts", "updates"] {
         let mut p = props();
         p["section"] = json!(section);
         describe(cx, &staged, "frame/settings", true, p, updates("current", "current"), None).unwrap();
     }
-    for app in ["source", "current", "ready"] {
-        for core in ["current", "ready", "error", "managed", "updating"] {
-            let mut p = props();
-            p["section"] = json!("updates");
-            let tree = describe(cx, &staged, "frame/settings", true, p, updates(app, core), None)
-                .unwrap_or_else(|e| panic!("updates/{app}/{core}: {e:#}"));
-            assert_eq!(tree.matches("st-check-updates").count(), usize::from(app != "source"), "{tree}");
-        }
-    }
-    for (checking, checked, asked) in [
-        (false, None, false), (false, None, true),
-        (true, None, false), (true, None, true),
-        (true, Some(1700000000u64), false), (true, Some(1700000000), true),
-        (false, Some(1700000000), false), (false, Some(1700000000), true),
-    ] {
+    for core in ["current", "ready", "error", "managed", "updating"] {
         let mut p = props();
         p["section"] = json!("updates");
-        let mut u = updates("current", "current");
-        u["checked"] = json!(checked);
-        u["checking"] = json!(checking);
-        u["check_failed"] = json!(!checking && checked.is_none());
-        let setup = asked.then_some("this.asked = Date.now();");
-        let tree = describe(cx, &staged, "frame/settings", true, p, u, setup).unwrap();
-        let succeeded = !checking && checked.is_some();
-        assert_eq!(tree.contains("Up to date"), succeeded, "success requires a completed, successful check: {tree}");
-        assert_eq!(tree.contains("st-check-updates"), !checking, "checks must be available whenever idle: {tree}");
-        assert!(tree.contains(if checking { "Checking" } else if succeeded { "Up to date" } else { "Check your connection" }), "check status missing: {tree}");
-    }
-    for (mode, app, disabled, expected) in [
-        ("off", "current", false, "Automatic checks are off."),
-        ("notify", "available", false, "0.1.1 is available."),
-        ("notify", "downloading", false, "Downloading 0.1.1…"),
-        ("notify", "failed", false, "Try again"),
-        ("notify", "ready", false, "Restart to update"),
-        ("off", "source", true, "Updates are turned off by HERDR_APP_NO_UPDATE."),
-    ] {
-        let mut p = props();
-        p["section"] = json!("updates");
-        let mut u = updates(app, "current");
-        u["mode"] = json!(mode);
-        u["checked"] = Value::Null;
-        u["off_because"] = json!(disabled.then_some("HERDR_APP_NO_UPDATE"));
-        let tree = describe(cx, &staged, "frame/settings", true, p, u, None).unwrap();
-        assert!(tree.contains(expected), "updates/{mode}/{app}: {tree}");
-        assert_eq!(tree.contains("st-check-updates"), !disabled, "{tree}");
-        assert!(!tree.contains("Check your connection"), "no metadata check failed: {tree}");
-    }
-    eprintln!("settings cases: {:?}", start.elapsed());
-}
-
-#[gpui::test]
-fn settings_can_check_again_when_both_updates_are_available(cx: &mut TestAppContext) {
-    cx.update(herdr_shell::init);
-    let staged = Staged::new();
-    let mut update = updates("available", "ready");
-    update["mode"] = json!("off");
-    let tree = describe(cx, &staged, "frame/settings", true, json!({"section":"updates"}), update, None).unwrap();
-    for label in ["Download", "Update herdr-core", "Check now"] {
-        assert!(tree.contains(label), "{label}: {tree}");
-    }
-    assert_eq!(tree.matches("st-check-updates").count(), 1, "{tree}");
-}
-
-#[gpui::test]
-fn settings_keeps_restart_available_while_a_newer_update_is_offered(cx: &mut TestAppContext) {
-    cx.update(herdr_shell::init);
-    let staged = Staged::new();
-    for (app, status, download) in [
-        ("available", "0.1.2 is available.", Some("Download")),
-        ("failed", "Download failed. offline", Some("Try again")),
-        ("downloading", "Downloading 0.1.2…", None),
-    ] {
-        let mut u = updates(app, "current");
-        u["mode"] = json!("notify");
-        u["app"]["ready"] = json!("0.1.1");
-        u["app"]["available"] = json!("0.1.2");
-        let tree = describe(cx, &staged, "frame/settings", true, json!({"section":"updates"}), u, None).unwrap();
-        assert!(tree.contains(status), "{app}: {tree}");
-        assert!(tree.contains("0.1.1 is ready. Restart to install it."), "{app}: {tree}");
-        assert!(tree.contains("Restart to update"), "{app}: {tree}");
-        assert_eq!(tree.contains("st-app-download"), download.is_some(), "{app}: {tree}");
-        if let Some(label) = download {
-            assert!(tree.contains(label), "{app}: {tree}");
-        }
-    }
-}
-
-#[gpui::test]
-fn update_dots_stay_quiet_during_an_automatic_download(cx: &mut TestAppContext) {
-    cx.update(herdr_shell::init);
-    let staged = Staged::new();
-    for (mode, app, ready, dot) in [
-        ("auto", "downloading", false, false),
-        ("notify", "downloading", false, true),
-        ("auto", "downloading", true, true),
-        ("auto", "ready", false, true),
-        ("auto", "failed", false, true),
-    ] {
-        let mut u = updates(app, "current");
-        u["mode"] = json!(mode);
-        if ready {
-            u["app"]["ready"] = json!("0.1.1");
-            u["app"]["available"] = json!("0.1.2");
-        }
-        for (entry, props, marker) in [
-            ("frame/settings", json!({"section":"updates"}), ".w[Number(7.0)] .h[Number(7.0)]"),
-            ("mods/sheet-side", json!({"part":"foot"}), ".size[Number(5.0)] .rounded_full"),
-            ("mods/workspace-chrome", json!({"footer":true}), ".size[Number(6.0)] .rounded_full"),
-        ] {
-            let tree = describe(cx, &staged, entry, true, props, u.clone(), None).unwrap();
-            assert_eq!(tree.contains(marker), dot, "{entry}/{mode}/{app}/{ready}: {tree}");
-            if entry == "frame/settings" && app == "downloading" {
-                let version = u["app"]["available"].as_str().unwrap();
-                assert!(tree.contains(&format!("Downloading {version}…")), "{tree}");
-            }
-        }
+        let tree = describe(cx, &staged, "frame/settings", true, p, updates("current", core), None)
+            .unwrap_or_else(|e| panic!("updates/{core}: {e:#}"));
+        assert!(tree.contains("st-nerdlab-updates") && tree.contains("st-whats-new"), "{tree}");
     }
 }
 
@@ -1612,15 +1483,15 @@ fn settings_keep_notes_in_the_whats_new_window(cx: &mut TestAppContext) {
     cx.update(herdr_shell::init);
     let staged = Staged::new();
     let notes = json!([
-        {"version":"1.8.0","date":"2026-10-26","items":[{"headline":"Newest headline","detail":"Newest details","fixed":false,"media":[]},{"headline":"","detail":"Newest fix","fixed":true,"media":[]}],"spotlight":true},
-        {"version":"1.7.0","date":"2026-10-25","items":[{"headline":"Older headline","detail":"Older details","fixed":false,"media":[]},{"headline":"Another older headline","detail":"Hidden detail","fixed":false,"media":[]}],"spotlight":true}
+        {"version":"1.8.0","date":"2026-10-26","items":[{"headline":"Newest headline","detail":"Newest details","fixed":false},{"headline":"","detail":"Newest fix","fixed":true}],"spotlight":true},
+        {"version":"1.7.0","date":"2026-10-25","items":[{"headline":"Older headline","detail":"Older details","fixed":false},{"headline":"Another older headline","detail":"Hidden detail","fixed":false}],"spotlight":true}
     ]);
-    let mut update = updates("ready", "current");
+    let mut update = updates("current", "current");
     update["notes"] = notes.clone();
     let mut p = props();
     p["section"] = json!("updates");
     let tree = describe(cx, &staged, "frame/settings", true, p, update.clone(), None).unwrap();
-    assert!(tree.contains("st-whats-new") && tree.contains("st-app-update") && tree.contains("st-check-updates"));
+    assert!(tree.contains("st-whats-new") && tree.contains("st-nerdlab-updates"));
     assert!(!tree.contains("Newest details") && !tree.contains("Older headline"));
     let mut p = props();
     p["notes"] = notes;
@@ -1648,30 +1519,6 @@ fn local_state_and_overlay_initial_descriptions(cx: &mut TestAppContext) {
         .unwrap();
         let expected = ["Herdr runs your terminals in the background", "Add your other machines", "Choose your panels", "Make it yours"][page - 1];
         assert!(tree.contains(expected), "welcome page {page}: {tree}");
-    }
-    for setup in ["", "this.sent = true;", "this.error = 'Fixture error';"] {
-        let tree = describe(
-            cx,
-            &staged,
-            "frame/feedback",
-            true,
-            props(),
-            updates("current", "current"),
-            Some(setup),
-        )
-        .unwrap();
-        assert!(tree.contains("feedback"), "{tree}");
-        if setup.is_empty() {
-            assert!(
-                tree.contains("Input #") && tree.contains("Textarea #") && tree.contains("A prefilled message"),
-                "{tree}"
-            );
-        } else {
-            assert!(
-                tree.contains(if setup.contains("sent") { "Sent. Thanks" } else { "Fixture error" }),
-                "{tree}"
-            );
-        }
     }
     for query in ["settings", "no-such-command"] {
         let tree = describe(

@@ -1,5 +1,5 @@
 # Publishes a NerdLab version on GitHub. This is the ONLY way to publish
-# versions (see CLAUDE.md): runs the tests, updates VERSION, builds
+# versions (see CLAUDE.md): runs the tests, updates the version (Cargo.toml, Cargo.lock, CHANGELOG.md), builds
 # release + installer, signs the update manifest, commits, creates the
 # tag vX.Y.Z, pushes main and the tag, and uploads the release.
 #
@@ -73,10 +73,11 @@ if ($bad.Count) {
     throw ("There are uncommitted changes; commit them before publishing:`n" + ($bad -join "`n"))
 }
 
-$modPath = Join-Path $repo 'src\nerdlab\mod.rs'
-$modText = [IO.File]::ReadAllText($modPath)
-$vm = [regex]::Match($modText, 'pub const VERSION: &str = "([0-9]+\.[0-9]+\.[0-9]+)";')
-if (-not $vm.Success) { throw 'VERSION not found in src/nerdlab/mod.rs' }
+# The version lives in Cargo.toml ([package]; nerdlab::VERSION reads it).
+$cargoPath = Join-Path $repo 'Cargo.toml'
+$cargoText = [IO.File]::ReadAllText($cargoPath)
+$vm = [regex]::Match($cargoText, '(?m)^version = "([0-9]+\.[0-9]+\.[0-9]+)"')
+if (-not $vm.Success) { throw 'version not found in Cargo.toml' }
 $current = $vm.Groups[1].Value
 
 if (-not $Version) {
@@ -87,7 +88,7 @@ if (-not $Version) {
     $Version = $Version.Trim().TrimStart('v', 'V')
 }
 if ($Version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid version: '$Version' (use X.Y.Z)" }
-if ([version]$Version -le [version]$current) { throw "The new version ($Version) must be greater than VERSION ($current)." }
+if ([version]$Version -le [version]$current) { throw "The new version ($Version) must be greater than the current version ($current)." }
 
 & git -C $repo rev-parse -q --verify "refs/tags/v$Version" *> $null
 if ($LASTEXITCODE -eq 0) { throw "Tag v$Version already exists." }
@@ -111,8 +112,23 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -ne 0) { throw "cargo test failed ($LASTEXITCODE); not publishing." }
 }
 
-$newText = [regex]::Replace($modText, '(pub const VERSION: &str = ")[0-9]+\.[0-9]+\.[0-9]+(";)', { param($m) $m.Groups[1].Value + $Version + $m.Groups[2].Value })
-[IO.File]::WriteAllText($modPath, $newText, [Text.UTF8Encoding]::new($false))
+# Cargo.toml and Cargo.lock (the build uses --locked), and the changelog the
+# app shows in What's new.
+$utf8 = [Text.UTF8Encoding]::new($false)
+$newCargo = $cargoText.Remove($vm.Index, $vm.Length).Insert($vm.Index, "version = `"$Version`"")
+[IO.File]::WriteAllText($cargoPath, $newCargo, $utf8)
+$name = [regex]::Match($cargoText, '(?m)^name = "([^"]+)"').Groups[1].Value
+$lockPath = Join-Path $repo 'Cargo.lock'
+$lockText = [IO.File]::ReadAllText($lockPath)
+$lockPattern = '(name = "' + [regex]::Escape($name) + '"\r?\nversion = ")' + [regex]::Escape($current) + '(")'
+if ($lockText -notmatch $lockPattern) { throw "$name $current not found in Cargo.lock" }
+[IO.File]::WriteAllText($lockPath, [regex]::Replace($lockText, $lockPattern, { param($m) $m.Groups[1].Value + $Version + $m.Groups[2].Value }), $utf8)
+$changelogPath = Join-Path $repo 'CHANGELOG.md'
+$changelog = [IO.File]::ReadAllText($changelogPath)
+$firstEntry = $changelog.IndexOf("`n## [")
+if ($firstEntry -lt 0) { throw 'CHANGELOG.md has no version entries.' }
+$entry = "## [$Version] - $(Get-Date -Format 'yyyy-MM-dd')`n`n" + $notes.Trim().Replace("`r`n", "`n") + "`n`n"
+[IO.File]::WriteAllText($changelogPath, $changelog.Insert($firstEntry + 1, $entry), $utf8)
 
 if (-not $SkipBuild) {
     Write-Host "Building NerdLab $Version and the installer..."
@@ -127,7 +143,7 @@ foreach ($f in $assets) {
     if (-not (Test-Path -LiteralPath (Join-Path $repo "dist\$f"))) { throw "Missing dist\$f; run without -SkipBuild." }
 }
 
-Invoke-Git add src/nerdlab/mod.rs nerdlab/release-notes.md | Out-Null
+Invoke-Git add Cargo.toml Cargo.lock CHANGELOG.md nerdlab/release-notes.md | Out-Null
 Invoke-Git commit -m "chore(nerdlab): release v$Version" | Out-Null
 $commit = Invoke-Git rev-parse --short HEAD
 Invoke-Git tag "v$Version" | Out-Null

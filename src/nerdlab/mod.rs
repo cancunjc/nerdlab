@@ -10,14 +10,13 @@ pub mod mcp;
 pub mod migrate;
 pub mod notify;
 pub mod open;
-pub mod privacy;
 pub mod selfupdate;
 
 use std::path::PathBuf;
 
-/// NerdLab's own version (independent of the Herdr version in Cargo.toml).
-/// Keep it in sync with the release tag (v0.1.x) and the updater mod.
-pub const VERSION: &str = "1.0.1";
+/// NerdLab's version: the one in Cargo.toml, which `publish-version.ps1` bumps
+/// with the release tag.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// NerdLab's own arguments: `--open <folder>` (the Explorer's right-click
 /// menu) and `mcp` (an MCP server for AI agents). The exit code, or `None` for
@@ -90,7 +89,7 @@ fn use_bundled_core() {
 }
 
 /// Writes `%APPDATA%\\nerdlab\\nerdlab-version.json` for the updater mod
-/// (current NerdLab version, Herdr base version, this process's PID and exe, and
+/// (current NerdLab version, this process's PID and exe, and
 /// whether NerdLab-setup.exe installed it: then updates go through the installer).
 fn write_version() {
     if cfg!(test) {
@@ -99,7 +98,6 @@ fn write_version() {
     let Some(home) = home() else { return };
     let text = serde_json::json!({
         "version": VERSION,
-        "upstream": env!("CARGO_PKG_VERSION"),
         "pid": std::process::id(),
         "exe": std::env::current_exe().ok().map(|p| p.to_string_lossy().into_owned()),
         "installer": selfupdate::from_installer(),

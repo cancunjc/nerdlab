@@ -426,9 +426,6 @@ pub struct Person {
     /// The panels' font (their sizes follow zoom).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ui_font: Option<String>,
-    /// Anonymous usage data (telemetry.rs). On unless set to false.
-    #[serde(skip_serializing_if = "is_true")]
-    pub telemetry: bool,
     /// Allow terminal programs (including remote ones) to copy text locally.
     #[serde(skip_serializing_if = "is_true")]
     pub clipboard_write: bool,
@@ -446,8 +443,6 @@ pub struct Person {
     /// Light or dark: the system's, or one always.
     #[serde(skip_serializing_if = "Appearance::is_system")]
     pub appearance: Appearance,
-    #[serde(skip_serializing_if = "UpdateMode::is_auto")]
-    pub updates: UpdateMode,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub theme: Option<crate::layout::ThemeChoice>,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
@@ -463,21 +458,6 @@ pub enum Appearance {
     System,
     Light,
     Dark,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum UpdateMode {
-    #[default]
-    Auto,
-    Notify,
-    Off,
-}
-
-impl UpdateMode {
-    fn is_auto(&self) -> bool {
-        *self == Self::Auto
-    }
 }
 
 impl Appearance {
@@ -524,14 +504,12 @@ impl Default for Person {
             terminal_cell_width: 1.0,
             terminal_scroll_speed: 1.0,
             ui_font: None,
-            telemetry: true,
             clipboard_write: true,
             copy_on_select: true,
             pane_scrollbars: true,
             minimum_contrast: 1.0,
             option_as_alt: OptionAsAlt::Auto,
             appearance: Appearance::System,
-            updates: UpdateMode::Auto,
             theme: None,
             colors: BTreeMap::new(),
             layouts: serde_json::Value::Null,
@@ -816,43 +794,6 @@ fn parse_person(text: &str) -> Result<Person, String> {
     Ok(person)
 }
 
-/// The value of settings.json's own `telemetry`, read even when the file has
-/// another problem: an explicit `false` always counts.
-pub fn telemetry_setting(person: &Result<Person, String>) -> bool {
-    match person {
-        Ok(p) => p.telemetry,
-        Err(_) => raw_setting("telemetry").unwrap_or(true),
-    }
-}
-
-/// Honor an update choice even if another setting is invalid. Keep the current
-/// mode on reload if the update choice can't be read.
-pub fn updates_setting(person: &Result<Person, String>) -> Option<UpdateMode> {
-    match person {
-        Ok(person) => Some(person.updates),
-        Err(_) => read_updates_setting(&path()),
-    }
-}
-
-fn read_updates_setting(path: &std::path::Path) -> Option<UpdateMode> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(UpdateMode::Auto),
-        Err(_) => return None,
-    };
-    let raw: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text).ok()?;
-    match raw.get("updates") {
-        Some(value) => UpdateMode::deserialize(value).ok(),
-        None => Some(UpdateMode::Auto),
-    }
-}
-
-fn raw_setting<T: serde::de::DeserializeOwned>(key: &str) -> Option<T> {
-    let text = std::fs::read_to_string(path()).ok()?;
-    let raw: serde_json::Value = serde_json::from_str(&text).ok()?;
-    T::deserialize(raw.get(key)?).ok()
-}
-
 pub fn write_person(person: &Person) -> std::io::Result<()> {
     edit_person_file(&path(), |raw| person_text(person, raw.unwrap_or("{}")).map(Some))
 }
@@ -1113,28 +1054,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reload_preserves_update_mode_when_settings_are_malformed() {
-        let root = crate::test_tmp().join(format!("herdr-settings-updates-{}", std::process::id()));
-        std::fs::create_dir_all(&root).unwrap();
-        let path = root.join("settings.json");
-        assert_eq!(read_updates_setting(&path), Some(UpdateMode::Auto));
-        for (text, expected) in [
-            (r#"{"updates":"off",}"#, None),
-            (r#"{"updates":"invalid"}"#, None),
-            (r#"{"zoom":"bad","updates":"off"}"#, Some(UpdateMode::Off)),
-            (r#"{"zoom":"bad","updates":"notify"}"#, Some(UpdateMode::Notify)),
-            (r#"{"zoom":"bad"}"#, Some(UpdateMode::Auto)),
-            ("", None),
-            (" \n", None),
-        ] {
-            assert!(parse_person(text).is_err(), "{text:?}");
-            std::fs::write(&path, text).unwrap();
-            assert_eq!(read_updates_setting(&path), expected, "{text:?}");
-        }
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn terminal_rtl_defaults_off_and_can_be_enabled() {
         let person: Person = serde_json::from_str("{}").unwrap();
         assert!(!Settings::compose(&person, &crate::layout::Look::default(), true).terminal_rtl);
@@ -1187,11 +1106,11 @@ mod tests {
 
     #[test]
     fn zoom_writes_preserve_mod_preferences_and_clear_unset_app_fields() {
-        let raw = r#"{"zoom":1,"font":"custom","telemetry":false,"worktrees":{"directory":"~/Developer/worktrees","future":true},"another_mod":{"enabled":true}}"#;
+        let raw = r#"{"zoom":1,"font":"custom","clipboard_write":false,"worktrees":{"directory":"~/Developer/worktrees","future":true},"another_mod":{"enabled":true}}"#;
         let mut person: Person = serde_json::from_str(raw).unwrap();
         person.zoom = 1.5;
         person.font = None;
-        person.telemetry = true;
+        person.clipboard_write = true;
         let mut latest: serde_json::Value = serde_json::from_str(raw).unwrap();
         latest["layouts"] = serde_json::json!({"example":{"compact":false,"retired":["untouched"]}});
         let saved: serde_json::Value = serde_json::from_str(&person_text(&person, &latest.to_string()).unwrap()).unwrap();
@@ -1200,7 +1119,7 @@ mod tests {
         assert_eq!(saved["worktrees"], serde_json::json!({"directory":"~/Developer/worktrees","future":true}));
         assert_eq!(saved["another_mod"], serde_json::json!({"enabled":true}));
         assert!(saved.get("font").is_none());
-        assert!(saved.get("telemetry").is_none());
+        assert!(saved.get("clipboard_write").is_none());
         assert_eq!(serde_json::from_value::<Person>(saved).unwrap().zoom, 1.5);
         for broken in ["{", "null", "[]", r#"{"zoom":"big"}"#] {
             assert!(person_text(&person, broken).is_err());
@@ -1368,26 +1287,12 @@ mod tests {
     /// settings.json key.
     #[test]
     fn the_guide_explains_every_setting() {
-        let all = Person { core: Some(String::new()), wsl: Some(String::new()), font: Some(String::new()), font_size: Some(1.0), font_weight: Some(400), font_weight_bold: Some(700), ui_font: Some(String::new()), telemetry: false, clipboard_write: false, copy_on_select: false, appearance: Appearance::Light, updates: UpdateMode::Off, theme: Some(crate::layout::ThemeChoice::One(String::new())), colors: [("text".into(), String::new())].into(), layouts: serde_json::json!({"example":{"compact":true}}), ..Person::default() };
+        let all = Person { core: Some(String::new()), wsl: Some(String::new()), font: Some(String::new()), font_size: Some(1.0), font_weight: Some(400), font_weight_bold: Some(700), ui_font: Some(String::new()), clipboard_write: false, copy_on_select: false, appearance: Appearance::Light, theme: Some(crate::layout::ThemeChoice::One(String::new())), colors: [("text".into(), String::new())].into(), layouts: serde_json::json!({"example":{"compact":true}}), ..Person::default() };
         let keys: Vec<String> = serde_json::to_value(&all).unwrap().as_object().unwrap().keys().cloned().collect();
         let guide = include_str!("../defaults/AGENTS.md");
         let section = guide.split("## The person").nth(1).and_then(|s| s.split("\n## ").next()).unwrap_or_default();
         let missing: Vec<&String> = keys.iter().filter(|k| !section.contains(&format!("`{k}`"))).collect();
         assert!(missing.is_empty(), "defaults/AGENTS.md (## The person) doesn't explain: {missing:?}");
-    }
-
-    #[test]
-    fn update_modes_round_trip_and_default_to_auto() {
-        let default = parse_person("{}").unwrap();
-        assert_eq!(default.updates, UpdateMode::Auto);
-        assert_eq!(serde_json::to_value(default).unwrap().get("updates"), None);
-        for (value, mode) in [("auto", UpdateMode::Auto), ("notify", UpdateMode::Notify), ("off", UpdateMode::Off)] {
-            let loaded = parse_person(&format!(r#"{{"updates":"{value}"}}"#)).unwrap();
-            assert_eq!(loaded.updates, mode);
-            let saved = serde_json::to_string(&loaded).unwrap();
-            assert_eq!(parse_person(&saved).unwrap().updates, mode);
-        }
-        assert!(parse_person(r#"{"updates":"weekly"}"#).is_err());
     }
 
     #[test]

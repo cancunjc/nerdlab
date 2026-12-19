@@ -16,10 +16,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 const ICON: &[u8] = include_bytes!("../assets/icons/herdr-ui-icon-clean.png");
-#[cfg(not(windows))]
-const APP_INSTALL: &str = "curl -fsSL https://releases.herdr.dev/app/install.sh | sh";
-#[cfg(windows)]
-const APP_INSTALL: &str = "powershell -c \"irm https://releases.herdr.dev/app/install.ps1 | iex\"";
+const APP_DOWNLOAD: &str = "https://cancunjc.github.io/nerdlab/download.html";
 const LINUX_CORE_INSTALL: &str = "curl -fsSL https://releases.herdr.dev/core/install.sh | sh";
 #[cfg(not(windows))]
 const CORE_INSTALL: &str = LINUX_CORE_INSTALL;
@@ -209,7 +206,7 @@ impl Setup {
             Need::Fix(Mismatch::Newer { generation }) => (
                 "This NerdLab is older than your herdr-core".into(),
                 format!("Your herdr-core speaks a newer protocol (generation {generation}) than this NerdLab understands. Update NerdLab; your terminals keep running."),
-                format!("Update NerdLab: {APP_INSTALL}"),
+                format!("Update NerdLab: {APP_DOWNLOAD}"),
             ),
         }
     }

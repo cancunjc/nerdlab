@@ -267,32 +267,14 @@ fn build_herdr_stub(state: Rc<RefCell<StubState>>) -> HostModule {
         (
             "updates",
             json!({
-                "app": { "version": "0.1.18", "updates": false, "ready": null },
-                "core": { "version": "0.1.22", "ready": null, "managed": null, "error": null, "updating": false },
-                "checked": 1700000000,
-                "checks": false,
-                "checking": false
-            }),
-        ),
-        (
-            "telemetry",
-            json!({
-                "enabled": false,
-                "setting": false,
-                "sends": false,
-                "off_because": "test",
-                "endpoint": "https://invalid.example",
-                "draft": {},
-                "queued": [],
-                "last_sent": null
+                "app": { "version": "0.1.18" },
+                "notes": [],
+                "core": { "version": "0.1.22", "ready": null, "managed": null, "error": null, "updating": false }
             }),
         ),
         ("settings", json!({ "dark": true, "zoom": 1.0 })),
         ("keys", json!([{ "section": "spaces", "keys": "ctrl-tab", "action": "space.next" }])),
         ("props", json!({ "overlay": "ks-overlay" })),
-        ("feedbackPasteImage", Value::Null),
-        ("feedbackAttachImages", json!([])),
-        ("feedbackClearImages", Value::Null),
     ];
 
     let mut module = HostModule::new("herdr").declarations(declarations);
@@ -306,16 +288,6 @@ fn build_herdr_stub(state: Rc<RefCell<StubState>>) -> HostModule {
         });
     }
 
-    {
-        let state = state.clone();
-        module = module.function("feedbackPreview", move |a| {
-            state.borrow_mut().called.insert("feedbackPreview".into());
-            Ok(to_host(&json!({
-                "available": true,
-                "body": { "message": a.string(0)?, "email": a.string(1)? }
-            })))
-        });
-    }
     {
         let state = state.clone();
         module = module.function("shared", move |a| {
@@ -369,8 +341,6 @@ fn build_herdr_stub(state: Rc<RefCell<StubState>>) -> HostModule {
         ("knownAgents", json!([])),
         ("pickFolder", Value::Null),
         ("pickFiles", Value::Null),
-        ("feedbackPickImages", json!([])),
-        ("sendFeedback", Value::Null),
         ("nextCommand", json!("focus")),
     ];
     for (name, reply) in async_replies {

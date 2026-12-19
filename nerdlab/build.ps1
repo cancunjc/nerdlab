@@ -47,7 +47,6 @@ try {
         # If arguments are passed, they are respected as is.
         $known = @(
             'mods::render_tests::local_state_and_overlay_initial_descriptions',
-            'mods::render_tests::settings_can_check_again_when_both_updates_are_available',
             'window::tests::layout_round_trips_match_set_free_layouts',
             'window::tests::hidden_tabs_follow_the_window',
             'kitchen_sink_mod_loads_renders_and_handles_events'

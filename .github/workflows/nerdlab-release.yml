@@ -1,6 +1,6 @@
 name: nerdlab-release
 
-# A vX.Y.Z tag (matching src/nerdlab/mod.rs VERSION) builds NerdLab on
+# A vX.Y.Z tag (matching the version in Cargo.toml) builds NerdLab on
 # Windows, signs with SignPath if secrets are set, builds the installer with
 # bundled herdr-core, signs the update manifest (NERDLAB_UPDATE_KEY secret,
 # required: without it, the updater rejects the release) and publishes the
@@ -51,14 +51,14 @@ jobs:
           "LIBCLANG_PATH=C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           choco install innosetup -y --no-progress
 
-      - name: Check tag matches VERSION
+      - name: Check tag matches the Cargo.toml version
         if: startsWith(github.ref_name, 'v')
         run: |
           $tag = "${{ github.ref_name }}"
           $expected = $tag.Substring(1)
-          $src = Get-Content src/nerdlab/mod.rs -Raw
-          if ($src -notmatch ('pub const VERSION: &str = "' + [regex]::Escape($expected) + '"')) {
-            throw "src/nerdlab/mod.rs VERSION does not match tag $tag"
+          $src = Get-Content Cargo.toml -Raw
+          if ($src -notmatch ('(?m)^version = "' + [regex]::Escape($expected) + '"')) {
+            throw "Cargo.toml version does not match tag $tag"
           }
 
       - name: Build release

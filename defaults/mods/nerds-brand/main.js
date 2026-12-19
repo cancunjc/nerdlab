@@ -1,6 +1,6 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, run, props, window, shared, setShared, updates, layout } from "herdr";
+import { theme, run, props, window, shared, setShared, layout } from "herdr";
 
 const MONO = "JetBrains Mono";
 
@@ -52,11 +52,9 @@ export default class WorkspaceChrome extends View {
         .on_click(action)
         .child(svg(iconPath).size(15).flex_none())
         .when(!collapsed, el => el.child(label.toUpperCase()));
-      const ready = div().size(6).bg(t.accent);
       return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.surface).px(collapsed ? 6 : 8).pt(4).pb(4).gap(3)
         .when(collapsed, el => el.items_center())
-        .child(row("settings", "mods/nerds-brand/settings.svg", "Settings", () => run("app.settings"))
-          .when(Boolean(updates().app.ready), el => el.child(collapsed ? ready.absolute().top(3).right(4) : ready)))
+        .child(row("settings", "mods/nerds-brand/settings.svg", "Settings", () => run("app.settings")))
         .child(row("machine", "mods/nerds-brand/plus.svg", "Add machine", () => run("mod.open", { name: "machine-add" })));
     }
     // NerdLab's own logo (the app icon) and name, in place of the Nerds corgi and "NERDS / ENGINEERING FLOOR".
