@@ -161,6 +161,16 @@ claude mcp add --scope user nerdlab -- "$env:LOCALAPPDATA\Programs\nerdlab\nerdl
 
 Hooks of the `nerdlab` code into the app are marked `NERDLAB: <reason>` where it helps readers.
 
+Big files are split by moving code only:
+
+- `src/window.rs` keeps the window; `AppWindow::dispatch` hands each command to the file of its
+  namespace in `src/window/commands/` (`space`, `tab`, `pane`, `terminal`, `agent`, `layout`, `app`);
+  its tests are in `src/window/tests.rs`.
+- `src/terminal.rs` keeps the view; painting a row and the grid is in `src/terminal/paint.rs`
+  and its tests are in `src/terminal/tests.rs`.
+- `src/mods.rs` runs the mods; the `nerdlab` module they import (every host function) is in
+  `src/mods/host_api.rs`, and its tests are in `src/mods/tests.rs`.
+
 NerdLab's own files: `rust-toolchain.toml`, `nerdlab/`, `src/nerdlab/`, `defaults/icons/nerdlab-glow-*.svg`, `defaults/icons/nerdlab-brasa.svg`, `defaults/mods/nerdlab-*/`, `defaults/mods/sheet-tabs/nerdlab.js`, `defaults/mods/sheet-tabs/vcs.js`, `defaults/mods/sheet-tabs/sh.js` (copy of `nerdlab-git/sh.js`; see "Copies between mods"), `defaults/mods/sheet-side/nerdlab.js`.
 
 ## Skipped tests
