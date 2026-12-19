@@ -92,7 +92,8 @@ fn use_bundled_core() {
 /// (current NerdLab version, this process's PID and exe, and
 /// whether NerdLab-setup.exe installed it: then updates go through the installer).
 fn write_version() {
-    if cfg!(test) {
+    // An isolated copy (`NERDLAB_HOME`) must not overwrite the real app's file.
+    if cfg!(test) || std::env::var_os("NERDLAB_HOME").is_some() {
         return;
     }
     let Some(home) = home() else { return };
