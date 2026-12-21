@@ -1,0 +1,555 @@
+{
+  "id": "root",
+  "type": "row",
+  "options": {
+    "musicbox_mode": {
+      "kind": "choice",
+      "label": "MusicBox panel",
+      "description": "NerdLab: how MusicBox looks in the sidebar while Team is open.",
+      "default": "full",
+      "choices": [
+        {
+          "value": "full",
+          "label": "Full"
+        },
+        {
+          "value": "cover",
+          "label": "Cover and controls"
+        },
+        {
+          "value": "eq",
+          "label": "Equalizer only"
+        }
+      ]
+    },
+    "musicbox_autohide": {
+      "kind": "switch",
+      "label": "Auto-hide MusicBox",
+      "description": "NerdLab: turn MusicBox off after 5 minutes without audio.",
+      "default": false
+    },
+    "claude_subagents": {
+      "kind": "switch",
+      "label": "Claude sub-agents as interns",
+      "description": "Nerds: adds Claude Code hooks so sub-agents (Agent tool) and shell commands show as interns and runners at the parent's desk. Edits ~/.claude/settings.json (backup: settings.json.nerds.bak); off removes only those hooks.",
+      "default": true
+    },
+    "files_dock": {
+      "kind": "choice",
+      "label": "Files panel",
+      "description": "NerdLab: where the Files and Changes panel sits. Maximized fills the work area until you pick a side again.",
+      "default": "right",
+      "choices": [
+        {
+          "value": "right",
+          "label": "Right"
+        },
+        {
+          "value": "left",
+          "label": "Left"
+        },
+        {
+          "value": "max",
+          "label": "Maximized"
+        }
+      ],
+      "set": {
+        "left": {
+          "main": {
+            "hidden": true
+          },
+          "main-right": {
+            "hidden": false
+          }
+        },
+        "max": {
+          "main": {
+            "hidden": true
+          },
+          "panel": {
+            "hidden": false,
+            "size": {
+              "weight": 1
+            },
+            "max": 100000
+          }
+        }
+      }
+    },
+    "glow": {
+      "kind": "choice",
+      "label": "Glow",
+      "description": "NerdLab: a faint glow in the logo's orange around the panels.",
+      "default": "brasa",
+      "choices": [
+        {
+          "value": "off",
+          "label": "Off"
+        },
+        {
+          "value": "brasa",
+          "label": "Ember"
+        }
+      ],
+      "set": {
+        "brasa": {
+          "root": {
+            "background": {
+              "image": "icons/nerdlab-brasa.svg",
+              "fit": "cover"
+            }
+          }
+        }
+      }
+    }
+  },
+  "title": "Kawaii pets",
+  "preview": "layouts/kawaii.svg",
+  "theme": "nerds-kawaii",
+  "toast": "nerds-toast",
+  "children": [
+    {
+      "id": "sidebar",
+      "type": "column",
+      "children": [
+        {
+          "id": "brand",
+          "type": "block",
+          "content": {
+            "mod": "nerds-brand"
+          },
+          "size": {
+            "px": 46
+          },
+          "window_drag": true
+        },
+        {
+          "id": "nerdlab-usage-side",
+          "type": "block",
+          "size": {
+            "px": 80
+          },
+          "content": {
+            "mod": "nerdlab-usage",
+            "props": {
+              "role": "side"
+            }
+          }
+        },
+        {
+          "id": "sidebar-lists",
+          "type": "column",
+          "children": [
+            {
+              "id": "spaces",
+              "type": "block",
+              "content": {
+                "mod": "nerds-spaces"
+              },
+              "size": {
+                "px": 104
+              },
+              "min": 90
+            },
+            {
+              "id": "agents",
+              "type": "block",
+              "content": {
+                "mod": "nerds-agents",
+                "props": {
+                  "dock": "sidebar",
+                  "style": "kawaii"
+                }
+              },
+              "size": {
+                "weight": 1
+              },
+              "min": 90
+            }
+          ]
+        },
+        {
+          "id": "musicbox-watch",
+          "type": "block",
+          "content": {
+            "mod": "nerds-music-panel",
+            "props": {
+              "role": "watch"
+            }
+          },
+          "size": {
+            "px": 0
+          }
+        },
+        {
+          "id": "musicbox",
+          "type": "block",
+          "content": {
+            "mod": "nerds-music-panel",
+            "props": {
+              "role": "panel"
+            }
+          },
+          "size": {
+            "px": 64
+          },
+          "hidden": true
+        },
+        {
+          "id": "sidebar-footer",
+          "type": "block",
+          "content": {
+            "mod": "nerds-brand",
+            "props": {
+              "footer": true
+            }
+          },
+          "size": {
+            "px": 62
+          }
+        }
+      ],
+      "size": {
+        "px": 268
+      },
+      "min": 44,
+      "max": 480,
+      "background": "#181825",
+      "border": {
+        "width": 1,
+        "color": "#313244"
+      },
+      "radius": 0,
+      "resizable": false
+    },
+    {
+      "id": "team",
+      "type": "column",
+      "children": [
+        {
+          "id": "team-agents",
+          "type": "block",
+          "content": {
+            "mod": "nerds-agents",
+            "props": {
+              "dock": "team",
+              "style": "kawaii"
+            }
+          },
+          "size": {
+            "weight": 1
+          }
+        }
+      ],
+      "size": {
+        "px": 380
+      },
+      "min": 268,
+      "max": 900,
+      "background": "#181825",
+      "border": {
+        "width": 1,
+        "color": "#313244"
+      },
+      "radius": 0,
+      "hidden": true
+    },
+    {
+      "id": "work",
+      "type": "column",
+      "children": [
+        {
+          "id": "nerdlab-tabs-row",
+          "type": "row",
+          "size": {
+            "px": 42
+          },
+          "children": [
+            {
+              "id": "nerdlab-nav",
+              "type": "block",
+              "size": {
+                "px": 76
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "nerdlab-nav"
+              },
+              "background": "#181825",
+              "border": {
+                "width": 1,
+                "color": "#313244"
+              },
+              "radius": 0
+            },
+            {
+              "id": "tabs",
+              "type": "block",
+              "content": {
+                "mod": "nerds-tabs"
+              },
+              "size": {
+                "weight": 1
+              },
+              "background": "#181825",
+              "border": {
+                "width": 1,
+                "color": "#313244"
+              },
+              "radius": 0,
+              "window_drag": true
+            },
+            {
+              "id": "nerdlab-usage-alerts",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-usage",
+                "props": {
+                  "role": "alerts"
+                }
+              }
+            },
+            {
+              "id": "nerdlab-watch",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-watch"
+              }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-sleep",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-sleep"
+              }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-updater",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-updater"
+              }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-automations",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-automations"
+              }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-accounts",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-accounts"
+              }
+            },
+            {
+              "type": "block",
+              "id": "nerdlab-resources-watch",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-resources",
+                "props": {
+                  "role": "watch"
+                }
+              }
+            },
+            {
+              "id": "nerdlab-splash",
+              "type": "block",
+              "size": {
+                "px": 0
+              },
+              "content": {
+                "mod": "nerdlab-splash"
+              }
+            }
+          ]
+        },
+        {
+          "id": "work-body",
+          "type": "row",
+          "children": [
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "header": {
+                    "content": {
+                      "mod": "nerds-pane"
+                    },
+                    "reveal": "always",
+                    "height": 40,
+                    "position": "top"
+                  },
+                  "background": "#1e1e2e",
+                  "border": {
+                    "width": 1,
+                    "color": "#313244"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "#FF9DBE"
+                  },
+                  "radius": 0,
+                  "gap": 8,
+                  "lone": true
+                }
+              }
+            },
+            {
+              "id": "panel",
+              "type": "column",
+              "children": [
+                {
+                  "id": "panel-body",
+                  "type": "stack",
+                  "children": [
+                    {
+                      "id": "files",
+                      "type": "block",
+                      "content": {
+                        "mod": "nerdlab-files"
+                      }
+                    },
+                    {
+                      "id": "changes",
+                      "type": "block",
+                      "content": {
+                        "mod": "nerdlab-changes"
+                      }
+                    },
+                    {
+                      "id": "git",
+                      "type": "block",
+                      "content": {
+                        "mod": "nerdlab-git"
+                      }
+                    },
+                    {
+                      "id": "svn",
+                      "type": "block",
+                      "content": {
+                        "mod": "nerdlab-svn"
+                      }
+                    },
+                    {
+                      "id": "usage",
+                      "type": "block",
+                      "content": {
+                        "mod": "nerdlab-usage",
+                        "props": {
+                          "role": "panel"
+                        }
+                      }
+                    }
+                  ],
+                  "active": "files"
+                }
+              ],
+              "size": {
+                "px": 368
+              },
+              "min": 280,
+              "max": 900,
+              "hidden": true
+            },
+            {
+              "id": "main-right",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "header": {
+                    "content": {
+                      "mod": "nerds-pane"
+                    },
+                    "reveal": "always",
+                    "height": 40,
+                    "position": "top"
+                  },
+                  "background": "#1e1e2e",
+                  "border": {
+                    "width": 1,
+                    "color": "#313244"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "#FF9DBE"
+                  },
+                  "radius": 0,
+                  "gap": 8,
+                  "lone": true
+                }
+              },
+              "hidden": true
+            }
+          ],
+          "padding": 8,
+          "gap": 8
+        },
+        {
+          "id": "status",
+          "type": "block",
+          "content": {
+            "mod": "nerds-status"
+          },
+          "size": {
+            "px": 28
+          },
+          "background": "#181825",
+          "border": {
+            "width": 1,
+            "color": "#313244"
+          },
+          "radius": 0
+        }
+      ],
+      "gap": 8,
+      "resizable": false
+    }
+  ],
+  "background": "#11111b",
+  "padding": 8,
+  "terminal_padding": [
+    16,
+    14
+  ],
+  "terminal_opacity": 1,
+  "gap": 8,
+  "divider": {
+    "width": 0,
+    "color": "#00000000"
+  },
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    16
+  ],
+  "link_handlers": [
+    "nerdlab-files"
+  ]
+}

@@ -99,8 +99,9 @@ const THEMES: &[(&str, &str)] = &[
     ("win98", include_str!("../defaults/themes/win98.json")),
     ("nerds", include_str!("../defaults/themes/nerds.json")), // NERDLAB: Nerds theme
     ("nerds-heroes", include_str!("../defaults/themes/nerds-heroes.json")), // NERDLAB: the Superheroes style's colors
+    ("nerds-kawaii", include_str!("../defaults/themes/nerds-kawaii.json")), // NERDLAB: the Kawaii pets style's colors
 ];
-pub const SHIPPED_THEMES: &[&str] = &["atom-one-dark", "win98", "nerds", "nerds-heroes"];
+pub const SHIPPED_THEMES: &[&str] = &["atom-one-dark", "win98", "nerds", "nerds-heroes", "nerds-kawaii"];
 
 /// `themes/<name>.json`: a palette, plus `colors` overrides like settings.json's.
 #[derive(Deserialize)]

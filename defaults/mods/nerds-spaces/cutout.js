@@ -147,18 +147,20 @@ export function castFurniture(height, width, { color, label, lamp = false, lapto
   const chair = image(`${dir()}/chair.svg`).absolute().left(x0).top(y0).w(W).h(H);
   // NERDLAB: in the Superheroes HQ (style scene "hq") the desk is a console: inked edges, a steel top when the space has no
   // color, and the card is clipped on without tape.
-  const hq = shared("nerds.style")?.scene === "hq";
-  const c = /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : hq ? "#5D6690" : WOOD;
+  // NERDLAB: and in the Kawaii pets office (scene "kawaii") it is a pastel box with a plum outline and round corners, a cream card, no tape.
+  const sceneName = shared("nerds.style")?.scene, hq = sceneName === "hq", kw = sceneName === "kawaii";
+  const c = /^#[0-9a-f]{6}$/i.test(color ?? "") ? color : hq ? "#5D6690" : kw ? "#C9B6F2" : WOOD;
+  const edge = hq ? "#14101A" : kw ? "#4A3552" : null;
   // A piece at canvas units (x, y, w, h), and the same with the paper's drop shadow under it.
   const box = (x, y, w, h, bg, rad = 0) => div().absolute().left(x * k).top((y - VB_Y) * k).w(w * k).h(h * k).rounded(rad * k).bg(bg);
   const inkW = Math.max(0.8, k * 1.1);
-  const cut = (x, y, w, h, bg, rad = 0) => [box(x + 0.9, y + 1.2, w, h, "#00000066", rad),
-    hq ? box(x, y, w, h, bg, rad).border(inkW).border_color("#14101A") : box(x, y, w, h, bg, rad)];
-  const tape = (x, y, w, h) => (hq ? [] : [box(x, y, w, h, "#FFFFFF99")]);
+  const cut = (x, y, w, h, bg, rad = 0) => (rad *= kw ? 2.4 : 1, [box(x + 0.9, y + 1.2, w, h, "#00000066", rad),
+    edge ? box(x, y, w, h, bg, rad).border(inkW).border_color(edge) : box(x, y, w, h, bg, rad)]);
+  const tape = (x, y, w, h) => (hq || kw ? [] : [box(x, y, w, h, "#FFFFFF99")]);
   // The card: pale yellow, two strips of tape, the name in marker. Too small to read (a tiny desk): the drawer instead.
   const fs = Math.min(11, 15 * k * 0.62);
   const card = label && fs >= 5.5
-    ? [...cut(16, 93, 88, 15, hq ? "#F7EFD8" : "#FFF1B8", 1), ...tape(14, 91.5, 9, 4), ...tape(97, 91.5, 9, 4),
+    ? [...cut(16, 93, 88, 15, hq ? "#F7EFD8" : kw ? "#FFF8E8" : "#FFF1B8", 1), ...tape(14, 91.5, 9, 4), ...tape(97, 91.5, 9, 4),
       div().absolute().left(18 * k).top((93 - VB_Y) * k).w(84 * k).h(15 * k).flex().items_center().justify_center()
         .font_family("Comic Sans MS").font_bold().text_size(fs).text_color(INK).child(div().min_w(0).truncate().child(String(label)))]
     : [box(68, 96, 36, 10, shade(c, -0.12), 1.5), box(83, 100, 6, 2, shade(c, 0.6), 1)];

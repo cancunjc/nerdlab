@@ -23,10 +23,16 @@ const INK = "#2A1A14", CREAM = "#EDE3C8";
 // NERDLAB: the Superheroes style builds the office as a comic HQ (style.json "scene": "hq"): steel panels and a pipe on the
 // wall, steel window frames with searchlights sweeping the night sky, a tiled floor, an owl on the sill and the radio's BZZT.
 const isHQ = () => shared("nerds.style")?.scene === "hq";
+// NERDLAB: the Kawaii pets style builds a pastel office (style.json "scene": "kawaii"): a lavender wall with a pink rail, round white
+// window frames with curtains, snow at Christmas, an owl on the sill, wooden planks and a cream board.
+const isKawaii = () => shared("nerds.style")?.scene === "kawaii";
 const STEEL = "#5D6690", STEEL_HI = "#8C96C2", HQ_INK = "#14101A";
 // A steel piece: plate, ink edge and a highlight along its top.
 const steel = (x, y, w, h, rad = 1.5) => [div().absolute().left(x).top(y).w(w).h(h).rounded(rad).bg(STEEL).border(1.5).border_color(HQ_INK),
   div().absolute().left(x + 2).top(y + 1.5).w(Math.max(0, w - 4)).h(1.2).bg(STEEL_HI)];
+// A curtain tied with a star, beside a window of the Kawaii office: x, the top, its height.
+const curtain = (x, y, h) => [...paper(x, y, 13, h, "#D9C9F7", 5), div().absolute().left(x + 4).top(y + 3).w(2).h(h - 8).rounded(1).bg("#BEA9EE"),
+  div().absolute().left(x + 8.5).top(y + 3).w(1.4).h(h - 8).rounded(1).bg("#EBE0FF")];
 const PAPER_FONT = "Comic Sans MS";
 
 export const yHorizon = (H) => snap(snap(H) * 0.3); // where the wall ends and the floor begins
@@ -37,6 +43,13 @@ const PHASES = {
   dawn: { sky: "#7A5C9E", glow: "#F2A97B88", city: ["#4A4677", "#56528A"], dark: "#6A6699", pool: "#ffd9a00b", stars: false, sun: "sun-low" },
   day: { sky: "#86C3EE", glow: "#B9DEF688", city: ["#6F86B8", "#7E95C6"], dark: "#9DB1DA", pool: "#ffffff12", stars: false, sun: "sun" },
   dusk: { sky: "#8A4F7A", glow: "#F08A5D88", city: ["#3D3463", "#4A4072"], dark: "#5C5387", pool: "#ffb38a0b", stars: false, sun: "sun-low" },
+};
+// NERDLAB: the Kawaii office's softer colors for the same phases.
+const PHASES_KW = {
+  night: { sky: "#3F3A7C", glow: "#6A5FB066", city: ["#5A4FA0", "#6A5FB4"], dark: "#7C70C4" },
+  dawn: { sky: "#B79AD8", glow: "#FFC9A488", city: ["#8F78C0", "#9E88CC"], dark: "#AD98D8" },
+  day: { sky: "#9FD8FF", glow: "#D6EEFF88", city: ["#B7A4E6", "#C8B6F0"], dark: "#D6C8F6" },
+  dusk: { sky: "#C78AB8", glow: "#FFB4A088", city: ["#7A62AE", "#8A72BC"], dark: "#9C84CC" },
 };
 export function phaseOf(date) {
   const h = date.getHours() + date.getMinutes() / 60;
@@ -100,12 +113,17 @@ export function scene(W, H, opts = {}) {
   ({ W, H } = Lo);
   const { yH, base, wins, buildings, cx, cy, rr } = Lo;
   const now = opts.now ?? new Date();
-  const ph = phaseOf(now), P = PHASES[ph.name];
+  const KW = isKawaii();
+  const ph = phaseOf(now), P = KW ? { ...PHASES[ph.name], ...PHASES_KW[ph.name] } : PHASES[ph.name];
   const L = [];
   const HQ = isHQ(), xmasNow = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
 
   // Back wall: indigo paper, a lighter band with a rail, a dark skirting and a dark line under the ceiling.
-  if (!HQ) L.push(r(0, 0, W, yH, "#3A3F6E"), r(0, 0, W, 6, "#262A52"), r(0, yH - 42, W, 5, "#5A61A0"), r(0, yH - 37, W, 29, "#454B82"), r(0, base, W, 8, "#23264A"));
+  if (KW) {
+    // NERDLAB: the Kawaii wall: lavender, a pale ceiling band, a lighter rail over a darker lower band with little hearts, a pink skirting.
+    L.push(r(0, 0, W, yH, "#857EC2"), r(0, 0, W, 8, "#EADFF9"), r(0, 8, W, 3, "#CDBDEB"), r(0, yH - 42, W, 5, "#EADFF9"), r(0, yH - 37, W, 29, "#6F67AC"), r(0, base, W, 8, "#FFD0E2"));
+    for (let x = 14, i = 0; x < W - 8; x += 44, i++) L.push(pic(i % 2 ? "star" : "sticker-heart", x, yH - 28 + (i % 2) * 3, 9, 9));
+  } else if (!HQ) L.push(r(0, 0, W, yH, "#3A3F6E"), r(0, 0, W, 6, "#262A52"), r(0, yH - 42, W, 5, "#5A61A0"), r(0, yH - 37, W, 29, "#454B82"), r(0, base, W, 8, "#23264A"));
   else {
     // NERDLAB: the HQ wall: steel panels (seams with rivets), a pipe under the ceiling, a steel rail and a dark skirting.
     L.push(r(0, 0, W, yH, "#2B2E52"));
@@ -146,14 +164,14 @@ export function scene(W, H, opts = {}) {
 
   // Windows onto the city: a cream frame, the sky of the hour with a glow low down, stars and the moon at night, clouds and the sun by day.
   for (const wn of wins) {
-    L.push(...(HQ ? steel(wn.x - 6, wn.y - 6, wn.w + 12, wn.h + 12, 2) : paper(wn.x - 5, wn.y - 5, wn.w + 10, wn.h + 10, CREAM, 2)));
+    L.push(...(HQ ? steel(wn.x - 6, wn.y - 6, wn.w + 12, wn.h + 12, 2) : paper(wn.x - 5, wn.y - 5, wn.w + 10, wn.h + 10, KW ? "#FFFFFF" : CREAM, KW ? 7 : 2)));
     const sky = [r(0, wn.h * 0.55, wn.w, wn.h * 0.45, P.glow)];
     // NERDLAB: in the HQ, two searchlights sweep the sky from the city at dusk and at night (svgs turned natively).
     if (HQ && (P.stars || ph.name === "dusk")) for (const j of [0, 1]) sky.push(svg(`${officeDir()}/beam.svg`).absolute()
       .left(Math.round(wn.w * (j ? 0.7 : 0.24)) - 13).top(-Math.round(wn.h * 0.25)).w(26).h(Math.round(wn.h * 1.25)).text_color("#FFF1A88C")
       .loop("rotate", { from: j ? -10 : -28, to: j ? 28 : 10, period: 7000 + j * 2600 + wn.seed * 900, easing: "ease-in-out", pivot: [0.5, 1] }));
     // NERDLAB: and at Christmas it snows over the city: each flake falls one way (a sequence), from its own start.
-    if (HQ && xmasNow) for (let i = 0; i < 12; i++) {
+    if ((HQ || KW) && xmasNow) for (let i = 0; i < 12; i++) {
       const f = rnd(i * 3 + wn.seed * 11), x = Math.floor(rnd(i * 5 + wn.seed) * (wn.w - 3)), y0 = -4 + f * (wn.h + 6);
       sky.push(div().absolute().left(x).top(-4).size(i % 3 ? 1.6 : 2.4).rounded_full().bg("#FFFFFF")
         .sequence("top", { keys: [[0, y0], [1 - f, wn.h + 2], [1 - f, -4], [1, y0]], period: 5200 + (i % 4) * 1300 })
@@ -199,9 +217,11 @@ export function scene(W, H, opts = {}) {
   }
   // the middle bar of each window and its sill
   for (const wn of wins) L.push(...(HQ ? [r(wn.x + wn.w / 2 - 2, wn.y, 4, wn.h, HQ_INK), r(wn.x + wn.w / 2 - 1, wn.y, 2, wn.h, STEEL), ...steel(wn.x - 9, wn.y + wn.h + 4, wn.w + 18, 6, 1)]
-    : [r(wn.x + wn.w / 2 - 1.5, wn.y, 3, wn.h, CREAM), ...paper(wn.x - 8, wn.y + wn.h + 4, wn.w + 16, 5, "#D8CBA8", 1)]));
+    : KW ? [r(wn.x + wn.w / 2 - 1.5, wn.y, 3, wn.h, "#FFFFFF"), ...paper(wn.x - 8, wn.y + wn.h + 4, wn.w + 16, 5, "#FFD0E2", 2.5),
+      ...curtain(wn.x - 15, wn.y - 8, wn.h + 10), ...curtain(wn.x + wn.w + 2, wn.y - 8, wn.h + 10), pic("star", wn.x - 12, wn.y + wn.h * 0.55, 8, 8), pic("star", wn.x + wn.w + 5, wn.y + wn.h * 0.55, 8, 8)]
+      : [r(wn.x + wn.w / 2 - 1.5, wn.y, 3, wn.h, CREAM), ...paper(wn.x - 8, wn.y + wn.h + 4, wn.w + 16, 5, "#D8CBA8", 1)]));
   // NERDLAB: the HQ's owl on the last sill: now and then it turns its head one way, then the other, and it blinks.
-  if (HQ) {
+  if (HQ || KW) {
     const lw = wins[wins.length - 1], ow = 18, oh = 21.6, ox = lw.x + lw.w - ow - 2, oy = lw.y + lw.h + 5 - oh;
     const head = (name) => pic(name, ox, oy, ow, oh).sequence("rotate", { keys: [[0, 0], [0.55, 0], [0.6, -18], [0.74, -18], [0.8, 14], [0.9, 14], [0.95, 0]],
       period: 11000, easing: "ease-in-out", pivot: [0.5, 25 / 48] });
@@ -216,7 +236,7 @@ export function scene(W, H, opts = {}) {
   };
   const mins = now.getMinutes(), hrs = (now.getHours() % 12) + mins / 60;
   L.push(div().absolute().left(cx - rr + 1).top(cy - rr + 1.5).size(rr * 2).rounded_full().bg("#00000038"),
-    div().absolute().left(cx - rr).top(cy - rr).size(rr * 2).rounded_full().bg("#FFFFFF").border(HQ ? 3 : 2).border_color(HQ ? STEEL : INK),
+    div().absolute().left(cx - rr).top(cy - rr).size(rr * 2).rounded_full().bg("#FFFFFF").border(HQ || KW ? 3 : 2).border_color(HQ ? STEEL : KW ? "#FF9DBE" : INK),
     ...[0, 1, 2, 3].map((i) => { const a = (i * Math.PI) / 2, d = rr - 4.5; return div().absolute().left(cx + Math.sin(a) * d - 1).top(cy - Math.cos(a) * d - 1).size(2).bg(INK); }),
     ...hand(rr - 5, (mins / 60) * 2 * Math.PI, 1.8), ...hand(Math.max(3, rr - 8), (hrs / 12) * 2 * Math.PI, 2.6),
     div().absolute().left(cx - 1.75).top(cy - 1.75).size(3.5).rounded_full().bg("#E5484D"));
@@ -294,7 +314,7 @@ export function scene(W, H, opts = {}) {
   L.push(pic("cooler", c.x, c.y, c.w, c.h),
     // Loop values are kept small and relative to a normally placed lane: Herdr doesn't scale loop values by the zoom.
     div().absolute().left(c.x + 10).top(c.y + 3).w(2).h(18).child(div().absolute().left(0).top(16).size(2.5).rounded_full().bg("#E6F2FB").loop("top", { from: 16, to: 0, period: 2600, easing: "ease-in" })),
-    ...paper(sh.x, sh.y, sh.w, sh.h, "#B07A48", 1),
+    ...paper(sh.x, sh.y, sh.w, sh.h, KW ? "#F4E3F2" : "#B07A48", 1),
     pic("radio", rd.x, rd.y, rd.w, rd.h));
   if (opts.music) L.push(...[0, 1].map((i) => div().absolute().left(rd.x + 18 + i * 7).top(rd.y - 14).w(8).h(12)
     .child(div().absolute().left(0).top(0).text_size(10).text_color(th().ansi3).child(i ? "♫" : "♪").loop("top", { from: 2, to: -2, period: 900 + i * 300, easing: "ease-in-out" }))
@@ -305,7 +325,14 @@ export function scene(W, H, opts = {}) {
   if (season !== "xmas") L.push(pic("snake", p2.x, p2.y, p2.w, p2.h));
 
   // A striped carpet, a shadow along the wall, and a pool of window light under each window.
-  if (!HQ) {
+  if (KW) {
+    // NERDLAB: the Kawaii floor: mauve wooden planks, a seam along each and a few joints.
+    L.push(r(0, yH, W, H - yH, "#80618A"));
+    for (let y = yH + 14, i = 0; y < H; y += 22, i++) {
+      L.push(r(0, y, W, 1.5, "#00000024"), r(0, y + 1.5, W, 1, "#FFFFFF10"));
+      for (let x = (i % 3) * 70 + 40; x < W; x += 210) L.push(r(x, y - 22, 1.2, 22, "#0000001E"));
+    }
+  } else if (!HQ) {
     L.push(r(0, yH, W, H - yH, "#5C4A63"));
     for (let y = yH + 18; y < H; y += 26) L.push(r(0, y, W, 2, "#00000018"));
   } else {
@@ -374,7 +401,7 @@ export function scene(W, H, opts = {}) {
   }
 
   // NERDLAB: at dusk and night the room is dim; the desks (main.js, drawn over this) have their lamps on.
-  if (ph.name === "night" || ph.name === "dusk") L.push(r(0, 0, W, H, ph.name === "night" ? "#060A2070" : "#0A0F2A38"));
+  if (ph.name === "night" || ph.name === "dusk") L.push(r(0, 0, W, H, ph.name === "night" ? (KW ? "#1A0F4040" : "#060A2070") : (KW ? "#2A184A1C" : "#0A0F2A38")));
 
   return div().absolute().left(0).top(0).w(W).h(H).overflow_hidden().children(L);
 }

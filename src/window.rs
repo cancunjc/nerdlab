@@ -164,6 +164,7 @@ const LAYOUTS: &[(&str, &str)] = &[
     ("win98", include_str!("../defaults/layouts/win98.json")),
     ("nerds", include_str!("../defaults/layouts/nerds.json")), // NERDLAB: Nerds layout ships with the app
     ("superheroes", include_str!("../defaults/layouts/superheroes.json")), // NERDLAB: Nerds with the Superheroes office
+    ("kawaii", include_str!("../defaults/layouts/kawaii.json")), // NERDLAB: Nerds with the Kawaii pets office
 ];
 
 /// Pictures shipped layouts name as their `preview`, written beside them.
@@ -171,6 +172,7 @@ const LAYOUT_PREVIEWS: &[(&str, &str)] = &[
     ("win98.svg", include_str!("../defaults/layouts/win98.svg")),
     ("nerds.svg", include_str!("../defaults/layouts/nerds.svg")), // NERDLAB: Nerds layout preview
     ("superheroes.svg", include_str!("../defaults/layouts/superheroes.svg")),
+    ("kawaii.svg", include_str!("../defaults/layouts/kawaii.svg")),
 ];
 
 pub fn shipped_layouts() -> Vec<&'static str> {

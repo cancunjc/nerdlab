@@ -1,0 +1,552 @@
+{
+ "base": [],
+ "modes": {
+  "typing": {
+   "figure": true,
+   "vary": 0.3,
+   "add": [
+    {
+     "src": "{id}/sheet-type-body.svg",
+     "z": "torso",
+     "sheet": 12,
+     "period": 1400,
+     "still": true
+    },
+    {
+     "src": "{id}/sheet-type-arms.svg",
+     "z": "front",
+     "sheet": 12,
+     "period": 1400,
+     "still": true
+    },
+    {
+     "src": "fx-tap-a.svg",
+     "z": "over",
+     "window": [
+      0,
+      0.5
+     ],
+     "period": 1400,
+     "scale": {
+      "from": 1.1,
+      "to": 0.88,
+      "period": 1400,
+      "anchor": [
+       100,
+       48
+      ]
+     }
+    },
+    {
+     "src": "fx-tap-b.svg",
+     "z": "over",
+     "window": [
+      0.5,
+      1
+     ],
+     "period": 1400,
+     "scale": {
+      "from": 0.88,
+      "to": 1.1,
+      "period": 1400,
+      "anchor": [
+       16,
+       50
+      ]
+     }
+    }
+   ]
+  },
+  "waving": {
+   "figure": true,
+   "vary": 0.25,
+   "add": [
+    {
+     "src": "{id}/sheet-wave-body.svg",
+     "z": "torso",
+     "sheet": 8,
+     "period": 960,
+     "still": true
+    },
+    {
+     "src": "bubble.svg",
+     "z": "over",
+     "still": true,
+     "scale": {
+      "from": 0.95,
+      "to": 1.08,
+      "period": 480,
+      "anchor": [
+       89,
+       24
+      ]
+     }
+    },
+    {
+     "src": "bang.svg",
+     "z": "over",
+     "still": true,
+     "scale": {
+      "from": 0.9,
+      "to": 1.16,
+      "period": 480,
+      "anchor": [
+       98,
+       10
+      ]
+     },
+     "loops": [
+      [
+       "left",
+       -0.6,
+       0.6,
+       160,
+       "linear"
+      ]
+     ]
+    },
+    {
+     "src": "fx-alarm-{f}.svg",
+     "z": "over",
+     "frames": [
+      "a",
+      "b"
+     ],
+     "period": 300
+    },
+    {
+     "src": "fx-sweat.svg",
+     "z": "head",
+     "loops": [
+      [
+       "top",
+       -0.5,
+       2.4,
+       1500,
+       "ease-in"
+      ],
+      [
+       "opacity",
+       1,
+       0.35,
+       1500
+      ]
+     ]
+    }
+   ]
+  },
+  "urgent": {
+   "figure": true,
+   "vary": 0.15,
+   "body": [
+    [
+     "top",
+     0,
+     -3,
+     280,
+     "ease-out"
+    ],
+    [
+     "left",
+     -0.8,
+     0.8,
+     140,
+     "linear"
+    ]
+   ],
+   "add": [
+    {
+     "src": "{id}/sheet-wave-body.svg",
+     "z": "torso",
+     "sheet": 8,
+     "period": 520,
+     "still": true
+    },
+    {
+     "src": "bubble.svg",
+     "z": "over",
+     "still": true,
+     "scale": {
+      "from": 0.92,
+      "to": 1.12,
+      "period": 300,
+      "anchor": [
+       89,
+       24
+      ]
+     }
+    },
+    {
+     "src": "bang.svg",
+     "z": "over",
+     "still": true,
+     "scale": {
+      "from": 0.86,
+      "to": 1.22,
+      "period": 300,
+      "anchor": [
+       98,
+       10
+      ]
+     },
+     "loops": [
+      [
+       "left",
+       -1,
+       1,
+       120,
+       "linear"
+      ]
+     ]
+    },
+    {
+     "src": "fx-alarm-{f}.svg",
+     "z": "over",
+     "frames": [
+      "a",
+      "b"
+     ],
+     "period": 180
+    },
+    {
+     "src": "fx-sweat.svg",
+     "z": "head",
+     "loops": [
+      [
+       "top",
+       -0.5,
+       2.4,
+       900,
+       "ease-in"
+      ]
+     ]
+    }
+   ]
+  },
+  "cheer": {
+   "figure": true,
+   "vary": 0.3,
+   "add": [
+    {
+     "src": "{id}/sheet-cheer-body.svg",
+     "z": "torso",
+     "sheet": 12,
+     "period": 1900,
+     "still": true,
+     "room": 12
+    },
+    {
+     "src": "fx-confetti-{f}.svg",
+     "z": "over",
+     "frames": [
+      "a",
+      "b",
+      "c"
+     ],
+     "period": 1700
+    },
+    {
+     "src": "fx-done-{f}.svg",
+     "z": "over",
+     "frames": [
+      "a",
+      "b"
+     ],
+     "period": 600,
+     "scale": {
+      "from": 1.04,
+      "to": 0.96,
+      "period": 1500,
+      "anchor": [
+       90,
+       8
+      ]
+     }
+    }
+   ]
+  },
+  "asleep": {
+   "figure": true,
+   "vary": 0.3,
+   "add": [
+    {
+     "src": "{id}/sheet-sleep-body.svg",
+     "z": "torso",
+     "sheet": 12,
+     "period": 4800,
+     "still": true
+    },
+    {
+     "src": "{id}/sheet-sleep-arms.svg",
+     "z": "front",
+     "sheet": 12,
+     "period": 4800,
+     "still": true
+    },
+    {
+     "src": "fx-z-a.svg",
+     "z": "over",
+     "seq": [
+      [
+       "top",
+       [
+        [
+         0,
+         5
+        ],
+        [
+         1,
+         -17
+        ]
+       ],
+       2600,
+       "ease-out"
+      ],
+      [
+       "left",
+       [
+        [
+         0,
+         -1
+        ],
+        [
+         0.5,
+         4
+        ],
+        [
+         1,
+         2
+        ]
+       ],
+       2600,
+       "ease-in-out"
+      ],
+      [
+       "opacity",
+       [
+        [
+         0,
+         0
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.7,
+         0.9
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       2600,
+       "linear"
+      ]
+     ]
+    },
+    {
+     "src": "fx-z-b.svg",
+     "z": "over",
+     "seq": [
+      [
+       "top",
+       [
+        [
+         0,
+         5
+        ],
+        [
+         1,
+         -17
+        ]
+       ],
+       3500,
+       "ease-out"
+      ],
+      [
+       "left",
+       [
+        [
+         0,
+         -1
+        ],
+        [
+         0.5,
+         4
+        ],
+        [
+         1,
+         2
+        ]
+       ],
+       3500,
+       "ease-in-out"
+      ],
+      [
+       "opacity",
+       [
+        [
+         0,
+         0
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.7,
+         0.9
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       3500,
+       "linear"
+      ]
+     ]
+    }
+   ]
+  },
+  "rest": {
+   "figure": true,
+   "vary": 0.3,
+   "body": [
+    [
+     "top",
+     0,
+     -1.4,
+     2600,
+     "ease-in-out"
+    ]
+   ],
+   "add": [
+    {
+     "src": "{id}/sheet-rest-body.svg",
+     "z": "torso",
+     "sheet": 9,
+     "period": 7000,
+     "still": true,
+     "bins": [
+      0,
+      0.14,
+      0.2,
+      0.36,
+      0.5,
+      0.56,
+      0.7,
+      0.82,
+      0.94,
+      1
+     ]
+    },
+    {
+     "src": "{id}/sheet-rest-arms.svg",
+     "z": "front",
+     "sheet": 9,
+     "period": 7000,
+     "still": true,
+     "bins": [
+      0,
+      0.14,
+      0.2,
+      0.36,
+      0.5,
+      0.56,
+      0.7,
+      0.82,
+      0.94,
+      1
+     ]
+    },
+    {
+     "src": "fx-slurp.svg",
+     "z": "over",
+     "spans": [
+      [
+       0.82,
+       0.94
+      ]
+     ],
+     "period": 7000,
+     "loops": [
+      [
+       "top",
+       0,
+       -1.2,
+       500,
+       "ease-out"
+      ]
+     ]
+    },
+    {
+     "src": "steam.svg",
+     "z": "over",
+     "spans": [
+      [
+       0,
+       0.68
+      ]
+     ],
+     "period": 7000,
+     "still": true,
+     "loops": [
+      [
+       "top",
+       0,
+       -5,
+       2000
+      ],
+      [
+       "opacity",
+       0.9,
+       0.15,
+       2000
+      ]
+     ]
+    }
+   ]
+  },
+  "clap": {
+   "figure": true,
+   "vary": 0.25,
+   "add": [
+    {
+     "src": "{id}/sheet-clap-body.svg",
+     "z": "torso",
+     "sheet": 6,
+     "period": 600,
+     "still": true
+    },
+    {
+     "src": "{id}/sheet-clap-arms.svg",
+     "z": "front",
+     "sheet": 6,
+     "period": 600,
+     "still": true
+    },
+    {
+     "src": "fx-clap.svg",
+     "z": "over",
+     "spans": [
+      [
+       0.3333333333333333,
+       0.5
+      ],
+      [
+       0.8333333333333334,
+       1
+      ]
+     ],
+     "period": 600
+    }
+   ]
+  },
+  "away": {
+   "add": []
+  }
+ }
+}

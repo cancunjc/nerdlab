@@ -1,0 +1,101 @@
+{
+  "name": "Kawaii pets",
+  "description": "A pastel pet office: 22 chibi dachshunds, chihuahuas, corgis, schnauzers, cats and friends at their desks, with curtains, a Christmas tree and a cozy radio.",
+  "theme": "nerds-kawaii",
+  "scene": "kawaii",
+  "assets": {
+    "office": "office",
+    "cast": "cast",
+    "rig": "rig.json"
+  },
+  "names": {
+    "einstein": {
+      "name": "Turbo",
+      "trait": "Hyper little racer: finishes before anyone has started."
+    },
+    "clara": {
+      "name": "Daisy",
+      "trait": "Chatty sunshine: hums while she works."
+    },
+    "steve": {
+      "name": "Pixel",
+      "trait": "Night owl: the late builds are her favorite."
+    },
+    "dex": {
+      "name": "Honey",
+      "trait": "Gentle golden snoozer: the cozy heart of the office."
+    },
+    "bruno": {
+      "name": "Biscuit",
+      "trait": "Loyal sprinter: never skips a commit."
+    },
+    "pina": {
+      "name": "Mochi",
+      "trait": "Sweet but dramatic: announces every bug."
+    },
+    "dario": {
+      "name": "Sir Noodle",
+      "trait": "Proper and polite: tips his tiny top hat to every merge."
+    },
+    "astro": {
+      "name": "Luna",
+      "trait": "Dreamer: loves big refactors, head in the stars."
+    },
+    "sam": {
+      "name": "Pepper",
+      "trait": "Cozy and careful: reads every diff twice."
+    },
+    "herme": {
+      "name": "Waffles",
+      "trait": "Chocolate dachshund (he): sleepy foodie, naps at the first chance."
+    },
+    "elon": {
+      "name": "Miso",
+      "trait": "Cheerful tabby: always first to celebrate."
+    },
+    "lana": {
+      "name": "Gizmo",
+      "trait": "Grumpy-sweet perfectionist with a pencil behind the ear."
+    },
+    "memo": {
+      "name": "Cocoa",
+      "trait": "Easygoing chocolate lab: everybody's friend."
+    },
+    "rocio": {
+      "name": "Peanut",
+      "trait": "Tiny and fearless (he): types at lightning speed."
+    },
+    "fer": {
+      "name": "Bean",
+      "trait": "Cheerful goof: wears a propeller cap and means it."
+    },
+    "tono": {
+      "name": "Sprout",
+      "trait": "Curious pug: snorts when impressed."
+    },
+    "bea": {
+      "name": "Clover",
+      "trait": "Quiet and quick: hops from task to task."
+    },
+    "gus": {
+      "name": "Tango",
+      "trait": "Bookish tabby: reads the docs for fun."
+    },
+    "nico": {
+      "name": "Nugget",
+      "trait": "Adventurous snack hunter in a polka-dot bandana."
+    },
+    "viv": {
+      "name": "Kiko",
+      "trait": "Over-the-top enthusiast: high-fives everything."
+    },
+    "kenny": {
+      "name": "Poppy",
+      "trait": "Playful calico with a jingling bell."
+    },
+    "cartman": {
+      "name": "Duke",
+      "trait": "Bossy little king: loud orders, soft heart."
+    }
+  }
+}

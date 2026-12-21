@@ -79,7 +79,7 @@ first frame or during GPU recovery it reports an error instead of a PNG.
 
 | File | What it decides | Applied |
 |---|---|---|
-| `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`main`, `terminals`, `win98`, `nerds`, `superheroes`, any you add) | live |
+| `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`main`, `terminals`, `win98`, `nerds`, `superheroes`, `kawaii`, any you add) | live |
 | `keys.json` | what every key does | live |
 | `settings.json` | the person: zoom, sounds, fonts, layout options, worktree directory | live |
 | `mods/<name>/` | panels: small JavaScript programs | live (hot reload) |
@@ -258,16 +258,16 @@ resizable `team` panel beside the sidebar, opening at its narrowest, and back;
 each desk carries a paper sheet with its space's name on top, then the terminal's
 name and model · effort).
 NerdLab office **styles**: palette command "Choose office style" (mod `nerds-styles`) picks a package of
-office art, characters and theme (shipped: `paper`, the cut-paper office, and `heroes`, a comic superhero HQ);
-the choice is `shared("nerds.style")` (`{id, name, theme, scene, assets: {office, cast, rig}}`).
+office art, characters and theme (shipped: `paper`, the cut-paper office, `heroes`, a comic superhero HQ, and `kawaii`, a pastel office of 22 chibi pets);
+the choice is `shared("nerds.style")` (`{id, name, theme, scene, names, assets: {office, cast, rig}}`).
 The `superheroes` layout ("Superheroes") is `nerds` with the `heroes` style and the `nerds-heroes` theme: a layout picks
 its style with `"style": "<id>"` in the props of its `nerds-agents` blocks, applied when you switch to it (the picker can
-change it afterwards).
+change it afterwards). The `kawaii` layout ("Kawaii pets") does the same with the `kawaii` style and the `nerds-kawaii` theme.
 Add one in `nerds-styles/<id>/` of this folder: `index.json` `{"styles": ["<id>"]}`, `<id>/style.json`
-`{name, description, theme, scene, assets}` and `<id>/preview.svg`; an asset path starting with `@/` is relative to this
-folder, any other to the style's. `scene` is `"paper"` (default) or `"hq"` (steel walls, searchlights, LED board);
+`{name, description, theme, scene, assets, names}` and `<id>/preview.svg`; an asset path starting with `@/` is relative to this
+folder, any other to the style's. `scene` is `"paper"` (default), `"hq"` (steel walls, searchlights, LED board) or `"kawaii"` (lavender wall, curtains, wooden planks, cream board, pastel desks); `names` (optional) is `{ "<character id>": { name, trait } }`, what the character picker's tooltips say;
 `assets.rig` (optional) is a JSON file of layered character poses: see the comment at the top of `nerds-agents/cutout.js`
-(both shipped styles use one: their characters play game-style sprite-sheet animations per mood).
+(`heroes` and `kawaii` use one: their characters play game-style sprite-sheet animations per mood).
 Add a layout by writing a new file. In the Files panel, ← from a file back to the list returns the
 panel to its narrowest width. The panel searches inside the files (header's magnifier, Ctrl+F / Ctrl+Shift+F
 in the tree, or its view menu: ripgrep, else git grep, else PowerShell; results grouped by file, click opens

@@ -38,14 +38,15 @@ def main():
         for other in group[1:]:
             if text(other) != first:
                 problems.append(f"{other} differs from {group[0]}: keep the copies identical")
-    # The Superheroes layout is generated from the Paper Agents one (nerds.json).
-    sys.dont_write_bytecode = True  # no __pycache__ beside the generator
-    spec = importlib.util.spec_from_file_location("superheroes", ROOT / "nerdlab" / "layout" / "superheroes.py")
-    gen = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gen)
-    shipped = (ROOT / "defaults" / "layouts" / "superheroes.json").read_bytes().replace(b"\r\n", b"\n")
-    if shipped != gen.build().encode("utf-8"):
-        problems.append("defaults/layouts/superheroes.json is out of date: run python -I nerdlab/layout/superheroes.py")
+    # The Superheroes and Kawaii pets layouts are generated from the Paper Agents one (nerds.json).
+    sys.dont_write_bytecode = True  # no __pycache__ beside the generators
+    for name in ("superheroes", "kawaii"):
+        spec = importlib.util.spec_from_file_location(name, ROOT / "nerdlab" / "layout" / f"{name}.py")
+        gen = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gen)
+        shipped = (ROOT / "defaults" / "layouts" / f"{name}.json").read_bytes().replace(b"\r\n", b"\n")
+        if shipped != gen.build().encode("utf-8"):
+            problems.append(f"defaults/layouts/{name}.json is out of date: run python -I nerdlab/layout/{name}.py")
     for p in problems:
         print(f"copies: {p}")
     if not problems:

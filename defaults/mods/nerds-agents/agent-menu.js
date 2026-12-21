@@ -12,6 +12,11 @@ import { duckMood, speciesOf } from "./duck.js";
 const SLEEP_REQUEST = "nerdlab.sleep.request";
 const SLEEP_WAKE = "nerdlab.sleep.wake";
 const NAMES_FILE = () => `${appHome()}/nerds-names.json`;
+// NERDLAB: a style may name its characters (style.json "names"): the picker's tooltip says who they are, else the id.
+const petLabel = (id) => {
+  const pet = shared("nerds.style")?.names?.[id];
+  return typeof pet?.name === "string" ? (pet.trait ? `${pet.name}: ${pet.trait}` : pet.name) : id.charAt(0).toUpperCase() + id.slice(1);
+};
 
 const statusWord = (s) => (s === "blocked" ? "needs you" : s === "working" ? "working" : s === "done" ? "done" : s === "idle" ? "idle" : String(s ?? ""));
 const sleptWord = (ms) => {
@@ -113,7 +118,7 @@ export default class AgentMenu extends View {
     const current = castIdOf(a);
     const prog = speciesOf(String(a?.program?.key ?? a?.program?.name ?? a?.app ?? "").toLowerCase());
     const cell = (id) => div().id(`agm-cast-${id}`).relative().w(44).h(40).flex_none().flex().items_center().justify_center().rounded(5)
-      .cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(id.charAt(0).toUpperCase() + id.slice(1))
+      .cursor_pointer().hover((s) => s.bg(t.hover)).tooltip(petLabel(id))
       .when(current === id, (el) => el.bg(t.selected).border_1().border_color(t.accent))
       .on_click((_e, cx) => { cx.stop_propagation(); pickCast(a, id); cx.notify(); })
       .child(div().w(38).h(24).flex().items_center().justify_center().overflow_hidden()

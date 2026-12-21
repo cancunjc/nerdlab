@@ -211,7 +211,7 @@ function followLayoutStyle() {
       try { m = JSON.parse((await readTextFile(`${appHome()}/${base}/style.json`)) ?? "null"); } catch {}
       if (!m || typeof m.name !== "string") continue;
       const path = (p) => (typeof p !== "string" ? null : p.startsWith("@/") ? p.slice(2) : `${base}/${p}`);
-      setShared("nerds.style", { id, name: m.name, theme: typeof m.theme === "string" ? m.theme : null, scene: m.scene === "hq" ? "hq" : "paper",
+      setShared("nerds.style", { id, name: m.name, theme: typeof m.theme === "string" ? m.theme : null, scene: ["hq", "kawaii"].includes(m.scene) ? m.scene : "paper", names: m.names && typeof m.names === "object" ? m.names : null,
         assets: { office: path(m.assets?.office), cast: path(m.assets?.cast), rig: path(m.assets?.rig) } });
       break;
     }
@@ -1223,8 +1223,9 @@ export default class Agents extends View {
       for (let i = 0; i < 6; i++) frames.push(t.slice(t.length - fit));
     }
     // NERDLAB: in the Superheroes HQ (style scene "hq") the board is an LED ticker: green (red) letters on a dark panel.
-    const hq = shared("nerds.style")?.scene === "hq";
-    const ink = hq ? (needs ? "#FF5A6A" : "#7CFFA0") : needs ? "#D62F45" : "#3156C9";
+    // NERDLAB: in the Kawaii pets office (scene "kawaii") it is a cream pill with a pink rim and plum letters.
+    const hq = shared("nerds.style")?.scene === "hq", kw = shared("nerds.style")?.scene === "kawaii";
+    const ink = hq ? (needs ? "#FF5A6A" : "#7CFFA0") : kw ? (needs ? "#E0446E" : "#6A5A9A") : needs ? "#D62F45" : "#3156C9";
     const text = div().absolute().left(tx).top(B.y + 2).w(tw).h(B.h - 4).overflow_hidden().flex().items_center()
       .font_family(hq ? "Consolas" : "Comic Sans MS").font_bold().text_size(9).text_color(ink);
     const shown = frames.length > 1 ? text.frames(frames.slice(0, 600), 250) : text.child(frames[0] ?? "");
@@ -1233,7 +1234,7 @@ export default class Agents extends View {
       // five segments, 20% each
       ...Array.from({ length: 5 }, (_, i) => {
         const lit = i < Math.ceil(fuel.q / 20);
-        const seg = div().absolute().left(B.x + 3 + i * 4).top(B.y + 4).w(3).h(B.h - 8).rounded(0.5).bg(lit ? fc : hq ? "#1F3A33" : "#D9DBE3");
+        const seg = div().absolute().left(B.x + 3 + i * 4).top(B.y + 4).w(3).h(B.h - 8).rounded(0.5).bg(lit ? fc : hq ? "#1F3A33" : kw ? "#E6DAF2" : "#D9DBE3");
         return lit && fuel.q <= 10 ? seg.loop("opacity", { from: 0.3, to: 1, period: 700, easing: "ease-in-out" }) : seg;
       }),
       div().absolute().left(B.x + gw + 1).top(B.y + 3).w(1).h(B.h - 6).bg(hq ? "#2C4A44" : "#C4C8D4"),
@@ -1246,13 +1247,13 @@ export default class Agents extends View {
       // a paper whiteboard: its shadow, a grey frame, the white face, and a red marker on the tray (in the HQ: a steel
       // frame inked dark, a dark LED face and two status lights)
       .child(div().absolute().left(B.x - 1).top(B.y - 0.5).w(B.w + 4).h(B.h + 4).rounded(2).bg("#00000038"))
-      .child(div().absolute().left(B.x - 2).top(B.y - 2).w(B.w + 4).h(B.h + 4).rounded(2).bg(hq ? "#5D6690" : "#9AA0B4").when(hq, (el) => el.border(1.5).border_color("#14101A")))
-      .child(div().absolute().left(B.x).top(B.y).w(B.w).h(B.h).rounded(1).bg(hq ? "#0B1B1F" : "#F7F5EE"))
-      .when(needs, (el) => el.child(div().absolute().left(B.x - 2).top(B.y - 2).w(B.w + 4).h(B.h + 4).rounded(2).border(2).border_color("#E5484D")
+      .child(div().absolute().left(B.x - 2).top(B.y - 2).w(B.w + 4).h(B.h + 4).rounded(kw ? 6 : 2).bg(hq ? "#5D6690" : kw ? "#FFB8D0" : "#9AA0B4").when(hq, (el) => el.border(1.5).border_color("#14101A")))
+      .child(div().absolute().left(B.x).top(B.y).w(B.w).h(B.h).rounded(kw ? 4 : 1).bg(hq ? "#0B1B1F" : kw ? "#FFF6E6" : "#F7F5EE"))
+      .when(needs, (el) => el.child(div().absolute().left(B.x - 2).top(B.y - 2).w(B.w + 4).h(B.h + 4).rounded(kw ? 6 : 2).border(2).border_color("#E5484D")
         .loop("opacity", { from: 0.2, to: 1, period: 900, easing: "ease-in-out" })))
       .children(gauge)
       .child(shown)
-      .children(hq ? lights : [div().absolute().left(B.x + B.w - 18).top(B.y + B.h - 1).w(12).h(3).rounded(1).bg("#E5484D")]);
+      .children(hq ? lights : [div().absolute().left(B.x + B.w - 18).top(B.y + B.h - 1).w(12).h(3).rounded(1).bg(kw ? "#FF9DBE" : "#E5484D")]);
     const openToday = () => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 300, height: 214, props: { today: true } });
     return spot("wall-board", B.x - 2, B.y - 6, B.w + 4, B.h + 8, tip, () => (needs ? this.openNeedsYou() : openToday()))
       .child(board.left(-(B.x - 2)).top(-(B.y - 6)));
@@ -2380,7 +2381,8 @@ export default class Agents extends View {
         wms = elapsed > 0 && elapsed < cur.ms ? Math.max(60, Math.round(cur.ms - elapsed)) : cur.ms;
       } else if (away) { wx = dx; wy = dy; }
       const flags = ["desk", out ? "away" : null, walking ? "walk" : null, a.status === "working" && waited >= TIRED_MS ? "tired" : null,
-        evening ? "night" : null, cheerLook.get(a.address) ?? null, cheerLook.has(a.address) ? "clap" : null].filter(Boolean);
+        // A sleeping desk sleeps through a neighbour's applause.
+        evening ? "night" : null, ...(isSnooze || isUrge ? [] : [cheerLook.get(a.address) ?? null, cheerLook.has(a.address) ? "clap" : null])].filter(Boolean);
       if (!this.sleepyDesk && (isSnooze || isUrge) && !out) this.sleepyDesk = { addr: a.address, x: left + petW / 2 };
       // NERDLAB: the desk in its space's color (as nerds-spaces frames that space), as wide as the cell, with the sheet on its front.
       const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), lamp: evening, laptop: Boolean(out), span: Math.max(petW + 22, cellW - 2), sheet, sheetH });
