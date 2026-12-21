@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 30"><defs><filter id="cut" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow in="SourceGraphic" dx="0.9" dy="1.2" stdDeviation="0.5" flood-color="#000" flood-opacity="0.45"/></filter><filter id="ink" x="-30%" y="-30%" width="160%" height="160%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="0.44" result="fat"/>
+    <feFlood flood-color="#14101A"/><feComposite in2="fat" operator="in" result="line"/>
+    <feOffset in="line" dx="0.72" dy="0.83" result="off"/><feFlood flood-color="#000" flood-opacity="0.4"/><feComposite in2="off" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="line"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter></defs><g filter="url(#ink)"><g ><ellipse cx="18" cy="19" rx="14" ry="9" fill="#9AA3B8" stroke="#14101A" stroke-width="0.39" stroke-linejoin="round"/><ellipse cx="32" cy="13" rx="15" ry="11" fill="#A9B1C4" stroke="#14101A" stroke-width="0.39" stroke-linejoin="round"/><ellipse cx="44" cy="19" rx="13" ry="9" fill="#9AA3B8" stroke="#14101A" stroke-width="0.39" stroke-linejoin="round"/><rect x="8" y="18" width="46" height="9" rx="4.5" fill="#A2AABD" stroke="#14101A" stroke-width="0.39" stroke-linejoin="round"/></g></g></svg>

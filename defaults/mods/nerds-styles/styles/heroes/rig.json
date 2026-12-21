@@ -1,0 +1,554 @@
+{
+ "base": [
+  {
+   "src": "{id}/cape-{f}.svg",
+   "z": "under",
+   "key": "cape",
+   "frames": [
+    "a",
+    "b",
+    "c"
+   ],
+   "period": 1800,
+   "still": true
+  }
+ ],
+ "modes": {
+  "typing": {
+   "drop": [
+    "arm-work-l",
+    "arm-work-r"
+   ],
+   "body": [
+    [
+     "top",
+     0,
+     -0.8,
+     760
+    ]
+   ],
+   "head": [
+    [
+     "rotate",
+     -1.5,
+     1.5,
+     2800,
+     "ease-in-out",
+     [
+      60,
+      62
+     ]
+    ]
+   ],
+   "add": [
+    {
+     "src": "{id}/arm-type-l-{f}.svg",
+     "z": "front",
+     "frames": [
+      "a",
+      "b",
+      "c"
+     ],
+     "period": 480,
+     "still": true
+    },
+    {
+     "src": "{id}/arm-type-r-{f}.svg",
+     "z": "front",
+     "frames": [
+      "c",
+      "b",
+      "a"
+     ],
+     "period": 480,
+     "still": true
+    },
+    {
+     "src": "fx-tap-a.svg",
+     "z": "over",
+     "window": [
+      0,
+      0.5
+     ],
+     "period": 1400,
+     "scale": {
+      "from": 1.12,
+      "to": 0.86,
+      "period": 1400,
+      "anchor": [
+       100,
+       48
+      ]
+     }
+    },
+    {
+     "src": "fx-tap-b.svg",
+     "z": "over",
+     "window": [
+      0.5,
+      1
+     ],
+     "period": 1400,
+     "scale": {
+      "from": 0.86,
+      "to": 1.12,
+      "period": 1400,
+      "anchor": [
+       16,
+       50
+      ]
+     }
+    }
+   ]
+  },
+  "waving": {
+   "drop": [
+    "arm-wave",
+    "bubble",
+    "bang"
+   ],
+   "head": [
+    [
+     "rotate",
+     -4,
+     4,
+     1300,
+     "ease-in-out",
+     [
+      60,
+      62
+     ]
+    ]
+   ],
+   "add": [
+    {
+     "src": "{id}/arm-wave-a.svg",
+     "z": "back",
+     "still": true,
+     "pose": [
+      [
+       "rotate",
+       -6,
+       16,
+       640,
+       "ease-in-out",
+       [
+        79,
+        64
+       ]
+      ]
+     ]
+    },
+    {
+     "src": "bubble.svg",
+     "z": "over",
+     "still": true,
+     "scale": {
+      "from": 0.95,
+      "to": 1.06,
+      "period": 900,
+      "anchor": [
+       89,
+       24
+      ]
+     }
+    },
+    {
+     "src": "bang.svg",
+     "z": "over",
+     "still": true,
+     "scale": {
+      "from": 0.9,
+      "to": 1.14,
+      "period": 900,
+      "anchor": [
+       98,
+       10
+      ]
+     },
+     "loops": [
+      [
+       "left",
+       -0.5,
+       0.5,
+       160,
+       "linear"
+      ]
+     ]
+    },
+    {
+     "src": "fx-alarm-{f}.svg",
+     "z": "over",
+     "frames": [
+      "a",
+      "b"
+     ],
+     "period": 300
+    },
+    {
+     "src": "fx-sweat.svg",
+     "z": "head",
+     "loops": [
+      [
+       "top",
+       -0.5,
+       2.4,
+       1500,
+       "ease-in"
+      ],
+      [
+       "opacity",
+       1,
+       0.35,
+       1500
+      ]
+     ]
+    }
+   ]
+  },
+  "urgent": {
+   "drop": [
+    "arm-wave",
+    "bubble",
+    "bang"
+   ],
+   "body": [
+    [
+     "left",
+     -0.7,
+     0.7,
+     180,
+     "linear"
+    ]
+   ],
+   "head": [
+    [
+     "rotate",
+     -2.5,
+     2.5,
+     300,
+     "ease-in-out",
+     [
+      60,
+      62
+     ]
+    ]
+   ],
+   "add": [
+    {
+     "src": "{id}/arm-wave-a.svg",
+     "z": "back",
+     "still": true,
+     "pose": [
+      [
+       "rotate",
+       -8,
+       22,
+       340,
+       "ease-in-out",
+       [
+        79,
+        64
+       ]
+      ]
+     ]
+    },
+    {
+     "src": "bubble.svg",
+     "z": "over",
+     "still": true,
+     "scale": {
+      "from": 0.92,
+      "to": 1.1,
+      "period": 420,
+      "anchor": [
+       89,
+       24
+      ]
+     }
+    },
+    {
+     "src": "bang.svg",
+     "z": "over",
+     "still": true,
+     "scale": {
+      "from": 0.86,
+      "to": 1.2,
+      "period": 420,
+      "anchor": [
+       98,
+       10
+      ]
+     },
+     "loops": [
+      [
+       "left",
+       -0.9,
+       0.9,
+       120,
+       "linear"
+      ]
+     ]
+    },
+    {
+     "src": "fx-alarm-{f}.svg",
+     "z": "over",
+     "frames": [
+      "a",
+      "b"
+     ],
+     "period": 180
+    },
+    {
+     "src": "fx-sweat.svg",
+     "z": "head",
+     "loops": [
+      [
+       "top",
+       -0.5,
+       2.4,
+       900,
+       "ease-in"
+      ]
+     ]
+    }
+   ]
+  },
+  "cheer": {
+   "drop": [
+    "arm-cheer-l",
+    "arm-cheer-r",
+    "cape"
+   ],
+   "head": [
+    [
+     "rotate",
+     -5,
+     5,
+     720,
+     "ease-in-out",
+     [
+      60,
+      62
+     ]
+    ]
+   ],
+   "add": [
+    {
+     "src": "fx-lines-{f}.svg",
+     "z": "under",
+     "frames": [
+      "a",
+      "b"
+     ],
+     "period": 200
+    },
+    {
+     "src": "{id}/cape-{f}.svg",
+     "z": "under",
+     "frames": [
+      "up-a",
+      "up-b"
+     ],
+     "period": 260,
+     "still": true
+    },
+    {
+     "src": "{id}/arm-pump-l-{f}.svg",
+     "z": "back",
+     "frames": [
+      "a",
+      "b",
+      "c"
+     ],
+     "period": 440,
+     "still": true
+    },
+    {
+     "src": "{id}/arm-pump-r-{f}.svg",
+     "z": "back",
+     "frames": [
+      "c",
+      "b",
+      "a"
+     ],
+     "period": 440,
+     "still": true
+    },
+    {
+     "src": "fx-confetti-{f}.svg",
+     "z": "over",
+     "frames": [
+      "a",
+      "b",
+      "c"
+     ],
+     "period": 960
+    },
+    {
+     "src": "fx-listo-{f}.svg",
+     "z": "over",
+     "frames": [
+      "a",
+      "b"
+     ],
+     "period": 240,
+     "scale": {
+      "from": 1.08,
+      "to": 0.9,
+      "period": 720,
+      "anchor": [
+       90,
+       8
+      ]
+     }
+    }
+   ]
+  },
+  "asleep": {
+   "body": [
+    [
+     "top",
+     0,
+     0.9,
+     2800
+    ]
+   ],
+   "head": [
+    [
+     "rotate",
+     0,
+     3,
+     2800,
+     "ease-in-out",
+     [
+      60,
+      62
+     ]
+    ]
+   ],
+   "add": [
+    {
+     "src": "fx-snore.svg",
+     "z": "head",
+     "scale": {
+      "from": 0.25,
+      "to": 1,
+      "period": 2800,
+      "anchor": [
+       70,
+       50
+      ]
+     }
+    }
+   ]
+  },
+  "rest": {
+   "drop": [
+    "arm-mug",
+    "steam"
+   ],
+   "add": [
+    {
+     "src": "{id}/arm-{f}.svg",
+     "z": "front",
+     "frames": [
+      "mug",
+      "sip-b",
+      "sip-c"
+     ],
+     "bins": [
+      0,
+      0.7,
+      0.82,
+      1
+     ],
+     "period": 7000,
+     "still": true
+    },
+    {
+     "src": "{id}/head-rest-blink.svg",
+     "z": "head",
+     "window": [
+      0.82,
+      1
+     ],
+     "period": 7000
+    },
+    {
+     "src": "fx-slurp.svg",
+     "z": "over",
+     "window": [
+      0.86,
+      1
+     ],
+     "period": 7000,
+     "loops": [
+      [
+       "left",
+       -0.5,
+       0.5,
+       140,
+       "linear"
+      ]
+     ]
+    },
+    {
+     "src": "steam.svg",
+     "z": "over",
+     "window": [
+      0,
+      0.68
+     ],
+     "period": 7000,
+     "still": true,
+     "loops": [
+      [
+       "top",
+       0,
+       -5,
+       2000
+      ],
+      [
+       "opacity",
+       0.9,
+       0.15,
+       2000
+      ]
+     ]
+    }
+   ]
+  },
+  "clap": {
+   "add": [
+    {
+     "src": "fx-clap.svg",
+     "z": "over",
+     "window": [
+      0.5,
+      1
+     ],
+     "period": 680
+    }
+   ]
+  },
+  "away": {
+   "drop": [
+    "cape"
+   ],
+   "add": [
+    {
+     "src": "{id}/cape-{f}.svg",
+     "z": "under",
+     "frames": [
+      "a",
+      "b",
+      "c"
+     ],
+     "period": 640,
+     "still": true
+    }
+   ]
+  }
+ }
+}

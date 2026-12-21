@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 5"><defs><filter id="ink" x="-30%" y="-30%" width="160%" height="160%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="0.07" result="fat"/>
+    <feFlood flood-color="#14101A"/><feComposite in2="fat" operator="in" result="line"/>
+    <feOffset in="line" dx="0.12" dy="0.14" result="off"/><feFlood flood-color="#000" flood-opacity="0.4"/><feComposite in2="off" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="line"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter></defs><g filter="url(#ink)"><path d="M0.6 1.6 Q2.8 0 5 3.3 Q7.2 0 9.4 1.6" stroke="#2B2F4A" stroke-width="1.15" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>

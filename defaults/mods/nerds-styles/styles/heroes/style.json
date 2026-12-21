@@ -1,0 +1,11 @@
+{
+  "name": "Superheroes",
+  "description": "A comic-book HQ: the crew in costume, steel walls, searchlights over the city and an LED ticker.",
+  "theme": "nerds-heroes",
+  "scene": "hq",
+  "assets": {
+    "office": "office",
+    "cast": "cast",
+    "rig": "rig.json"
+  }
+}

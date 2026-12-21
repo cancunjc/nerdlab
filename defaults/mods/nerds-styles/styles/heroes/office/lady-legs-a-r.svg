@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 0 64 84"><defs><filter id="cut" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow in="SourceGraphic" dx="0.6" dy="0.8" stdDeviation="0.35" flood-color="#000" flood-opacity="0.45"/></filter><filter id="ink" x="-30%" y="-30%" width="160%" height="160%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="0.62" result="fat"/>
+    <feFlood flood-color="#14101A"/><feComposite in2="fat" operator="in" result="line"/>
+    <feOffset in="line" dx="1.01" dy="1.16" result="off"/><feFlood flood-color="#000" flood-opacity="0.4"/><feComposite in2="off" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="line"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter></defs><g filter="url(#ink)"><g ><path d="M14 70 L11.5 79" stroke="#E2B48E" stroke-width="3.6" stroke-linecap="round"/><path d="M26 70 L28.5 79" stroke="#E2B48E" stroke-width="3.6" stroke-linecap="round"/><ellipse cx="11.5" cy="80.6" rx="3.3" ry="1.9" fill="#5A2E3A" stroke="#14101A" stroke-width="0.54" stroke-linejoin="round"/><ellipse cx="29" cy="80.6" rx="3.3" ry="1.9" fill="#5A2E3A" stroke="#14101A" stroke-width="0.54" stroke-linejoin="round"/></g></g></svg>

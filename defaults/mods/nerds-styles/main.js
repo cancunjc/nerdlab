@@ -2,7 +2,8 @@
 // styles and applies the chosen one: it saves it in shared("nerds.style") (the office and the characters read their art
 // folders from there) and switches the app's colors with app.theme.
 //
-// A style is a folder with style.json (name, description, theme, assets), preview.svg and its art. Shipped styles live
+// A style is a folder with style.json (name, description, theme, assets: office, cast and optionally rig, the
+// characters' extra animation; scene: how the office is built, "paper" or "hq"), preview.svg and its art. Shipped styles live
 // in mods/nerds-styles/styles/<id>/ (listed in styles/index.json); personal ones in <app home>/nerds-styles/<id>/ (listed
 // in nerds-styles/index.json). In style.json, an asset path starting with "@/" is relative to the app home; any other
 // is relative to the style's own folder.
@@ -19,7 +20,7 @@ const readJson = async (rel) => {
   try { const t = await readTextFile(`${appHome()}/${rel}`); return t ? JSON.parse(t) : null; } catch { return null; }
 };
 
-// Every style found, shipped first. Each: { id, name, description, theme, assets (app-home-relative), preview }.
+// Every style found, shipped first. Each: { id, name, description, theme, scene, assets (app-home-relative), preview }.
 export async function loadStyles() {
   const out = [];
   for (const src of SOURCES) {
@@ -30,14 +31,15 @@ export async function loadStyles() {
       if (!m || typeof m.name !== "string") continue;
       const path = (p) => (typeof p !== "string" ? null : p.startsWith("@/") ? p.slice(2) : `${base}/${p}`);
       out.push({ id, name: m.name, description: m.description ?? "", theme: typeof m.theme === "string" ? m.theme : null,
-        assets: { office: path(m.assets?.office), cast: path(m.assets?.cast) }, preview: `${base}/preview.svg` });
+        scene: m.scene === "hq" ? "hq" : "paper",
+        assets: { office: path(m.assets?.office), cast: path(m.assets?.cast), rig: path(m.assets?.rig) }, preview: `${base}/preview.svg` });
     }
   }
   return out;
 }
 
 export function applyStyle(style) {
-  setShared("nerds.style", { id: style.id, name: style.name, theme: style.theme, assets: style.assets });
+  setShared("nerds.style", { id: style.id, name: style.name, theme: style.theme, scene: style.scene, assets: style.assets });
   if (style.theme) run("app.theme", { name: style.theme });
 }
 

@@ -1207,32 +1207,37 @@ export default class Agents extends View {
       for (let i = 1; i <= t.length - fit; i++) frames.push(t.slice(i, i + fit));
       for (let i = 0; i < 6; i++) frames.push(t.slice(t.length - fit));
     }
-    const ink = needs ? "#D62F45" : "#3156C9";
+    // NERDLAB: in the Superheroes HQ (style scene "hq") the board is an LED ticker: green (red) letters on a dark panel.
+    const hq = shared("nerds.style")?.scene === "hq";
+    const ink = hq ? (needs ? "#FF5A6A" : "#7CFFA0") : needs ? "#D62F45" : "#3156C9";
     const text = div().absolute().left(tx).top(B.y + 2).w(tw).h(B.h - 4).overflow_hidden().flex().items_center()
-      .font_family("Comic Sans MS").font_bold().text_size(9).text_color(ink);
+      .font_family(hq ? "Consolas" : "Comic Sans MS").font_bold().text_size(9).text_color(ink);
     const shown = frames.length > 1 ? text.frames(frames.slice(0, 600), 250) : text.child(frames[0] ?? "");
     const fc = fuel ? (fuel.q <= 10 ? th().ansi1 : fuel.q <= 25 ? "#f9b84a" : th().ansi2) : null;
     const gauge = fuel ? [
       // five segments, 20% each
       ...Array.from({ length: 5 }, (_, i) => {
         const lit = i < Math.ceil(fuel.q / 20);
-        const seg = div().absolute().left(B.x + 3 + i * 4).top(B.y + 4).w(3).h(B.h - 8).rounded(0.5).bg(lit ? fc : "#D9DBE3");
+        const seg = div().absolute().left(B.x + 3 + i * 4).top(B.y + 4).w(3).h(B.h - 8).rounded(0.5).bg(lit ? fc : hq ? "#1F3A33" : "#D9DBE3");
         return lit && fuel.q <= 10 ? seg.loop("opacity", { from: 0.3, to: 1, period: 700, easing: "ease-in-out" }) : seg;
       }),
-      div().absolute().left(B.x + gw + 1).top(B.y + 3).w(1).h(B.h - 6).bg("#C4C8D4"),
+      div().absolute().left(B.x + gw + 1).top(B.y + 3).w(1).h(B.h - 6).bg(hq ? "#2C4A44" : "#C4C8D4"),
     ] : [];
     const fuelTip = (d.fuel ?? []).map((f) => `${f.who} ${f.q}% left${f.reset ? ` (resets ${new Date(f.reset).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})` : ""}`).join(" · ");
     const tip = [...panels.map((p) => p.charAt(0) + p.slice(1).toLowerCase()), fuelTip ? `Usage window: ${fuelTip}` : null].filter(Boolean).join("\n");
+    const lights = hq ? [div().absolute().left(B.x + B.w - 14).top(B.y + B.h + 0.5).w(5).h(2.5).rounded(1).bg("#46D17A"),
+      div().absolute().left(B.x + B.w - 7).top(B.y + B.h + 0.5).w(5).h(2.5).rounded(1).bg("#FF5A6A").loop("opacity", { from: 0.2, to: 1, period: needs ? 500 : 1600, easing: "ease-in-out" })] : [];
     const board = div().absolute().left(0).top(0).w(B.x + B.w + 4).h(B.y + B.h + 4)
-      // a paper whiteboard: its shadow, a grey frame, the white face, and a red marker on the tray
+      // a paper whiteboard: its shadow, a grey frame, the white face, and a red marker on the tray (in the HQ: a steel
+      // frame inked dark, a dark LED face and two status lights)
       .child(div().absolute().left(B.x - 1).top(B.y - 0.5).w(B.w + 4).h(B.h + 4).rounded(2).bg("#00000038"))
-      .child(div().absolute().left(B.x - 2).top(B.y - 2).w(B.w + 4).h(B.h + 4).rounded(2).bg("#9AA0B4"))
-      .child(div().absolute().left(B.x).top(B.y).w(B.w).h(B.h).rounded(1).bg("#F7F5EE"))
+      .child(div().absolute().left(B.x - 2).top(B.y - 2).w(B.w + 4).h(B.h + 4).rounded(2).bg(hq ? "#5D6690" : "#9AA0B4").when(hq, (el) => el.border(1.5).border_color("#14101A")))
+      .child(div().absolute().left(B.x).top(B.y).w(B.w).h(B.h).rounded(1).bg(hq ? "#0B1B1F" : "#F7F5EE"))
       .when(needs, (el) => el.child(div().absolute().left(B.x - 2).top(B.y - 2).w(B.w + 4).h(B.h + 4).rounded(2).border(2).border_color("#E5484D")
         .loop("opacity", { from: 0.2, to: 1, period: 900, easing: "ease-in-out" })))
       .children(gauge)
       .child(shown)
-      .child(div().absolute().left(B.x + B.w - 18).top(B.y + B.h - 1).w(12).h(3).rounded(1).bg("#E5484D"));
+      .children(hq ? lights : [div().absolute().left(B.x + B.w - 18).top(B.y + B.h - 1).w(12).h(3).rounded(1).bg("#E5484D")]);
     const openToday = () => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 300, height: 214, props: { today: true } });
     return spot("wall-board", B.x - 2, B.y - 6, B.w + 4, B.h + 8, tip, () => (needs ? this.openNeedsYou() : openToday()))
       .child(board.left(-(B.x - 2)).top(-(B.y - 6)));

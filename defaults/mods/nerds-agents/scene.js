@@ -20,6 +20,13 @@ const pic = (name, x, y, w, h) => image(`${officeDir()}/${name}.svg`).absolute()
 // A paper piece: the shape plus its shadow, a little down and to the right.
 const paper = (x, y, w, h, c, rad = 0) => [div().absolute().left(x + 1).top(y + 1.5).w(w).h(h).rounded(rad).bg("#00000038"), div().absolute().left(x).top(y).w(w).h(h).rounded(rad).bg(c)];
 const INK = "#2A1A14", CREAM = "#EDE3C8";
+// NERDLAB: the Superheroes style builds the office as a comic HQ (style.json "scene": "hq"): steel panels and a pipe on the
+// wall, steel window frames with searchlights sweeping the night sky, a tiled floor, an owl on the sill and the radio's BZZT.
+const isHQ = () => shared("nerds.style")?.scene === "hq";
+const STEEL = "#5D6690", STEEL_HI = "#8C96C2", HQ_INK = "#14101A";
+// A steel piece: plate, ink edge and a highlight along its top.
+const steel = (x, y, w, h, rad = 1.5) => [div().absolute().left(x).top(y).w(w).h(h).rounded(rad).bg(STEEL).border(1.5).border_color(HQ_INK),
+  div().absolute().left(x + 2).top(y + 1.5).w(Math.max(0, w - 4)).h(1.2).bg(STEEL_HI)];
 const PAPER_FONT = "Comic Sans MS";
 
 export const yHorizon = (H) => snap(snap(H) * 0.3); // where the wall ends and the floor begins
@@ -86,9 +93,21 @@ export function scene(W, H, opts = {}) {
   const now = opts.now ?? new Date();
   const ph = phaseOf(now), P = PHASES[ph.name];
   const L = [];
+  const HQ = isHQ(), xmasNow = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
 
   // Back wall: indigo paper, a lighter band with a rail, a dark skirting and a dark line under the ceiling.
-  L.push(r(0, 0, W, yH, "#3A3F6E"), r(0, 0, W, 6, "#262A52"), r(0, yH - 42, W, 5, "#5A61A0"), r(0, yH - 37, W, 29, "#454B82"), r(0, base, W, 8, "#23264A"));
+  if (!HQ) L.push(r(0, 0, W, yH, "#3A3F6E"), r(0, 0, W, 6, "#262A52"), r(0, yH - 42, W, 5, "#5A61A0"), r(0, yH - 37, W, 29, "#454B82"), r(0, base, W, 8, "#23264A"));
+  else {
+    // NERDLAB: the HQ wall: steel panels (seams with rivets), a pipe under the ceiling, a steel rail and a dark skirting.
+    L.push(r(0, 0, W, yH, "#2B2E52"));
+    for (let x = 64; x < W; x += 64) {
+      L.push(r(x, 14, 1.5, yH - 56, "#1E2142"), r(x + 1.5, 14, 1, yH - 56, "#3A3E6B"));
+      for (const y of [18, yH - 47]) L.push(...[-4, 4].map((d) => div().absolute().left(x + d).top(y).size(2.2).rounded_full().bg("#4C5288")));
+    }
+    L.push(r(0, 0, W, 8, "#1A1C36"), r(0, 8, W, 5, "#4A4F7A"), r(0, 8, W, 1.2, "#7A80B0"), r(0, 13, W, 1, HQ_INK));
+    for (let x = 36; x < W; x += 128) L.push(div().absolute().left(x).top(6).w(6).h(9).rounded(1).bg("#3A3E6B").border(1).border_color(HQ_INK));
+    L.push(r(0, yH - 42, W, 5, "#4C5288"), r(0, yH - 42, W, 1, "#7A80B0"), r(0, yH - 37, W, 29, "#33375F"), r(0, base - 2, W, 2, "#F2C94C44"), r(0, base, W, 8, "#1A1C36"));
+  }
 
   // Where the sun or the moon is: it crosses both windows from left to right as the hours go by, highest at midday or midnight.
   const span = wins.reduce((n, wn) => n + wn.w - 20, 0);
@@ -118,8 +137,19 @@ export function scene(W, H, opts = {}) {
 
   // Windows onto the city: a cream frame, the sky of the hour with a glow low down, stars and the moon at night, clouds and the sun by day.
   for (const wn of wins) {
-    L.push(...paper(wn.x - 5, wn.y - 5, wn.w + 10, wn.h + 10, CREAM, 2));
+    L.push(...(HQ ? steel(wn.x - 6, wn.y - 6, wn.w + 12, wn.h + 12, 2) : paper(wn.x - 5, wn.y - 5, wn.w + 10, wn.h + 10, CREAM, 2)));
     const sky = [r(0, wn.h * 0.55, wn.w, wn.h * 0.45, P.glow)];
+    // NERDLAB: in the HQ, two searchlights sweep the sky from the city at dusk and at night (svgs turned natively).
+    if (HQ && (P.stars || ph.name === "dusk")) for (const j of [0, 1]) sky.push(svg(`${officeDir()}/beam.svg`).absolute()
+      .left(Math.round(wn.w * (j ? 0.7 : 0.24)) - 13).top(-Math.round(wn.h * 0.25)).w(26).h(Math.round(wn.h * 1.25)).text_color("#FFF1A88C")
+      .loop("rotate", { from: j ? -10 : -28, to: j ? 28 : 10, period: 7000 + j * 2600 + wn.seed * 900, easing: "ease-in-out", pivot: [0.5, 1] }));
+    // NERDLAB: and at Christmas it snows over the city: each flake falls one way (a sequence), from its own start.
+    if (HQ && xmasNow) for (let i = 0; i < 12; i++) {
+      const f = rnd(i * 3 + wn.seed * 11), x = Math.floor(rnd(i * 5 + wn.seed) * (wn.w - 3)), y0 = -4 + f * (wn.h + 6);
+      sky.push(div().absolute().left(x).top(-4).size(i % 3 ? 1.6 : 2.4).rounded_full().bg("#FFFFFF")
+        .sequence("top", { keys: [[0, y0], [1 - f, wn.h + 2], [1 - f, -4], [1, y0]], period: 5200 + (i % 4) * 1300 })
+        .loop("left", { from: x, to: x + 3, period: 1700 + (i % 3) * 500 }));
+    }
     if (P.stars) for (let i = 0; i < 5; i++) sky.push(pic("star", 5 + i * Math.floor((wn.w - 14) / 4), 5 + Math.floor(rnd(i + wn.seed) * wn.h * 0.28), 7, 7)
       .loop("opacity", { from: 0.35, to: 1, period: 1500 + i * 400, easing: "ease-in-out" }));
     if (ph.name === "day") sky.push(div().absolute().left(0).top(8 + wn.seed * 2).w(wn.w).h(14)
@@ -159,7 +189,15 @@ export function scene(W, H, opts = {}) {
     else if (st === "done") L.push(div().absolute().left(b.x + Math.floor(b.w / 2) - 3).top(b.y - 6).size(6).rounded_full().bg("#46A758"));
   }
   // the middle bar of each window and its sill
-  for (const wn of wins) L.push(r(wn.x + wn.w / 2 - 1.5, wn.y, 3, wn.h, CREAM), ...paper(wn.x - 8, wn.y + wn.h + 4, wn.w + 16, 5, "#D8CBA8", 1));
+  for (const wn of wins) L.push(...(HQ ? [r(wn.x + wn.w / 2 - 2, wn.y, 4, wn.h, HQ_INK), r(wn.x + wn.w / 2 - 1, wn.y, 2, wn.h, STEEL), ...steel(wn.x - 9, wn.y + wn.h + 4, wn.w + 18, 6, 1)]
+    : [r(wn.x + wn.w / 2 - 1.5, wn.y, 3, wn.h, CREAM), ...paper(wn.x - 8, wn.y + wn.h + 4, wn.w + 16, 5, "#D8CBA8", 1)]));
+  // NERDLAB: the HQ's owl on the last sill: now and then it turns its head one way, then the other, and it blinks.
+  if (HQ) {
+    const lw = wins[wins.length - 1], ow = 18, oh = 21.6, ox = lw.x + lw.w - ow - 2, oy = lw.y + lw.h + 5 - oh;
+    const head = (name) => pic(name, ox, oy, ow, oh).sequence("rotate", { keys: [[0, 0], [0.55, 0], [0.6, -18], [0.74, -18], [0.8, 14], [0.9, 14], [0.95, 0]],
+      period: 11000, easing: "ease-in-out", pivot: [0.5, 25 / 48] });
+    L.push(pic("owl-body", ox, oy, ow, oh), head("owl-head"), head("owl-head-blink").sequence("opacity", { keys: [[0, 0], [0.3, 1], [0.33, 0]], easing: "step", period: 4300 }));
+  }
 
   // The clock between the windows shows the real time: a white face, four ticks, and the hands drawn as rows of dots.
   const hand = (len, ang, t) => {
@@ -169,7 +207,7 @@ export function scene(W, H, opts = {}) {
   };
   const mins = now.getMinutes(), hrs = (now.getHours() % 12) + mins / 60;
   L.push(div().absolute().left(cx - rr + 1).top(cy - rr + 1.5).size(rr * 2).rounded_full().bg("#00000038"),
-    div().absolute().left(cx - rr).top(cy - rr).size(rr * 2).rounded_full().bg("#FFFFFF").border(2).border_color(INK),
+    div().absolute().left(cx - rr).top(cy - rr).size(rr * 2).rounded_full().bg("#FFFFFF").border(HQ ? 3 : 2).border_color(HQ ? STEEL : INK),
     ...[0, 1, 2, 3].map((i) => { const a = (i * Math.PI) / 2, d = rr - 4.5; return div().absolute().left(cx + Math.sin(a) * d - 1).top(cy - Math.cos(a) * d - 1).size(2).bg(INK); }),
     ...hand(rr - 5, (mins / 60) * 2 * Math.PI, 1.8), ...hand(Math.max(3, rr - 8), (hrs / 12) * 2 * Math.PI, 2.6),
     div().absolute().left(cx - 1.75).top(cy - 1.75).size(3.5).rounded_full().bg("#E5484D"));
@@ -253,11 +291,21 @@ export function scene(W, H, opts = {}) {
   if (opts.music) L.push(...[0, 1].map((i) => div().absolute().left(rd.x + 18 + i * 7).top(rd.y - 14).w(8).h(12)
     .child(div().absolute().left(0).top(0).text_size(10).text_color(th().ansi3).child(i ? "♫" : "♪").loop("top", { from: 2, to: -2, period: 900 + i * 300, easing: "ease-in-out" }))
     .loop("opacity", { from: 0.25, to: 1, period: 1100 + i * 400, easing: "ease-in-out" })));
+  // NERDLAB: in the HQ the radio crackles while it plays: a BZZT! flashes beside it now and then.
+  if (HQ && opts.music) L.push(pic("bzzt", rd.x - 27, rd.y - 6, 30, 12).sequence("opacity", { keys: [[0, 1], [0.16, 0]], easing: "step", period: 2600 })
+    .loop("left", { from: rd.x - 28, to: rd.x - 26, period: 120, easing: "linear" }));
   if (season !== "xmas") L.push(pic("snake", p2.x, p2.y, p2.w, p2.h));
 
   // A striped carpet, a shadow along the wall, and a pool of window light under each window.
-  L.push(r(0, yH, W, H - yH, "#5C4A63"));
-  for (let y = yH + 18; y < H; y += 26) L.push(r(0, y, W, 2, "#00000018"));
+  if (!HQ) {
+    L.push(r(0, yH, W, H - yH, "#5C4A63"));
+    for (let y = yH + 18; y < H; y += 26) L.push(r(0, y, W, 2, "#00000018"));
+  } else {
+    // NERDLAB: the HQ floor: big purple tiles.
+    L.push(r(0, yH, W, H - yH, "#3B3662"));
+    for (let y = yH + 16; y < H; y += 22) L.push(r(0, y, W, 1.5, "#00000026"));
+    for (let x = 22; x < W; x += 44) L.push(r(x, yH, 1.5, H - yH, "#0000001C"));
+  }
   L.push(r(0, yH, W, 6, "#00000030"));
   // NERDLAB: the light follows the sun (or the moon): it slants away from it (to the right in the morning, straight at midday,
   // to the left in the evening) and reaches further across the floor the lower it is.

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 32 32"><defs>
+  <filter id="cut" x="-10%" y="-10%" width="120%" height="125%">
+    <feDropShadow in="SourceGraphic" dx="0.9" dy="1.2" stdDeviation="0.5" flood-color="#000" flood-opacity="0.45"/>
+  </filter>
+  <linearGradient id="rainbow" x1="0" x2="1"><stop offset="0" stop-color="#E5484D"/><stop offset=".25" stop-color="#E8743B"/>
+    <stop offset=".5" stop-color="#F2C94C"/><stop offset=".75" stop-color="#46A758"/><stop offset="1" stop-color="#3186FF"/></linearGradient>
+<filter id="ink" x="-30%" y="-30%" width="160%" height="160%">
+    <feMorphology in="SourceAlpha" operator="dilate" radius="0.23" result="fat"/>
+    <feFlood flood-color="#14101A"/><feComposite in2="fat" operator="in" result="line"/>
+    <feOffset in="line" dx="0.39" dy="0.44" result="off"/><feFlood flood-color="#000" flood-opacity="0.4"/><feComposite in2="off" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="line"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter></defs><g filter="url(#ink)"><path d="M11.00 0.00 L15.00 0.00" stroke="#F6C343" stroke-width="2.4" stroke-linecap="round"/><path d="M7.78 7.78 L10.61 10.61" stroke="#F6C343" stroke-width="2.4" stroke-linecap="round"/><path d="M0.00 11.00 L0.00 15.00" stroke="#F6C343" stroke-width="2.4" stroke-linecap="round"/><path d="M-7.78 7.78 L-10.61 10.61" stroke="#F6C343" stroke-width="2.4" stroke-linecap="round"/><path d="M-11.00 0.00 L-15.00 0.00" stroke="#F6C343" stroke-width="2.4" stroke-linecap="round"/><path d="M-7.78 -7.78 L-10.61 -10.61" stroke="#F6C343" stroke-width="2.4" stroke-linecap="round"/><path d="M-0.00 -11.00 L-0.00 -15.00" stroke="#F6C343" stroke-width="2.4" stroke-linecap="round"/><path d="M7.78 -7.78 L10.61 -10.61" stroke="#F6C343" stroke-width="2.4" stroke-linecap="round"/><circle r="8.5" fill="#FFB45A" stroke="#14101A" stroke-width="0.22" stroke-linejoin="round"/></g></svg>
