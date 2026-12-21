@@ -1,0 +1,417 @@
+{
+ "base": [],
+ "modes": {
+  "typing": {
+   "figure": true,
+   "vary": 0.2,
+   "add": [
+    {
+     "src": "{id}/sheet-type-body.svg",
+     "z": "torso",
+     "sheet": 16,
+     "period": 1600,
+     "still": true
+    },
+    {
+     "src": "{id}/sheet-type-arms.svg",
+     "z": "front",
+     "sheet": 16,
+     "period": 1600,
+     "still": true
+    }
+   ]
+  },
+  "waving": {
+   "figure": true,
+   "vary": 0.15,
+   "add": [
+    {
+     "src": "{id}/sheet-wave-body.svg",
+     "z": "torso",
+     "sheet": 8,
+     "period": 960,
+     "still": true
+    },
+    {
+     "src": "{id}/sheet-wave-arms.svg",
+     "z": "front",
+     "sheet": 8,
+     "period": 960,
+     "still": true
+    },
+    {
+     "src": "bubble.svg",
+     "z": "over",
+     "still": true
+    },
+    {
+     "src": "bang.svg",
+     "z": "over",
+     "still": true,
+     "loops": [
+      [
+       "opacity",
+       0.25,
+       1,
+       700
+      ]
+     ]
+    }
+   ]
+  },
+  "urgent": {
+   "figure": true,
+   "vary": 0.1,
+   "add": [
+    {
+     "src": "{id}/sheet-wave-body.svg",
+     "z": "torso",
+     "sheet": 8,
+     "period": 520,
+     "still": true
+    },
+    {
+     "src": "{id}/sheet-wave-arms.svg",
+     "z": "front",
+     "sheet": 8,
+     "period": 520,
+     "still": true
+    },
+    {
+     "src": "bubble.svg",
+     "z": "over",
+     "still": true
+    },
+    {
+     "src": "bang.svg",
+     "z": "over",
+     "still": true,
+     "loops": [
+      [
+       "opacity",
+       0.25,
+       1,
+       300
+      ]
+     ]
+    }
+   ]
+  },
+  "cheer": {
+   "figure": true,
+   "vary": 0.2,
+   "add": [
+    {
+     "src": "{id}/sheet-cheer-body.svg",
+     "z": "torso",
+     "sheet": 12,
+     "period": 1700,
+     "still": true,
+     "room": 10
+    }
+   ]
+  },
+  "asleep": {
+   "figure": true,
+   "vary": 0.25,
+   "add": [
+    {
+     "src": "{id}/sheet-sleep-body.svg",
+     "z": "torso",
+     "sheet": 16,
+     "period": 4800,
+     "still": true
+    },
+    {
+     "src": "{id}/sheet-sleep-arms.svg",
+     "z": "front",
+     "sheet": 16,
+     "period": 4800,
+     "still": true
+    },
+    {
+     "src": "z.svg",
+     "z": "over",
+     "still": true,
+     "seq": [
+      [
+       "top",
+       [
+        [
+         0,
+         6
+        ],
+        [
+         1,
+         -16
+        ]
+       ],
+       2600,
+       "ease-out"
+      ],
+      [
+       "left",
+       [
+        [
+         0,
+         -4
+        ],
+        [
+         0.5,
+         0
+        ],
+        [
+         1,
+         -2
+        ]
+       ],
+       2600,
+       "ease-in-out"
+      ],
+      [
+       "opacity",
+       [
+        [
+         0,
+         0
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.7,
+         0.9
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       2600,
+       "linear"
+      ]
+     ]
+    },
+    {
+     "src": "z.svg",
+     "z": "over",
+     "still": false,
+     "seq": [
+      [
+       "top",
+       [
+        [
+         0,
+         6
+        ],
+        [
+         1,
+         -16
+        ]
+       ],
+       3500,
+       "ease-out"
+      ],
+      [
+       "left",
+       [
+        [
+         0,
+         -1
+        ],
+        [
+         0.5,
+         3
+        ],
+        [
+         1,
+         1
+        ]
+       ],
+       3500,
+       "ease-in-out"
+      ],
+      [
+       "opacity",
+       [
+        [
+         0,
+         0
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.7,
+         0.9
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       3500,
+       "linear"
+      ]
+     ]
+    },
+    {
+     "src": "z.svg",
+     "z": "over",
+     "still": false,
+     "seq": [
+      [
+       "top",
+       [
+        [
+         0,
+         6
+        ],
+        [
+         1,
+         -16
+        ]
+       ],
+       4300,
+       "ease-out"
+      ],
+      [
+       "left",
+       [
+        [
+         0,
+         2
+        ],
+        [
+         0.5,
+         5
+        ],
+        [
+         1,
+         3
+        ]
+       ],
+       4300,
+       "ease-in-out"
+      ],
+      [
+       "opacity",
+       [
+        [
+         0,
+         0
+        ],
+        [
+         0.12,
+         1
+        ],
+        [
+         0.7,
+         0.9
+        ],
+        [
+         1,
+         0
+        ]
+       ],
+       4300,
+       "linear"
+      ]
+     ]
+    }
+   ]
+  },
+  "rest": {
+   "figure": true,
+   "vary": 0.2,
+   "add": [
+    {
+     "src": "{id}/sheet-rest-body.svg",
+     "z": "torso",
+     "sheet": 9,
+     "period": 7000,
+     "still": true,
+     "bins": [
+      0,
+      0.14,
+      0.2,
+      0.36,
+      0.5,
+      0.56,
+      0.7,
+      0.82,
+      0.94,
+      1
+     ]
+    },
+    {
+     "src": "{id}/sheet-rest-arms.svg",
+     "z": "front",
+     "sheet": 9,
+     "period": 7000,
+     "still": true,
+     "bins": [
+      0,
+      0.14,
+      0.2,
+      0.36,
+      0.5,
+      0.56,
+      0.7,
+      0.82,
+      0.94,
+      1
+     ]
+    },
+    {
+     "src": "steam.svg",
+     "z": "over",
+     "spans": [
+      [
+       0,
+       0.68
+      ]
+     ],
+     "period": 7000,
+     "still": true,
+     "loops": [
+      [
+       "top",
+       0,
+       -5,
+       2000
+      ],
+      [
+       "opacity",
+       0.9,
+       0.15,
+       2000
+      ]
+     ]
+    }
+   ]
+  },
+  "clap": {
+   "figure": true,
+   "vary": 0.15,
+   "add": [
+    {
+     "src": "{id}/sheet-clap-body.svg",
+     "z": "torso",
+     "sheet": 6,
+     "period": 600,
+     "still": true
+    },
+    {
+     "src": "{id}/sheet-clap-arms.svg",
+     "z": "front",
+     "sheet": 6,
+     "period": 600,
+     "still": true
+    }
+   ]
+  }
+ }
+}

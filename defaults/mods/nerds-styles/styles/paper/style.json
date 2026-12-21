@@ -4,6 +4,7 @@
   "theme": "nerds",
   "assets": {
     "office": "@/mods/nerds-agents/office",
-    "cast": "@/mods/nerds-agents/cast"
+    "cast": "@/mods/nerds-agents/cast",
+    "rig": "rig.json"
   }
 }

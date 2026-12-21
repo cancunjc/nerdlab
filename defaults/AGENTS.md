@@ -266,7 +266,8 @@ change it afterwards).
 Add one in `nerds-styles/<id>/` of this folder: `index.json` `{"styles": ["<id>"]}`, `<id>/style.json`
 `{name, description, theme, scene, assets}` and `<id>/preview.svg`; an asset path starting with `@/` is relative to this
 folder, any other to the style's. `scene` is `"paper"` (default) or `"hq"` (steel walls, searchlights, LED board);
-`assets.rig` (optional) is a JSON file of layered character poses: see the comment at the top of `nerds-agents/cutout.js`.
+`assets.rig` (optional) is a JSON file of layered character poses: see the comment at the top of `nerds-agents/cutout.js`
+(both shipped styles use one: their characters play game-style sprite-sheet animations per mood).
 Add a layout by writing a new file. In the Files panel, ← from a file back to the list returns the
 panel to its narrowest width. The panel searches inside the files (header's magnifier, Ctrl+F / Ctrl+Shift+F
 in the tree, or its view menu: ripgrep, else git grep, else PowerShell; results grouped by file, click opens
