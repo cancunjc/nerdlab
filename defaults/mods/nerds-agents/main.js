@@ -196,6 +196,30 @@ function activityAll(all) {
 
 // Today, for the plant and the clock: tasks shipped (an agent going from working to idle or done), time agents spent working, and
 // where. Kept by the office copy in localStorage and shared ("nerds.today") for the clock's popup; it starts over each day.
+// NERDLAB: the layout names its office style in this block's props ("paper" in Paper Agents, "heroes" in Superheroes).
+// Coming into a layout applies its style once (as the style picker does, without the colors: the layout's own theme
+// sets those); the picker can still change it afterwards, until the next layout switch.
+let styleAsked = null;
+function followLayoutStyle() {
+  const id = props()?.style;
+  if (typeof id !== "string" || !/^[\w-]+$/.test(id)) return;
+  const key = `${shared("layout") ?? ""}:${id}`;
+  if (styleAsked === key || shared("nerds.styleFrom") === key) return;
+  styleAsked = key;
+  (async () => {
+    for (const dir of ["mods/nerds-styles/styles", "nerds-styles"]) {
+      const base = `${dir}/${id}`;
+      let m = null;
+      try { m = JSON.parse((await readTextFile(`${appHome()}/${base}/style.json`)) ?? "null"); } catch {}
+      if (!m || typeof m.name !== "string") continue;
+      const path = (p) => (typeof p !== "string" ? null : p.startsWith("@/") ? p.slice(2) : `${base}/${p}`);
+      setShared("nerds.style", { id, name: m.name, theme: typeof m.theme === "string" ? m.theme : null, scene: m.scene === "hq" ? "hq" : "paper",
+        assets: { office: path(m.assets?.office), cast: path(m.assets?.cast), rig: path(m.assets?.rig) } });
+      break;
+    }
+    setShared("nerds.styleFrom", key);
+  })();
+}
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const freshDay = () => ({ day: dayKey(), shipped: 0, workMs: 0, bySpace: {} });
 
@@ -433,12 +457,14 @@ export default class Agents extends View {
     if (props()?.sortMenu) return;
     if (props()?.agentMenu) { this.agentMenu = new AgentMenu(cx); return; }
     if (props()?.figures) { this.editor = new Editor(cx); return; }
+    followLayoutStyle();
     // NERDLAB: a docked copy starts when it comes on screen and stops when it leaves (see awakeIn).
     const dock = props()?.dock;
     if (!dock) return this.start(cx);
     this.awake = false;
     this.tasks = [];
     const check = (cx) => {
+      followLayoutStyle();
       const on = awakeIn(dock);
       if (on === this.awake) return;
       this.awake = on;

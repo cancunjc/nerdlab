@@ -142,10 +142,10 @@ impl AppWindow {
             .map(|t| t.trim().to_owned())
             .filter(|t| !t.is_empty());
         let pose = if alert == crate::model::Alert::Blocked { Pose::Blocked } else { Pose::Done };
-        // The office's character for this pane; in the Nerds layout, the one it would give it.
+        // The office's character for this pane; in the Nerds layouts (Paper Agents, Superheroes), the one it would give it.
         let shared = |key: &str| crate::mods::shared(key).unwrap_or(Value::Null);
         let cast = pane.as_deref().and_then(|p| shared("nerds.cast")[p]["id"].as_str().map(str::to_owned))
-            .or_else(|| (shared("layout").as_str() == Some("nerds")).then(|| desk_art::hash_pick(pane.as_deref().unwrap_or(&home)).to_owned()));
+            .or_else(|| matches!(shared("layout").as_str(), Some("nerds" | "superheroes")).then(|| desk_art::hash_pick(pane.as_deref().unwrap_or(&home)).to_owned()));
         let art = cast.and_then(|id| {
             let color = at.and_then(|(p, _)| shared("space.colors")[p.id.as_str()].as_str().map(str::to_owned));
             let program = self.model.agents.get(addr).and_then(|a| a.app.clone()).unwrap_or_else(|| who.to_owned());

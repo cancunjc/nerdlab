@@ -103,6 +103,7 @@
       }
     }
   },
+  "title": "Paper Agents",
   "preview": "layouts/nerds.svg",
   "theme": "nerds",
   "toast": "nerds-toast",
@@ -156,7 +157,8 @@
               "content": {
                 "mod": "nerds-agents",
                 "props": {
-                  "dock": "sidebar"
+                  "dock": "sidebar",
+                  "style": "paper"
                 }
               },
               "size": {
@@ -230,7 +232,8 @@
           "content": {
             "mod": "nerds-agents",
             "props": {
-              "dock": "team"
+              "dock": "team",
+              "style": "paper"
             }
           },
           "size": {

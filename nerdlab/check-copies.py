@@ -8,6 +8,7 @@ others.
 Run from anywhere: python -I nerdlab/check-copies.py
 """
 
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -37,6 +38,14 @@ def main():
         for other in group[1:]:
             if text(other) != first:
                 problems.append(f"{other} differs from {group[0]}: keep the copies identical")
+    # The Superheroes layout is generated from the Paper Agents one (nerds.json).
+    sys.dont_write_bytecode = True  # no __pycache__ beside the generator
+    spec = importlib.util.spec_from_file_location("superheroes", ROOT / "nerdlab" / "layout" / "superheroes.py")
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+    shipped = (ROOT / "defaults" / "layouts" / "superheroes.json").read_bytes().replace(b"\r\n", b"\n")
+    if shipped != gen.build().encode("utf-8"):
+        problems.append("defaults/layouts/superheroes.json is out of date: run python -I nerdlab/layout/superheroes.py")
     for p in problems:
         print(f"copies: {p}")
     if not problems:

@@ -79,7 +79,7 @@ first frame or during GPU recovery it reports an error instead of a PNG.
 
 | File | What it decides | Applied |
 |---|---|---|
-| `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`main`, `terminals`, `win98`, `nerds`, any you add) | live |
+| `layouts/<name>.json` | the window and its whole look: blocks, theme, fonts, backgrounds, pane frames; one file per layout (`main`, `terminals`, `win98`, `nerds`, `superheroes`, any you add) | live |
 | `keys.json` | what every key does | live |
 | `settings.json` | the person: zoom, sounds, fonts, layout options, worktree directory | live |
 | `mods/<name>/` | panels: small JavaScript programs | live (hot reload) |
@@ -251,7 +251,7 @@ open. Other agent groups fold for the current session.
 
 Herdr also ships `terminals` ("Terminals", with tabs in the title bar and
 a space picker), `win98` ("Herdr 98", a desktop in the `win98` mod) and
-`nerds` (NerdLab: a paper-cutout office of agents; the first-run layout, with the
+`nerds` ("Paper Agents", NerdLab: a paper-cutout office of agents; the first-run layout, with the
 `claude_subagents` option that adds Claude Code hooks so sub-agents show as interns;
 its TEAM button in the tab bar moves the office from under the spaces to its own
 resizable `team` panel beside the sidebar, opening at its narrowest, and back;
@@ -260,6 +260,9 @@ name and model · effort).
 NerdLab office **styles**: palette command "Choose office style" (mod `nerds-styles`) picks a package of
 office art, characters and theme (shipped: `paper`, the cut-paper office, and `heroes`, a comic superhero HQ);
 the choice is `shared("nerds.style")` (`{id, name, theme, scene, assets: {office, cast, rig}}`).
+The `superheroes` layout ("Superheroes") is `nerds` with the `heroes` style and the `nerds-heroes` theme: a layout picks
+its style with `"style": "<id>"` in the props of its `nerds-agents` blocks, applied when you switch to it (the picker can
+change it afterwards).
 Add one in `nerds-styles/<id>/` of this folder: `index.json` `{"styles": ["<id>"]}`, `<id>/style.json`
 `{name, description, theme, scene, assets}` and `<id>/preview.svg`; an asset path starting with `@/` is relative to this
 folder, any other to the style's. `scene` is `"paper"` (default) or `"hq"` (steel walls, searchlights, LED board);
