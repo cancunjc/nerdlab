@@ -262,7 +262,7 @@ office art, characters and theme (shipped: `paper`, the cut-paper office, `heroe
 the choice is `shared("nerds.style")` (`{id, name, theme, scene, names, assets: {office, cast, rig}}`).
 The `superheroes` layout ("Superheroes") is `nerds` with the `heroes` style and the `nerds-heroes` theme: a layout picks
 its style with `"style": "<id>"` in the props of its `nerds-agents` blocks, applied when you switch to it (the picker can
-change it afterwards). The `kawaii` layout ("Kawaii pets") does the same with the `kawaii` style and the `nerds-kawaii` theme.
+change it afterwards). The `kawaii` layout ("Kawaii pets") does the same with the `kawaii` style and the `nerds-kawaii` theme, a light pink one: its panels, sidebar, terminals and dialogs are pink and light (the Ember glow is off by default); its space colors (and so its desks) are pastels, and the logo in the sidebar and the window's taskbar icon turn pink while it is shown.
 Add one in `nerds-styles/<id>/` of this folder: `index.json` `{"styles": ["<id>"]}`, `<id>/style.json`
 `{name, description, theme, scene, assets, names}` and `<id>/preview.svg`; an asset path starting with `@/` is relative to this
 folder, any other to the style's. `scene` is `"paper"` (default), `"hq"` (steel walls, searchlights, LED board) or `"kawaii"` (lavender wall, curtains, wooden planks, cream board, pastel desks); `names` (optional) is `{ "<character id>": { name, trait } }`, what the character picker's tooltips say;

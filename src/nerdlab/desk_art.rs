@@ -72,6 +72,19 @@ pub fn desk_color(stored: Option<&str>) -> String {
     hex(std::array::from_fn(|i| (c[i] as f64 + (b[i] as f64 - c[i] as f64) * 0.3).round() as u8))
 }
 
+/// The same for the Kawaii pets layout, whose spaces are pastels as they come (`SPACE_MARK_KW` in nerds-agents).
+pub fn pastel_desk_color(stored: Option<&str>) -> String {
+    match stored.unwrap_or("") {
+        "ansi6" => "#8EDCC4".into(),
+        "ansi3" => "#FFC8A2".into(),
+        "ansi4" => "#A8CCFF".into(),
+        "ansi5" => "#CDB8F5".into(),
+        "ansi2" => "#B5E8A8".into(),
+        "ansi1" => "#FFB3CF".into(),
+        s => rgb(s).map_or_else(|| WOOD.into(), |_| s.to_uppercase()),
+    }
+}
+
 fn rgb(c: &str) -> Option<[u8; 3]> {
     let h = c.strip_prefix('#').filter(|h| h.len() == 6 && h.chars().all(|ch| ch.is_ascii_hexdigit()))?;
     Some(std::array::from_fn(|i| u8::from_str_radix(&h[i * 2..i * 2 + 2], 16).unwrap_or(0)))
@@ -207,6 +220,13 @@ mod tests {
         // #22a99a 30% toward #cdd6f4.
         assert_eq!(desk_color(Some("ansi6")), "#55B7B5");
         assert_eq!(desk_color(Some("#000000")), "#3E4049");
+    }
+
+    #[test]
+    fn pastel_desks_keep_their_colors() {
+        assert_eq!(pastel_desk_color(Some("ansi1")), "#FFB3CF");
+        assert_eq!(pastel_desk_color(Some("#a8ccff")), "#A8CCFF");
+        assert_eq!(pastel_desk_color(Some("text")), WOOD);
     }
 
     #[test]

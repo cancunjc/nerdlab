@@ -43,6 +43,8 @@ fn main() {
     #[cfg(windows)]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         println!("cargo:rerun-if-changed=assets/icons/nerdlab.ico");
-        winresource::WindowsResource::new().set_icon("assets/icons/nerdlab.ico").compile().expect("cannot embed the icon");
+        println!("cargo:rerun-if-changed=assets/icons/nerdlab-kawaii.ico");
+        // Icon 1 is the app's; icon 2 is the pink one the Kawaii pets layout puts on the window (src/nerdlab/window_icon.rs).
+        winresource::WindowsResource::new().set_icon("assets/icons/nerdlab.ico").set_icon_with_id("assets/icons/nerdlab-kawaii.ico", "2").compile().expect("cannot embed the icons");
     }
 }

@@ -56,6 +56,9 @@ const FALLBACK = 60000;
 // What a stored color name looks like on an avatar (the same in every mod
 // that draws space avatars): one strong color per hue, light and dark alike.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+// NERDLAB: pastel space colors in the Kawaii pets office (the desks use the same ones).
+const MARK_KW = { ansi6: "#8EDCC4", ansi3: "#FFC8A2", ansi4: "#A8CCFF", ansi5: "#CDB8F5", ansi2: "#B5E8A8", ansi1: "#FFB3CF" };
+const markOf = (token) => (shared("nerds.style")?.scene === "kawaii" ? MARK_KW : MARK)[token];
 
 // NERDLAB: space icons (mod nerdlab-space-icons), same shared store as sheet-side.
 const SPACE_ICONS = "nerdlab.spaceIcons";
@@ -98,7 +101,7 @@ function spaceIconSlot(t, id, fill) {
 const MONO = "JetBrains Mono";
 // A strong space color toned toward the layout's pale lavender, so frames and bars sit in the same soft palette.
 const soften = (c, k = 0.3) => {
-  if (!/^#[0-9a-f]{6}$/i.test(c)) return c;
+  if (!/^#[0-9a-f]{6}$/i.test(c) || shared("nerds.style")?.scene === "kawaii") return c; // the Kawaii pets keep their pastels as they are
   const [a, b] = [c, th().terminal_foreground].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, "0")).join("");
 };
@@ -644,7 +647,7 @@ export default class Spaces extends View {
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+    const fill = color.startsWith("#") ? color : (markOf(color) ?? t[color]);
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -703,7 +706,7 @@ export default class Spaces extends View {
 
   compact({ w, i }, t) {
     const token = shared("space.colors")?.[w.id] ?? "ansi6";
-    const fill = token.startsWith("#") ? token : (MARK[token] ?? t[token] ?? t.ansi6);
+    const fill = token.startsWith("#") ? token : (markOf(token) ?? t[token] ?? t.ansi6);
     const iconSlot = spaceIconSlot(t, w.id, fill);
     return railCell(h_flex()
       .id(`space-${w.id}`)

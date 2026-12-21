@@ -58,7 +58,8 @@ export default class WorkspaceChrome extends View {
         .child(row("machine", "mods/nerds-brand/plus.svg", "Add machine", () => run("mod.open", { name: "machine-add" })));
     }
     // NerdLab's own logo (the app icon) and name, in place of the Nerds corgi and "NERDS / ENGINEERING FLOOR".
-    const logo = image("mods/nerds-brand/nerdlab-logo.png").size(34).flex_none();
+    // NERDLAB: the Kawaii pets layout has the pink twin of the logo (the window and taskbar icon change too: src/nerdlab/window_icon.rs).
+    const logo = image(shared("layout") === "kawaii" ? "mods/nerds-brand/nerdlab-logo-kawaii.png" : "mods/nerds-brand/nerdlab-logo.png").size(34).flex_none();
     return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(10).gap(4).items_center().text_size(13.5)
       .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().gap(9).items_center()

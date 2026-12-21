@@ -232,10 +232,14 @@ function duration(ms) {
 // NERDLAB: a space's color as nerds-spaces draws its frame: the stored name (shared "space.colors") as the same strong color,
 // toned 30% toward the layout's pale lavender. Null for a space without one.
 const SPACE_MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+// NERDLAB: the Kawaii pets office paints its spaces (and so its desks) in pastels, as they come, without the pull toward the text color.
+const SPACE_MARK_KW = { ansi6: "#8EDCC4", ansi3: "#FFC8A2", ansi4: "#A8CCFF", ansi5: "#CDB8F5", ansi2: "#B5E8A8", ansi1: "#FFB3CF" };
+const pastel = () => shared("nerds.style")?.scene === "kawaii";
 function spaceColor(id, t) {
   const name = (shared("space.colors") ?? {})[id];
-  const c = !name ? null : name.startsWith("#") ? name : (SPACE_MARK[name] ?? t[name]);
+  const c = !name ? null : name.startsWith("#") ? name : ((pastel() ? SPACE_MARK_KW : SPACE_MARK)[name] ?? t[name]);
   if (!/^#[0-9a-f]{6}$/i.test(c ?? "")) return null;
+  if (pastel()) return c;
   const [a, b] = [c, th().terminal_foreground].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
 }
@@ -2355,7 +2359,7 @@ export default class Agents extends View {
       const space = a.space_name ?? "";
       const named = text === space ? a.program?.name || label(a) : text;
       const hinted = this.hint?.addr === a.address;
-      const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? [th().ansi3, INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
+      const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? [shared("nerds.style")?.scene === "kawaii" ? "#FFD966" : th().ansi3, INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
       const sheet = v_flex().size_full().border(1).border_color(INK).bg(paper).px(4).pt(3).pb(3).gap(1).font_family("Comic Sans MS").text_color(ink)
         .child(h_flex().h(11).flex_none().items_center().text_size(8.5).font_bold()
           .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(space.toUpperCase())))
@@ -2578,7 +2582,7 @@ export default class Agents extends View {
         const rd = sceneLayout(sz.width, sz.height).radio;
         return el.child(this.radioCard(t, rd));
       })
-      .when(deskList.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color(th().raised).text_size(12).text_color("#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
+      .when(deskList.length === 0 && settledFloor === 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg(shared("nerds.style")?.scene === "kawaii" ? "#FFF6E6ee" : "#0f111acc").border_1().border_color(th().raised).text_size(12).text_color(shared("nerds.style")?.scene === "kawaii" ? "#4A3552" : "#ffffff").child("No staff on this floor yet. Hire one with the + above, or start an agent in this space.")))
       .when(deskList.length === 0 && settledFloor > 0, (el) => el.child(div().absolute().left(12).top(sz.height * 0.5).w(sz.width - 24).px(8).py(6).bg("#0f111acc").border_1().border_color(th().raised).text_size(12).text_color(th().ansi2).child("Everyone shipped has clocked out. Click the ✓ settled chip in the corner to bring them back.")))
       .children(links)
       .children((() => {

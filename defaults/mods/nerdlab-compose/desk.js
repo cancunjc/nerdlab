@@ -22,10 +22,14 @@ const speciesOf = (a) => {
 
 // The desk in its space's color (nerds-agents' spaceColor).
 const SPACE_MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+// NERDLAB: the Kawaii pets office paints its spaces (and so its desks) in pastels, as they come, without the pull toward the text color.
+const SPACE_MARK_KW = { ansi6: "#8EDCC4", ansi3: "#FFC8A2", ansi4: "#A8CCFF", ansi5: "#CDB8F5", ansi2: "#B5E8A8", ansi1: "#FFB3CF" };
+const pastel = () => shared("nerds.style")?.scene === "kawaii";
 function spaceColor(id, t) {
   const name = (shared("space.colors") ?? {})[id];
-  const c = !name ? null : name.startsWith("#") ? name : (SPACE_MARK[name] ?? t[name]);
+  const c = !name ? null : name.startsWith("#") ? name : ((pastel() ? SPACE_MARK_KW : SPACE_MARK)[name] ?? t[name]);
   if (!/^#[0-9a-f]{6}$/i.test(c ?? "")) return null;
+  if (pastel()) return c;
   const [a, b] = [c, th().terminal_foreground].map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
   return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * 0.3).toString(16).padStart(2, "0")).join("");
 }

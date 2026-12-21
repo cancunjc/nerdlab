@@ -150,7 +150,8 @@ impl AppWindow {
             let color = at.and_then(|(p, _)| shared("space.colors")[p.id.as_str()].as_str().map(str::to_owned));
             let program = self.model.agents.get(addr).and_then(|a| a.app.clone()).unwrap_or_else(|| who.to_owned());
             let card = space.as_deref().unwrap_or(who);
-            desk_art::svg(&id, pose, &desk_art::desk_color(color.as_deref()), desk_art::logo_color(&program), card, crate::nerdlab::notify::ART_PX)
+            let desk = if shared("layout").as_str() == Some("kawaii") { desk_art::pastel_desk_color(color.as_deref()) } else { desk_art::desk_color(color.as_deref()) };
+            desk_art::svg(&id, pose, &desk, desk_art::logo_color(&program), card, crate::nerdlab::notify::ART_PX)
         });
         let notice = crate::nerdlab::notify::Notice { pose, who: who.to_owned(), space, tab, terminal, art };
         crate::nerdlab::notify::alert(notice, window, cx.svg_renderer());

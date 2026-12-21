@@ -1721,6 +1721,7 @@ impl AppWindow {
             }
         }
         let changed = self.publish_layout_options() | mods::publish_layout(&self.chrome);
+        crate::nerdlab::window_icon::sync(window); // NERDLAB: the Kawaii pets layout puts its pink icon on the window and taskbar
         if changed {
             self.refresh_snapshot_mods(cx);
         }

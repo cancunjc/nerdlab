@@ -326,8 +326,8 @@ export function scene(W, H, opts = {}) {
 
   // A striped carpet, a shadow along the wall, and a pool of window light under each window.
   if (KW) {
-    // NERDLAB: the Kawaii floor: mauve wooden planks, a seam along each and a few joints.
-    L.push(r(0, yH, W, H - yH, "#80618A"));
+    // NERDLAB: the Kawaii floor: light rose wooden planks (it sits beside the light pink panels), a seam along each and a few joints.
+    L.push(r(0, yH, W, H - yH, "#E2B4CD"));
     for (let y = yH + 14, i = 0; y < H; y += 22, i++) {
       L.push(r(0, y, W, 1.5, "#00000024"), r(0, y + 1.5, W, 1, "#FFFFFF10"));
       for (let x = (i % 3) * 70 + 40; x < W; x += 210) L.push(r(x, y - 22, 1.2, 22, "#0000001E"));

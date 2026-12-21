@@ -11,6 +11,7 @@ pub mod migrate;
 pub mod notify;
 pub mod open;
 pub mod selfupdate;
+pub mod window_icon;
 
 use std::path::PathBuf;
 

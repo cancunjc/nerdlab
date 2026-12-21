@@ -172,7 +172,7 @@ export function previewSvg(layers) {
     `<rect x="${x + 25}" y="16" width="3" height="44" fill="#FFFFFF"/>` + sparkle(x + 12, 24, 3.2, "#FFF3A8") + sparkle(x + 40, 32, 2.4, "#FFF3A8") +
     `<path d="M${x - 8} 10 h14 v56 q-7 -4 -14 0Z" fill="#D9C9F5" stroke="${INK}" stroke-width="1.2"/><path d="M${x + 62} 10 h-14 v56 q7 -4 14 0Z" fill="#D9C9F5" stroke="${INK}" stroke-width="1.2"/>`;
   const pet = (ls, x, y, w) => ls.map((svg) => svg.replace(/^<svg[^>]*>/, `<svg x="${x}" y="${y}" width="${w}" height="${n((w * 116) / 120)}" viewBox="${CAST_VB}">`)).join("");
-  const body = `<rect width="160" height="220" rx="0" fill="#7B74B5"/>` + [96, 118, 140, 162, 184, 206].map((y) => `<rect y="${y}" width="160" height="1.2" fill="#00000022"/>`).join("") +
+  const body = `<rect width="160" height="220" rx="0" fill="#E2B4CD"/>` + [96, 118, 140, 162, 184, 206].map((y) => `<rect y="${y}" width="160" height="1.2" fill="#00000022"/>`).join("") +
     `<rect width="160" height="80" fill="#8A83C4"/><rect y="62" width="160" height="4" fill="#E8DDF7"/><rect y="66" width="160" height="14" fill="#6A62A6"/><rect y="80" width="160" height="4" fill="#00000030"/><rect width="160" height="6" fill="#E8DDF7"/>` +
     win(14) + win(94) + `<rect x="40" y="64" width="80" height="10" rx="5" fill="#FFF6E6" stroke="${INK}" stroke-width="1"/><rect x="45" y="67" width="14" height="4" rx="1.5" fill="#7FDDA4"/>` +
     `<text x="92" y="71.4" text-anchor="middle" font-family="Trebuchet MS, Verdana, sans-serif" font-weight="bold" font-size="5.2" fill="#6A5A9A">SHIPPED · 4 MIN AGO</text>` +

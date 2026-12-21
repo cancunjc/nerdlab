@@ -188,6 +188,44 @@ const PREVIOUS_THEMES: &[(&str, &str)] = &[
     "#a6adc8"
   ]
 }"##),
+    // NERDLAB: the Kawaii pets theme when it was dark plum (it is a light pink one now).
+    ("nerds-kawaii", r##"{
+  "background": "#2A2442",
+  "foreground": "#EFE8FB",
+  "selection": "#4F4478",
+  "cursor": "#FF9DBE",
+  "ansi": [
+    "#4A4268",
+    "#FF8FA8",
+    "#9AE6B4",
+    "#FFE08A",
+    "#9CCBFF",
+    "#D9B8FF",
+    "#8FE3E0",
+    "#D9D2EE",
+    "#6A6090",
+    "#FFA9BD",
+    "#B4F0C8",
+    "#FFEBA8",
+    "#B8DAFF",
+    "#E6D0FF",
+    "#AAF0EC",
+    "#F4EFFF"
+  ],
+  "colors": {
+    "accent": "#FF9DBE",
+    "chrome": "#221D38",
+    "canvas": "#181430",
+    "background": "#2A2442",
+    "surface": "#352E55",
+    "raised": "#40386A",
+    "border": "#ffffff1c",
+    "hover": "#ffffff14",
+    "selected": "#ffffff1c",
+    "working": "#FF9DBE"
+  }
+}
+"##),
 ];
 
 pub fn install_themes() {
@@ -254,7 +292,7 @@ fn shipped_theme_upgrades_preserve_personal_edits() {
         std::fs::write(&path, previous).unwrap();
         install_theme(&path, name, current);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), current);
-        let edited = previous.replace("#abb2bf", "#abcdef").replace("#c0c0c0", "#abcdef").replace("#1e1e2e", "#abcdef");
+        let edited = previous.replace("#abb2bf", "#abcdef").replace("#c0c0c0", "#abcdef").replace("#1e1e2e", "#abcdef").replace("#2A2442", "#abcdef");
         std::fs::write(&path, &edited).unwrap();
         install_theme(&path, name, current);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), edited);

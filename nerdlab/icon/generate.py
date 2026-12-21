@@ -22,6 +22,11 @@ SVG = HERE / "nerdlab.svg"
 SMALL_SVG = HERE / "nerdlab-small.svg"
 SMALL_MAX = 48
 ICO = ROOT / "assets" / "icons" / "nerdlab.ico"
+# The pink twin the Kawaii pets layout shows (build.rs embeds it as icon 2; the app swaps the window's icon to it, and the
+# sidebar's logo is the 136 px PNG): the same drawings on a light pink tile, in hot pink and plum.
+KAWAII_ICO = ROOT / "assets" / "icons" / "nerdlab-kawaii.ico"
+KAWAII_LOGO = ROOT / "defaults" / "mods" / "nerds-brand" / "nerdlab-logo-kawaii.png"
+KAWAII_COLORS = {"#2A2F3A": "#FFEAF3", "#171A21": "#FFC3DA", "#E86A24": "#E8588F", "#F2E6DA": "#5B4372"}
 SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
 
 
@@ -54,15 +59,33 @@ def padded(svg, tmp):
     return icon
 
 
+def recolored(svg, tmp):
+    text = svg.read_text(encoding="utf-8")
+    for old, new in KAWAII_COLORS.items():
+        text = text.replace(old, new)
+    path = Path(tmp) / f"{svg.stem}-kawaii.svg"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def pack(ico, big, small):
+    # Pillow uses an appended image as is when its size matches one of the icon's sizes.
+    extra = [small.resize((s, s), Image.LANCZOS) for s in SIZES if s <= SMALL_MAX]
+    big.save(ico, sizes=[(s, s) for s in SIZES], append_images=extra)
+    print(f"wrote {ico.relative_to(ROOT)} ({', '.join(map(str, SIZES))} px)")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         icon = padded(SVG, tmp)
         small = padded(SMALL_SVG, tmp) if SMALL_SVG.is_file() else icon
-        # Pillow uses an appended image as is when its size matches one of the icon's sizes.
-        extra = [small.resize((s, s), Image.LANCZOS) for s in SIZES if s <= SMALL_MAX]
-        icon.save(ICO, sizes=[(s, s) for s in SIZES], append_images=extra)
+        pack(ICO, icon, small)
         icon.resize((256, 256), Image.LANCZOS).save(HERE / "nerdlab.png")
-    print(f"wrote {ICO.relative_to(ROOT)} ({', '.join(map(str, SIZES))} px)")
+        pink = padded(recolored(SVG, tmp), tmp)
+        pink_small = padded(recolored(SMALL_SVG, tmp), tmp) if SMALL_SVG.is_file() else pink
+        pack(KAWAII_ICO, pink, pink_small)
+        pink.resize((136, 136), Image.LANCZOS).save(KAWAII_LOGO)
+        pink.resize((256, 256), Image.LANCZOS).save(HERE / "nerdlab-kawaii.png")
 
 
 if __name__ == "__main__":
