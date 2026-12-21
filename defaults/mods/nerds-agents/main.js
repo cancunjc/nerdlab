@@ -4,14 +4,13 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, settings, openOverlay, closeOverlay, props, window, layout, appHome, home, exec, readTextFile, writeTextFile, nextCommand, hc, knownAgents, checking, layoutOptions } from "nerdlab";
-import { figureFor, load } from "./figures.js";
+import { figureFor } from "./figures.js";
 import { agentOf, speciesOf, duckWidth, duckMood, mood, IDLE_SNOOZE, IDLE_URGE, DUCK_CENTER } from "./duck.js";
 import { castSpecies, loadCast, assignCast, castFurniture } from "./cutout.js"; // Nerds: cut-out cast
 import { scene, sceneLayout, yHorizon, phaseOf } from "./scene.js";
 import { Visitors, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, a plane, a UFO, the lady with the water and the kitten
 // NERDLAB: a break walks to the cooler and back (ms each way); neighbours cheer a finished desk this long; tired after this much work.
 const BREAK_WALK = 2400, CHEER_MS = 7000, TIRED_MS = 2 * 3600000;
-import { Editor } from "./editor.js";
 import AgentMenu from "./agent-menu.js"; // NERDLAB: right-click menu for one agent
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
 import { snapshot, clashes, hire, agentTaskArgv } from "./crew.js";
@@ -23,7 +22,6 @@ const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; 
 import { planWalk } from "./walk.js"; // NERDLAB: walks around the other desks to the cooler
 
 // The figure editor, as a dialog; `space` opens it on that space's pick.
-const openFigures = (space) => openOverlay({ mod: "nerds-agents", kind: "dialog", frame: "none", width: 860, height: 640, props: { figures: true, ...(space ? { space } : {}) } });
 // NERDLAB: the right-click menu of one agent, at the pointer.
 const openAgentMenu = (address) => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 300, height: 330, props: { agentMenu: true, address } });
 // NERDLAB: sleeping agents (nerdlab-sleep) leave their desk empty in the office; clicking it wakes them.
@@ -456,7 +454,6 @@ export default class Agents extends View {
     if (props()?.needsYou || props()?.workload || props()?.today) return;
     if (props()?.sortMenu) return;
     if (props()?.agentMenu) { this.agentMenu = new AgentMenu(cx); return; }
-    if (props()?.figures) { this.editor = new Editor(cx); return; }
     followLayoutStyle();
     // NERDLAB: a docked copy starts when it comes on screen and stops when it leaves (see awakeIn).
     const dock = props()?.dock;
@@ -477,14 +474,6 @@ export default class Agents extends View {
   }
 
   start(cx) {
-    // Figure sets come from ~/.config/nerdlab/pond-agents.json; hand edits show within seconds.
-    this.file = {};
-    const reload = (cx) => cx.spawn(async (cx) => {
-      const error = await load(this.file);
-      if (error !== this.fileError) { this.fileError = error; cx.notify(); }
-    });
-    reload(cx);
-    cx.timer.every(4000, reload);
     // Names and roles set from a pane header (nerds-pane writes this file), shared for the desk labels.
     const namesFile = `${appHome()}/nerds-names.json`;
     const loadNames = (cx) => cx.spawn(async (cx) => {
@@ -990,12 +979,12 @@ export default class Agents extends View {
     });
   }
 
-  // NERDLAB: right-click opens the agent menu (or the figure editor if it isn't a listed agent).
+  // NERDLAB: right-click opens the agent menu.
   figure(space, status, height, waited, id, k) {
     return div().id(id).on_mouse_down("right", (_e, cx) => {
+      if (!agents().some((a) => a.address === k.address)) return;
       cx.stop_propagation();
-      if (agents().some((a) => a.address === k.address)) openAgentMenu(k.address);
-      else openFigures(space);
+      openAgentMenu(k.address);
     })
       .child(figureFor(space, status, height, waited, castSpecies(k, speciesOf(progOf(k)))));
   }
@@ -1896,7 +1885,6 @@ export default class Agents extends View {
     if (props()?.workload) return this.workloadView(t);
     if (props()?.today) return this.todayView(t);
     if (this.agentMenu) return this.agentMenu.render(cx);
-    if (this.editor) return this.editor.render(cx);
     if (props()?.dock && !this.awake) return div(); // NERDLAB: the office's other, hidden copy idles
     const collapsed = props()?.dock !== "team" && narrow(); // NERDLAB: the Team panel is never the rail
     const sort = sortOf();
@@ -2677,20 +2665,11 @@ export default class Agents extends View {
                   .on_click(() => this.openNeedsYou())
                   .children([[6, 0, 2, 1], [4, 1, 6, 1], [3, 2, 8, 1], [2, 3, 10, 7], [1, 10, 12, 2], [0, 12, 14, 1], [5, 13, 4, 1], [6, 14, 2, 1]].map(([x, y, w, h]) => div().absolute().left(x).top(y).w(w).h(h).bg(th().ansi3)))
                   .child(div().absolute().right(-5).top(-5).min_w(10).h(10).px(2).border_1().border_color(th().canvas).bg(th().ansi1).flex().items_center().justify_center().text_size(7.5).font_bold().text_color(th().canvas).child(String(blockedAll.length)))))
-                .when(Boolean(this.fileError), (el) => el.child(div().id("ag-file-error").text_size(11).font_bold().text_color(t.blocked)
-                  .tooltip(`${this.fileError}. Using the last good figures.`).child("!")))
                 .child(div().id("ag-hire").relative().w(14).h(14).flex_none().cursor_pointer()
                   .tooltip("Hire staff: a new agent in its own git worktree")
                   .on_click((_e, cx) => this.openHire(cx))
                   .children([[5, 1, 4, 12], [1, 5, 12, 4]].map(([x, y, w, h]) => div().absolute().left(x).top(y).w(w).h(h).bg(this.hiring.open ? th().ansi3 : th().ansi4))))
                 .child(allSpacesToggle("ag-all-spaces", 12, allSpaces ? "All spaces: ON (showing every floor) · click for active space" : "All spaces: OFF (active floor only) · click to show all spaces"))
-                .child(div()
-                  .id("ag-figures")
-                  .text_color(t.dim)
-                  .hover((s) => s.text_color(t.foreground))
-                  .on_click(() => openFigures(focused()?.space ? spaces().find((s) => s.id === focused().space)?.name : null))
-                  .tooltip("Pond figures: how agents look, per space")
-                  .child(svg("mods/nerds-agents/duck-icon.svg").size(14)))
                 .child(
                   div()
                     .id("ag-sort")

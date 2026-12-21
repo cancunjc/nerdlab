@@ -117,7 +117,7 @@ export default class AgentMenu extends View {
       .when(current === id, (el) => el.bg(t.selected).border_1().border_color(t.accent))
       .on_click((_e, cx) => { cx.stop_propagation(); pickCast(a, id); cx.notify(); })
       .child(div().w(38).h(24).flex().items_center().justify_center().overflow_hidden()
-        .child(duckMood("content", 24, { still: true, species: `cast:${id}:${prog}` })));
+        .child(duckMood("content", 24, { species: `cast:${id}:${prog}` })));
     return v_flex().size_full().gap(6)
       .child(h_flex().items_center().gap(8).h(26).flex_none()
         .child(div().id("agm-back").px(6).h(24).flex().items_center().rounded(5).cursor_pointer().text_size(11.5).text_color(t.muted)
