@@ -52,7 +52,15 @@ export function phaseOf(date) {
 }
 
 // Where everything on the wall is, shared by the drawing and by the clickable spots over it (main.js).
-export function sceneLayout(W, H) {
+// The season on the wall: Christmas (Dec 1 to Jan 6), Day of the Dead (Oct 28 to Nov 2), Mexican Independence Day (Sep 1 to 16).
+export function seasonOf(now = new Date()) {
+  const mo = now.getMonth(), dd = now.getDate();
+  return mo === 11 || (mo === 0 && dd <= 6) ? "xmas" : (mo === 9 && dd >= 28) || (mo === 10 && dd <= 2) ? "muertos" : mo === 8 && dd <= 16 ? "patrias" : null;
+}
+// Height of the Christmas pines (office/pine.svg is 80 x 150 units; the left one's right edge is at 0.32 of it).
+const pineHeight = (base) => Math.max(110, Math.min(200, base - 8));
+
+export function sceneLayout(W, H, now = new Date()) {
   W = snap(W); H = snap(H);
   const yH = yHorizon(H), base = yH - 8;
   // The right corner: the water cooler, then the snake plant; the radio stands on a shelf above the cooler.
@@ -76,8 +84,9 @@ export function sceneLayout(W, H) {
   const cx = two ? x0 + wA + Math.floor(gap / 2) : snap(W * 0.5), cr = Math.min(14, Math.floor(gap / 2) - 2) || 14;
   const rr = Math.max(8, cr);
   const sign = gap >= 44 && base - 48 >= 88 ? { x: cx - 16, y: 48, w: 32, h: 32 } : null;
-  // The whiteboard under the windows, between the tree and the water cooler, when there is room.
-  const sill = winY + winH + 4, bx = x0 - 2, bw = cw - 8 - bx, bh = 18;
+  // The whiteboard under the windows, between the tree and the water cooler, when there is room. It hangs on the wall, so at
+  // Christmas it starts past the left pine instead of running over it.
+  const sill = winY + winH + 4, bx = seasonOf(now) === "xmas" ? Math.max(x0 - 2, snap(pineHeight(base) * 0.32) + 4) : x0 - 2, bw = cw - 8 - bx, bh = 18;
   const board = base - sill >= 30 && bw >= 96 ? { x: bx, y: snap(sill + Math.max(6, (base - sill - bh) / 2 - 4)), w: bw, h: bh } : null;
   return { W, H, yH, base, cw, wins, buildings, two, cx, cy: 26, rr, sign, board, cooler, radio, shelf, plant2,
     plant: { x: 0, y: base - 84, w: 36, h: 84 } };
@@ -87,7 +96,7 @@ export function sceneLayout(W, H) {
 // A boolean is the old signature (music playing).
 export function scene(W, H, opts = {}) {
   if (typeof opts === "boolean") opts = { music: opts };
-  const Lo = sceneLayout(W, H);
+  const Lo = sceneLayout(W, H, opts.now ?? new Date());
   ({ W, H } = Lo);
   const { yH, base, wins, buildings, cx, cy, rr } = Lo;
   const now = opts.now ?? new Date();
@@ -231,8 +240,7 @@ export function scene(W, H, opts = {}) {
   // NERDLAB: the season on the wall, under the ceiling (away from the clock): Christmas (Dec 1 to Jan 6) a garland with blinking
   // bulbs, Christmas pines in both corners and snow some days; Day of the Dead (Oct 28 to Nov 2) paper banners and an altar with a candle;
   // Mexican Independence Day (Sep 1 to 16) tricolor pennants.
-  const mo = now.getMonth(), dd = now.getDate();
-  const season = mo === 11 || (mo === 0 && dd <= 6) ? "xmas" : (mo === 9 && dd >= 28) || (mo === 10 && dd <= 2) ? "muertos" : mo === 8 && dd <= 16 ? "patrias" : null;
+  const season = seasonOf(now);
   const clear = (x, w) => x + w < cx - rr - 3 || x > cx + rr + 3;
   if (season === "xmas") {
     L.push(r(0, 8, W, 1.5, "#2F7A45"));
@@ -261,7 +269,7 @@ export function scene(W, H, opts = {}) {
   // NERDLAB: a big Christmas pine (office/pine.svg, 80 x 150 units, its trunk at x 40) with its left edge at `px`, standing on the
   // floor: baubles, gold tinsel, a star and blinking bulbs along the tinsel. At Christmas one stands in each corner, half of it
   // past the edge.
-  const pineH = Math.max(110, Math.min(200, Lo.base - 8)), pk = pineH / 150;
+  const pineH = pineHeight(Lo.base), pk = pineH / 150;
   const pine = (px) => {
     const py = Lo.base + 4 - pineH;
     L.push(pic("pine", px, py, 80 * pk, pineH));

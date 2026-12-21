@@ -68,7 +68,7 @@ const GLYPH = {
   C: "M4 0.9 Q3.2 0 2 0 Q0 0 0 3 Q0 6 2 6 Q3.2 6 4 5.1", E: "M4 0 L0 0 L0 6 L4 6 M0 3 L3 3",
   G: "M4 0.9 Q3.2 0 2 0 Q0 0 0 3 Q0 6 2 6 Q4 6 4 3.6 L2.4 3.6", H: "M0 0 L0 6 M4 0 L4 6 M0 3 L4 3", I: "M0 0 L2 0 M1 0 L1 6 M0 6 L2 6",
   K: "M0 0 L0 6 M4 0 L0 3.6 M1.3 2.6 L4 6", L: "M0 0 L0 6 L4 6", M: "M0 6 L0 0 L2 3.2 L4 0 L4 6", N: "M0 6 L0 0 L4 6 L4 0",
-  O: "M2 0 Q4 0 4 3 Q4 6 2 6 Q0 6 0 3 Q0 0 2 0Z", P: "M0 6 L0 0 L2.6 0 Q4 0 4 1.6 Q4 3.2 2.6 3.2 L0 3.2",
+  D: "M0 0 L0 6 L1.8 6 Q4 6 4 3 Q4 0 1.8 0Z", O: "M2 0 Q4 0 4 3 Q4 6 2 6 Q0 6 0 3 Q0 0 2 0Z", P: "M0 6 L0 0 L2.6 0 Q4 0 4 1.6 Q4 3.2 2.6 3.2 L0 3.2",
   R: "M0 6 L0 0 L2.6 0 Q4 0 4 1.6 Q4 3.2 2.6 3.2 L0 3.2 M2 3.2 L4 6", S: "M4 0.9 Q3.2 0 2 0 Q0 0 0 1.6 Q0 3 2 3 Q4 3 4 4.4 Q4 6 2 6 Q0.8 6 0 5.1",
   T: "M0 0 L4 0 M2 0 L2 6", U: "M0 0 L0 4 Q0 6 2 6 Q4 6 4 4 L4 0", W: "M0 0 L0.8 6 L2 2.6 L3.2 6 L4 0", Z: "M0 0 L4 0 L0 6 L4 6",
   "!": "M0.5 0 L0.5 4 M0.5 5.9 L0.5 6", "¡": "M0.5 0 L0.5 0.1 M0.5 2 L0.5 6", "?": "M0 1.3 Q0 0 2 0 Q4 0 4 1.6 Q4 3 2 3.4 L2 4.2 M2 5.9 L2 6",
@@ -123,10 +123,10 @@ function shared() {
   const ticks = (x, y, dir) => [0, 1, 2].map((i) => `<path d="M${x + dir * i * 2.6} ${y - i * 2.4} l${dir * 2.6} -2.2" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>`).join("");
   write("fx-tap-a.svg", letters("TAP", 89, 44, 7.2, { fill: "#FFE45C", tilt: -9, seed: 1 }) + ticks(86, 76, 1));
   write("fx-tap-b.svg", letters("TAP!", 7, 47, 7.2, { fill: "#7FE3FF", tilt: 8, seed: 5 }) + ticks(34, 76, -1));
-  // Finished: a starburst with "¡LISTO!", two jittered frames so it "boils"; action lines and confetti behind and around.
+  // Finished: a starburst with "DONE!", two jittered frames so it "boils"; action lines and confetti behind and around.
   for (const [k, seed] of [["a", 1], ["b", 2]]) {
-    write(`fx-listo-${k}.svg`, burst(90, 8, 27, 14, 13, seed, "#FFE45C") + burst(90, 8, 20.5, 10, 13, seed + 5, "#FF8A3D", "none", 0.8) +
-      letters("¡LISTO!", 90 - lettersWidth("¡LISTO!", 8) / 2, 3.6, 8, { fill: "#FFFFFF", ink: "#B0122A", tilt: -7, seed: seed + 2 }));
+    write(`fx-done-${k}.svg`, burst(90, 8, 27, 14, 13, seed, "#FFE45C") + burst(90, 8, 20.5, 10, 13, seed + 5, "#FF8A3D", "none", 0.8) +
+      letters("DONE!", 90 - lettersWidth("DONE!", 8) / 2, 3.6, 8, { fill: "#FFFFFF", ink: "#B0122A", tilt: -7, seed: seed + 2 }));
     write(`fx-lines-${k}.svg`, actionLines(seed));
   }
   ["a", "b", "c"].forEach((k, i) => write(`fx-confetti-${k}.svg`, confetti(i + 1)));
@@ -273,7 +273,7 @@ export const RIG = {
       L("fx-lines-{f}.svg", "under", { frames: ["a", "b"], period: 420 }),
       S("cheer-body", "torso", 12, 1700, { room: 16 }),
       L("fx-confetti-{f}.svg", "over", { frames: ["a", "b", "c"], period: 1500 }),
-      L("fx-listo-{f}.svg", "over", { frames: ["a", "b"], period: 520, scale: { from: 1.04, to: 0.96, period: 1400, anchor: [90, 8] } }),
+      L("fx-done-{f}.svg", "over", { frames: ["a", "b"], period: 520, scale: { from: 1.04, to: 0.96, period: 1400, anchor: [90, 8] } }),
     ] },
     asleep: { figure: true, vary: 0.25, add: [
       S("sleep-body", "torso", 16, 4800), S("sleep-arms", "front", 16, 4800), Z("fx-z-a.svg", 2600), Z("fx-z-b.svg", 3500),

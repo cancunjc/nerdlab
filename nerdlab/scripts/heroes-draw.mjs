@@ -488,14 +488,18 @@ function arm(pts, look, { mug: holding = null } = {}) {
   }
   return out + (look.armor ? pauldron(side, look) : "");
 }
-// A mug held at (x, y) (its body's top-left), tilted; a band in the hero's suit color.
-const mug = (look, x, y, tilt = 0) => `<g transform="rotate(${tilt} ${x + 6} ${y + 7})">` +
-  line(`M${x + 12} ${y + 3.5} Q${x + 17.5} ${y + 4} ${x + 17} ${y + 8} Q${x + 16.5} ${y + 12} ${x + 12} ${y + 11}`, 4.4) +
-  line(`M${x + 12} ${y + 3.5} Q${x + 17.5} ${y + 4} ${x + 17} ${y + 8} Q${x + 16.5} ${y + 12} ${x + 12} ${y + 11}`, 2.2, "#F4ECE2") +
-  part(`M${x} ${y + 1} Q${x} ${y} ${x + 1} ${y} L${x + 11} ${y} Q${x + 12} ${y} ${x + 12} ${y + 1} L${x + 12} ${y + 13} Q${x + 12} ${y + 14} ${x + 11} ${y + 14} L${x + 1} ${y + 14} Q${x} ${y + 14} ${x} ${y + 13}Z`, "#F4ECE2",
-    { shade: [[`M${x + 8.5} ${y} L${x + 13} ${y} L${x + 13} ${y + 15} L${x + 8.5} ${y + 15}Z`, "#D6CBBE"], [`M${x - 1} ${y + 4} L${x + 13} ${y + 4} L${x + 13} ${y + 7.4} L${x - 1} ${y + 7.4}Z`, look.suit]],
-      lines: [line(`M${x + 2.2} ${y + 9} L${x + 2.2} ${y + 12}`, 1, "#FFFFFF")], w: 1.1 }) +
-  `<ellipse cx="${x + 6}" cy="${y + 0.9}" rx="5.2" ry="1.1" fill="#4A2A18" stroke="${INK}" stroke-width=".6"/></g>`;
+// A mug held by its handle, tilted; a band in the hero's suit color. (x, y) is the top-left of its outline, handle
+// included: the handle is on the left (toward a hand held beside the body) or, with `right`, on the right (the hand
+// lifting it to the mouth), so the hand always grips the handle.
+const mug = (look, x0, y, tilt = 0, right = false) => {
+  const x = right ? x0 : x0 + 5, e = right ? x + 12 : x, d = right ? 1 : -1;
+  const handle = `M${e} ${y + 3.5} Q${e + 5.5 * d} ${y + 4} ${e + 5 * d} ${y + 8} Q${e + 4.5 * d} ${y + 12} ${e} ${y + 11}`;
+  return `<g transform="rotate(${tilt} ${x + 6} ${y + 7})">` + line(handle, 4.4) + line(handle, 2.2, "#F4ECE2") +
+    part(`M${x} ${y + 1} Q${x} ${y} ${x + 1} ${y} L${x + 11} ${y} Q${x + 12} ${y} ${x + 12} ${y + 1} L${x + 12} ${y + 13} Q${x + 12} ${y + 14} ${x + 11} ${y + 14} L${x + 1} ${y + 14} Q${x} ${y + 14} ${x} ${y + 13}Z`, "#F4ECE2",
+      { shade: [[`M${x + 8.5} ${y} L${x + 13} ${y} L${x + 13} ${y + 15} L${x + 8.5} ${y + 15}Z`, "#D6CBBE"], [`M${x - 1} ${y + 4} L${x + 13} ${y + 4} L${x + 13} ${y + 7.4} L${x - 1} ${y + 7.4}Z`, look.suit]],
+        lines: [line(`M${x + 2.2} ${y + 9} L${x + 2.2} ${y + 12}`, 1, "#FFFFFF")], w: 1.1 }) +
+    `<ellipse cx="${x + 6}" cy="${y + 0.9}" rx="5.2" ry="1.1" fill="#4A2A18" stroke="${INK}" stroke-width=".6"/></g>`;
+};
 
 // ---------- cape (behind) ----------
 function cape(look, frame) {
@@ -542,7 +546,7 @@ export function drawHero(id) {
   put("head-sleep", head(look, { eyes: { kind: "shut" }, brows: [33.4, 33], mouth: "snore", blush: 0.35, tilt: 13 }));
   put("torso", torso(look));
   for (const [name, pts] of Object.entries(ARMS)) put(name, arm(pts, look));
-  put("arm-mug", arm([[78, 66], [82.5, 74]], look, { mug: mug(look, 85, 63) }));
+  put("arm-mug", arm([[78, 66], [82.5, 74]], look, { mug: mug(look, 81, 63) }));
   put("arm-sleep", arm([[42, 68], [50, 83]], look) + arm([[78, 68], [70, 83]], look));
   put("arm-clap-open", arm([[42, 65], [47, 70]], look) + arm([[78, 65], [73, 70]], look));
   put("arm-clap-shut", arm([[42, 65], [56, 70]], look) + arm([[78, 65], [64, 70]], look));
@@ -577,17 +581,6 @@ function neckOf(f) {
 function headT(f, h) {
   const [nx, ny] = neckOf(f), hs = 1 + (f.sx - 1) * 0.4, vs = 1 + (f.sy - 1) * 0.4;
   return `translate(${f1(nx - 60 + (h.x ?? 0))} ${f1(ny - 62 + (h.y ?? 0))}) rotate(${f1(f.rot + (h.tilt ?? 0))} 60 62) translate(60 62) scale(${f1(hs)} ${f1(vs)}) translate(-60 -62)`;
-}
-// A snot bubble from the nose, r units across (0: none); "pop" draws it bursting.
-function snot(r) {
-  if (r === "pop") return [0, 60, 120, 180, 240, 300].map((a) => {
-    const t = (a * Math.PI) / 180, cx = 67, cy = 53;
-    return line(`M${f1(cx + Math.cos(t) * 3)} ${f1(cy + Math.sin(t) * 3)} L${f1(cx + Math.cos(t) * 6.4)} ${f1(cy + Math.sin(t) * 6.4)}`, 1, "#8FD8FF");
-  }).join("") + `<circle cx="72" cy="50" r=".9" fill="#BFEFFF" stroke="${INK}" stroke-width=".4"/><circle cx="64" cy="58" r=".8" fill="#BFEFFF" stroke="${INK}" stroke-width=".4"/>`;
-  if (!r) return "";
-  const cx = f1(62.4 + r * 0.8), cy = f1(51.2 + r * 0.5);
-  return `<circle cx="${cx}" cy="${cy}" r="${f1(r)}" fill="#BFEFFF" fill-opacity=".6" stroke="${INK}" stroke-width=".7"/>` +
-    line(`M${f1(cx - r * 0.55)} ${f1(cy - r * 0.2)} Q${f1(cx - r * 0.45)} ${f1(cy - r * 0.6)} ${f1(cx - r * 0.05)} ${f1(cy - r * 0.68)}`, Math.max(0.5, r * 0.16), "#FFFFFF");
 }
 // A little four-point sparkle at (x, y).
 const sparkle = (x, y, r, c = "#FFE45C") => inkd(star(x, y, r, r * 0.32, 4, 0), c, 0.6);
@@ -634,8 +627,8 @@ export function drawSheets(id) {
   const sleepArms = [[[42, 68], [50, 83]], [[78, 68], [70, 83]]];
 
   // Everything is exaggerated: at a desk a hero is about 50 px tall, so a canvas unit is under half a pixel.
-  // Asleep, 16 frames: two deep breaths while it sinks and a snot bubble swells, the head droops nearly to the desk,
-  // the bubble pops and it jolts half awake, then dozes off again.
+  // Asleep, 16 frames: two deep breaths while it sinks, the head droops nearly to the desk, it jolts half awake, then
+  // dozes off again.
   const zz = [];
   for (let i = 0; i < 16; i++) {
     let f;
@@ -648,8 +641,6 @@ export function drawSheets(id) {
       { rot: -2, y: -5, sy: 1.1, head: { e: "drowsy", tilt: -4, y: -6 } },
       { sy: 1.02, head: { e: "sleep", tilt: 10, y: 0 } },
     ][i - 12];
-    const r = i < 13 ? 1.6 + i * 0.78 + (i < 12 ? -0.9 * Math.sin(((i % 6) / 6) * Math.PI * 2) : 0) : 0;
-    f.head.extra = i === 13 ? snot("pop") : snot(i < 13 ? r : 0);
     f.arms = i === 14 ? [[[42, 68], [47, 72]], [[78, 68], [73, 72]]] : sleepArms;
     zz.push(f);
   }
@@ -706,9 +697,9 @@ export function drawSheets(id) {
 
   // Resting with the mug (frames of uneven length, see the rig's bins): looks left, blinks, looks right, takes a breath,
   // yawns big, settles, then lifts the mug, sips with the head thrown back and puts it down.
-  const holdMug = [{ pts: [[78, 66], [82.5, 74]], mug: [85, 63] }, [[42, 66], [43, 82]]];
-  const sipB = [{ pts: [[78, 66], [87, 76], [85, 63]], mug: [82, 50, -12] }, [[42, 66], [43, 82]]];
-  const sipC = [{ pts: [[78, 66], [84, 77], [73, 57]], mug: [60, 44, -32] }, [[42, 66], [43, 82]]];
+  const holdMug = [{ pts: [[78, 66], [82.5, 74]], mug: [81, 63] }, [[42, 66], [43, 82]]];
+  const sipB = [{ pts: [[78, 66], [87, 76], [85, 63]], mug: [73, 50, -12, true] }, [[42, 66], [43, 82]]];
+  const sipC = [{ pts: [[78, 66], [84, 77], [73, 57]], mug: [60, 44, -32, true] }, [[42, 66], [43, 82]]];
   put("rest", sheets(look, [
     { rot: -3, head: { e: "rest-l", tilt: -10, x: -2 }, arms: holdMug },
     { rot: -2, head: { e: "rest-shut", tilt: -6, x: -1 }, arms: holdMug },

@@ -269,7 +269,7 @@
      "period": 1500
     },
     {
-     "src": "fx-listo-{f}.svg",
+     "src": "fx-done-{f}.svg",
      "z": "over",
      "frames": [
       "a",
