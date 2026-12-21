@@ -251,7 +251,7 @@ export const RIG = {
   base: [],
   modes: {
     typing: { figure: true, vary: 0.2, add: [
-      S("type-body", "torso", 16, 3200), S("keys-arms", "front", 6, 420),
+      S("type-body", "torso", 16, 1600), S("type-arms", "front", 16, 1600),
       L("fx-tap-a.svg", "over", { window: [0, 0.5], period: 1400, scale: { from: 1.12, to: 0.86, period: 1400, anchor: [100, 48] } }),
       L("fx-tap-b.svg", "over", { window: [0.5, 1], period: 1400, scale: { from: 0.86, to: 1.12, period: 1400, anchor: [16, 50] } }),
     ] },
@@ -271,14 +271,14 @@ export const RIG = {
     ] },
     cheer: { figure: true, vary: 0.2, add: [
       L("fx-lines-{f}.svg", "under", { frames: ["a", "b"], period: 200 }),
-      S("cheer-body", "torso", 12, 1200, { room: 20 }),
+      S("cheer-body", "torso", 12, 1200, { room: 28 }),
       L("fx-confetti-{f}.svg", "over", { frames: ["a", "b", "c"], period: 960 }),
       L("fx-listo-{f}.svg", "over", { frames: ["a", "b"], period: 240, scale: { from: 1.08, to: 0.9, period: 720, anchor: [90, 8] } }),
     ] },
     asleep: { figure: true, vary: 0.25, add: [
       S("sleep-body", "torso", 16, 4800), S("sleep-arms", "front", 16, 4800), Z("fx-z-a.svg", 2600), Z("fx-z-b.svg", 3500),
     ] },
-    rest: { figure: true, vary: 0.2, add: [
+    rest: { figure: true, vary: 0.2, body: [["top", 0, -1.4, 2600, "ease-in-out"]], add: [
       S("rest-body", "torso", 9, 7000, { bins: REST_BINS }), S("rest-arms", "front", 9, 7000, { bins: REST_BINS }),
       L("fx-slurp.svg", "over", { spans: [[0.82, 0.94]], period: 7000, loops: [["left", -0.5, 0.5, 140, "linear"]] }),
       L("steam.svg", "over", { spans: [[0, 0.68]], period: 7000, still: true, loops: [["top", 0, -5, 2000], ["opacity", 0.9, 0.15, 2000]] }),

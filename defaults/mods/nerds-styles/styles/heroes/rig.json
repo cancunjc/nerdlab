@@ -9,14 +9,14 @@
      "src": "{id}/sheet-type-body.svg",
      "z": "torso",
      "sheet": 16,
-     "period": 3200,
+     "period": 1600,
      "still": true
     },
     {
-     "src": "{id}/sheet-keys-arms.svg",
+     "src": "{id}/sheet-type-arms.svg",
      "z": "front",
-     "sheet": 6,
-     "period": 420,
+     "sheet": 16,
+     "period": 1600,
      "still": true
     },
     {
@@ -256,7 +256,7 @@
      "sheet": 12,
      "period": 1200,
      "still": true,
-     "room": 20
+     "room": 28
     },
     {
      "src": "fx-confetti-{f}.svg",
@@ -437,6 +437,15 @@
   "rest": {
    "figure": true,
    "vary": 0.2,
+   "body": [
+    [
+     "top",
+     0,
+     -1.4,
+     2600,
+     "ease-in-out"
+    ]
+   ],
    "add": [
     {
      "src": "{id}/sheet-rest-body.svg",

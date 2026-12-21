@@ -294,7 +294,7 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   const hop = cheer && !still && !fig ? body.loop("top", { from: 0, to: -4.5 * k, period: 360 }) : body;
   return div().relative().flex_none().w(width).h(height)
     .child(div().absolute().left(x0).top(y0).w(W).h(H)
-      .child(plan?.body && !still ? rigLoops(div().absolute().left(0).top(0).w(W).h(H).child(hop), plan.body, k) : hop)
+      .child(plan?.body && !still ? rigLoops(div().absolute().left(0).top(0).w(W).h(H).child(hop), plan.body.map(([p, f, t, ms, e]) => [p, f, t, Math.max(100, Math.round(ms * tempoOf(plan, id))), e]), k) : hop)
       .children(laptop.filter(Boolean))
       .children(front.filter(Boolean))
       .children(over.filter(Boolean)));
@@ -320,6 +320,8 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
 // a share by which each character's tempo differs (every period of the mood scaled alike, so its layers stay in step).
 // Herdr's loops share one clock, so frames and windows of the same period stay in step across layers and characters.
 const WAVE = 60;
+// Each character's own tempo for a mood: the same factor for all its periods, up to plan.vary faster or slower.
+const tempoOf = (plan, id) => 1 + (plan?.vary ?? 0) * (((CAST_IDS.indexOf(id) * 7) % CAST_IDS.length) / Math.max(1, CAST_IDS.length - 1) - 0.5) * 2;
 function rigPose(el, poses) {
   for (const [prop, from, to, period, easing, [x, y] = [60, 40]] of poses)
     el = el.loop(prop, { from, to, period, ...(easing ? { easing } : {}), pivot: [x / VB_W, (y - VB_Y) / VB_H] });
@@ -334,8 +336,7 @@ function rigLoops(el, loops, k) {
 }
 function rigZones(rig, plan, { id, k, W, H, still, layer, path }) {
   const box = () => div().absolute().left(0).top(0).w(W).h(H);
-  // Each character's own tempo for this mood: the same factor for all its periods.
-  const idx = CAST_IDS.indexOf(id), tempo = 1 + (plan.vary ?? 0) * (((idx * 7) % CAST_IDS.length) / Math.max(1, CAST_IDS.length - 1) - 0.5) * 2;
+  const tempo = tempoOf(plan, id);
   const T = (ms) => Math.max(100, Math.round(ms * tempo));
   const spanned = (el, spans, period) => {
     const keys = [[0, 0]];

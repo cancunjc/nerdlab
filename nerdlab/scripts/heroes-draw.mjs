@@ -633,23 +633,24 @@ export function drawSheets(id) {
   const put = (name, { body, arms }) => { out[`sheet-${name}-body`] = body; if (arms) out[`sheet-${name}-arms`] = arms; };
   const sleepArms = [[[42, 68], [50, 83]], [[78, 68], [70, 83]]];
 
-  // Asleep, 16 frames: two slow breaths while a snot bubble swells, the head droops, the bubble pops and it jerks
-  // half awake, then dozes off again.
+  // Everything is exaggerated: at a desk a hero is about 50 px tall, so a canvas unit is under half a pixel.
+  // Asleep, 16 frames: two deep breaths while it sinks and a snot bubble swells, the head droops nearly to the desk,
+  // the bubble pops and it jolts half awake, then dozes off again.
   const zz = [];
   for (let i = 0; i < 16; i++) {
     let f;
     if (i < 12) {
       const b = Math.sin(((i % 6) / 6) * Math.PI * 2);
-      f = { sy: 1 + 0.03 * b, sx: 1 - 0.01 * b, head: { e: "sleep", tilt: 12 - 4 * b, y: -1.4 * b + i * 0.15 } };
+      f = { sy: 1 + 0.055 * b, sx: 1 - 0.02 * b, head: { e: "sleep", tilt: 16 - 7 * b, y: -3 * b + i * 0.35 } };
     } else f = [
-      { sy: 0.98, head: { e: "sleep", tilt: 20, y: 3.4 } },
-      { sy: 0.97, head: { e: "sleep", tilt: 25, y: 5 } },
-      { y: -2, sy: 1.05, head: { e: "drowsy", tilt: 1, y: -3 } },
-      { sy: 1.01, head: { e: "sleep", tilt: 8, y: -0.6 } },
+      { rot: 2, sy: 0.95, head: { e: "sleep", tilt: 28, y: 7 } },
+      { rot: 3, sy: 0.93, head: { e: "sleep", tilt: 34, y: 10 } },
+      { rot: -2, y: -5, sy: 1.1, head: { e: "drowsy", tilt: -4, y: -6 } },
+      { sy: 1.02, head: { e: "sleep", tilt: 10, y: 0 } },
     ][i - 12];
-    const r = i < 13 ? 1.2 + i * 0.55 + (i < 12 ? -0.5 * Math.sin(((i % 6) / 6) * Math.PI * 2) : 0) : 0;
+    const r = i < 13 ? 1.6 + i * 0.78 + (i < 12 ? -0.9 * Math.sin(((i % 6) / 6) * Math.PI * 2) : 0) : 0;
     f.head.extra = i === 13 ? snot("pop") : snot(i < 13 ? r : 0);
-    f.arms = i === 14 ? [[[42, 68], [48, 78]], [[78, 68], [72, 78]]] : sleepArms;
+    f.arms = i === 14 ? [[[42, 68], [47, 72]], [[78, 68], [73, 72]]] : sleepArms;
     zz.push(f);
   }
   put("sleep", sheets(look, zz));
@@ -658,58 +659,72 @@ export function drawSheets(id) {
   const up = (l, r) => [[[41, 64], l], [[79, 64], r]];
   put("cheer", sheets(look, [
     { head: { e: "joy" }, back: up([34, 52], [86, 52]), cape: "a" },
-    { sx: 1.1, sy: 0.86, head: { e: "joy", y: 1 }, back: up([30, 72], [90, 72]), cape: "a" },
-    { y: -6, sx: 0.92, sy: 1.12, head: { e: "joy", tilt: -2 }, back: up([22, 18], [98, 18]), cape: "up-a",
-      fx: line("M30 62 V78 M90 62 V78 M36 70 V86 M84 70 V86", 1.4, "#FFFFFF", ' opacity=".7"') },
-    { y: -14, sx: 0.97, sy: 1.05, rot: -3, head: { e: "joy", tilt: -6 }, back: up([13, 13], [107, 13]), cape: "up-b",
+    { sx: 1.12, sy: 0.84, head: { e: "joy", y: 2 }, back: up([30, 72], [90, 72]), cape: "a" },
+    { y: -8, sx: 0.9, sy: 1.14, head: { e: "joy", tilt: -3 }, back: up([22, 18], [98, 18]), cape: "up-a",
+      fx: line("M30 62 V80 M90 62 V80 M36 70 V88 M84 70 V88", 1.4, "#FFFFFF", ' opacity=".7"') },
+    { y: -18, sx: 0.96, sy: 1.06, rot: -4, head: { e: "joy", tilt: -8 }, back: up([13, 13], [107, 13]), cape: "up-b",
       fx: sparkle(16, 8, 4) + sparkle(104, 12, 3.4, "#7FE3FF") },
-    { y: -17, head: { e: "joy", tilt: 2 }, back: up([19, 5], [101, 5]), cape: "up-a", fx: sparkle(12, 18, 3, "#FF8AC8") + sparkle(108, 4, 4.4) },
-    { y: -15, rot: 3, head: { e: "joy", tilt: 7 }, back: up([11, 17], [109, 17]), cape: "up-b", fx: sparkle(18, 2, 3.4, "#7FE3FF") + sparkle(102, 20, 3) },
-    { y: -8, sx: 0.95, sy: 1.07, head: { e: "joy", tilt: 3 }, back: up([16, 28], [104, 28]), cape: "up-a" },
-    { sx: 1.13, sy: 0.84, head: { e: "joy", y: 1.4 }, back: up([20, 56], [100, 56]), cape: "a" },
+    { y: -23, head: { e: "joy", tilt: 3 }, back: up([19, 5], [101, 5]), cape: "up-a", fx: sparkle(12, 18, 3, "#FF8AC8") + sparkle(108, 4, 4.4) },
+    { y: -20, rot: 4, head: { e: "joy", tilt: 9 }, back: up([11, 17], [109, 17]), cape: "up-b", fx: sparkle(18, 2, 3.4, "#7FE3FF") + sparkle(102, 20, 3) },
+    { y: -11, sx: 0.94, sy: 1.08, head: { e: "joy", tilt: 4 }, back: up([16, 28], [104, 28]), cape: "up-a" },
+    { sx: 1.15, sy: 0.82, head: { e: "joy", y: 2.4 }, back: up([20, 56], [100, 56]), cape: "a" },
     { sx: 1.04, sy: 0.95, head: { e: "joy" }, back: up([28, 44], [92, 44]), cape: "b" },
-    { sy: 1.03, head: { e: "joy", tilt: 5 }, back: [[[41, 64], [36, 80]], [[79, 64], [101, 14]]], cape: "c" },
-    { sy: 0.98, head: { e: "joy", tilt: 2 }, back: [[[41, 64], [36, 80]], [[79, 64], [92, 46]]], cape: "a" },
-    { sy: 1.03, head: { e: "joy", tilt: 6 }, back: [[[41, 64], [36, 80]], [[79, 64], [102, 12]]], cape: "b", fx: sparkle(106, 10, 3.6) },
-  ], 20));
+    { sy: 1.04, rot: 2, head: { e: "joy", tilt: 7 }, back: [[[41, 64], [36, 80]], [[79, 64], [101, 14]]], cape: "c" },
+    { sy: 0.97, head: { e: "joy", tilt: 2 }, back: [[[41, 64], [36, 80]], [[79, 64], [92, 46]]], cape: "a" },
+    { sy: 1.04, rot: 2, head: { e: "joy", tilt: 8 }, back: [[[41, 64], [36, 80]], [[79, 64], [102, 12]]], cape: "b", fx: sparkle(106, 10, 3.6) },
+  ], 28));
 
-  // Needs you, 8 frames: the arm sweeps big waves over the head while the body sways and the head leans with it.
-  const sway = [-2, -1, 0, 1, 2, 1, 0, -1], fore = [-128, -110, -88, -64, -48, -64, -88, -110];
+  // Needs you, 8 frames: the arm sweeps big waves over the head while the body sways and hops and the head leans along.
+  const sway = [-5, -3, 0, 3, 5, 3, 0, -3], fore = [-128, -110, -88, -64, -48, -64, -88, -110];
   put("wave", sheets(look, sway.map((r, i) => ({
-    rot: r, y: -Math.abs(Math.sin((i / 8) * Math.PI * 2)) * 2, head: { e: i % 4 < 2 ? "ask" : "shout", tilt: r * 2.4 },
+    rot: r, y: -Math.abs(Math.sin((i / 8) * Math.PI * 2)) * 5, sy: i % 4 === 0 ? 0.96 : 1.02, head: { e: i % 4 < 2 ? "ask" : "shout", tilt: r * 2 },
     back: [swing([79, 64], -38, fore[i], 15, 21)], cape: ["a", "b", "c", "b"][i % 4], arms: [[[42, 66], [43, 82]]],
   }))));
 
-  // Typing: the body nods along (16 frames), leans in to read now and then and blinks; the hands hammer the keys (6
-  // frames, their own quicker sheet).
-  put("type", sheets(look, Array.from({ length: 16 }, (_, i) => {
-    const lean = i === 10 || i === 11, blink = i === 13;
-    return { y: lean ? 1.2 : i % 2 ? 0.7 : 0, sy: lean ? 0.97 : 1, head: { e: lean ? "squint" : blink ? "work-shut" : "work", tilt: lean ? 0 : i % 4 < 2 ? -1.6 : 1.6, y: lean ? 2.4 : i % 2 ? 0.8 : 0 }, cape: ["a", "b", "c", "b"][i % 4] };
-  })));
-  const keysL = [[39, 79], [40.5, 73.5], [43.5, 79.5], [41, 74], [38.5, 79], [42, 73]], keysR = [[81, 78.5], [78, 79.5], [80, 73.5], [76.5, 79], [79.5, 73], [81.5, 79]];
-  out["sheet-keys-arms"] = sheets(look, keysL.map((l, i) => ({ arms: [[L_ARM, l], [R_ARM, keysR[i]]] })), 0, { bodyless: true }).arms;
+  // Typing, 16 frames (body and hands on the same clock): each key strike bounces the body down and tips the head toward
+  // the striking hand; then two hard pounds with both fists, a lean in to read, and a blink.
+  const tap = [
+    [{ y: 1.6, sy: 0.955, head: { tilt: -5, y: 2.6 } }, [40, 80.5], [80, 70]],
+    [{ y: -0.6, sy: 1.02, head: { tilt: -2, y: -0.8 } }, [41, 72], [80, 73]],
+    [{ y: 1.6, sy: 0.955, head: { tilt: 5, y: 2.6 } }, [40, 70], [80.5, 80.5]],
+    [{ y: -0.6, sy: 1.02, head: { tilt: 2, y: -0.8 } }, [40, 73], [79, 72]],
+  ];
+  const typing = [];
+  for (let i = 0; i < 16; i++) {
+    let [f, l, r] = tap[i % 4];
+    f = { ...f, head: { e: "work", ...f.head } };
+    if (i >= 8 && i < 12) {
+      const down = i % 2 === 1;
+      f = down ? { y: 2.6, sy: 0.92, head: { e: "squint", y: 4.4 } } : { y: -2.4, sy: 1.06, head: { e: "squint", y: -2.4 } };
+      [l, r] = down ? [[41, 81], [79, 81]] : [[37, 63], [83, 63]];
+    }
+    if (i === 12 || i === 13) f = { ...f, y: f.y + 1.4, sy: f.sy - 0.03, head: { ...f.head, e: "squint", y: f.head.y + 3.4 } };
+    if (i === 15) f = { ...f, head: { ...f.head, e: "work-shut" } };
+    typing.push({ ...f, cape: ["a", "b", "c", "b"][i % 4], arms: [[L_ARM, l], [R_ARM, r]] });
+  }
+  put("type", sheets(look, typing));
 
-  // Resting with the mug (frames of uneven length, see the rig's bins): looks left, blinks, looks right, yawns, smiles,
-  // then lifts the mug, sips with the head back and puts it down.
+  // Resting with the mug (frames of uneven length, see the rig's bins): looks left, blinks, looks right, takes a breath,
+  // yawns big, settles, then lifts the mug, sips with the head thrown back and puts it down.
   const holdMug = [{ pts: [[78, 66], [82.5, 74]], mug: [85, 63] }, [[42, 66], [43, 82]]];
   const sipB = [{ pts: [[78, 66], [87, 76], [85, 63]], mug: [82, 50, -12] }, [[42, 66], [43, 82]]];
   const sipC = [{ pts: [[78, 66], [84, 77], [73, 57]], mug: [60, 44, -32] }, [[42, 66], [43, 82]]];
   put("rest", sheets(look, [
-    { head: { e: "rest-l", tilt: -3 }, arms: holdMug },
-    { head: { e: "rest-shut", tilt: -2 }, arms: holdMug },
-    { sy: 1.01, head: { e: "rest-r", tilt: 3 }, arms: holdMug },
-    { head: { e: "rest" }, arms: holdMug },
-    { sy: 1.04, y: -1, head: { e: "yawn", tilt: -7, y: -1 }, arms: holdMug },
-    { head: { e: "rest", tilt: 3 }, arms: holdMug },
-    { head: { e: "rest", tilt: 1 }, arms: sipB },
-    { head: { e: "rest-shut", tilt: -5, y: -0.6 }, arms: sipC },
+    { rot: -3, head: { e: "rest-l", tilt: -10, x: -2 }, arms: holdMug },
+    { rot: -2, head: { e: "rest-shut", tilt: -6, x: -1 }, arms: holdMug },
+    { rot: 3, sy: 1.02, head: { e: "rest-r", tilt: 10, x: 2 }, arms: holdMug },
+    { sy: 1.04, head: { e: "rest", y: -1 }, arms: holdMug },
+    { y: -2, sy: 1.08, head: { e: "yawn", tilt: -14, y: -3 }, arms: holdMug },
+    { sy: 0.97, head: { e: "rest", tilt: 4, y: 1 }, arms: holdMug },
     { head: { e: "rest", tilt: 2 }, arms: sipB },
+    { y: -1, head: { e: "rest-shut", tilt: -12, y: -1 }, arms: sipC },
+    { head: { e: "rest", tilt: 3 }, arms: sipB },
   ]));
 
-  // Clapping, 6 frames: hands come together twice with a flash, the body bouncing.
+  // Clapping, 6 frames: hands come together twice with a flash, the body bouncing with each clap.
   const clapAt = (d) => [[[42, 65], [56 - d, 69]], [[78, 65], [64 + d, 69]]];
   put("clap", sheets(look, [9, 4, 0, 6, 3, 0].map((d, i) => ({
-    y: [0, -1.4, -2, -1, -0.4, -1.6][i], head: { e: "joy", tilt: [-3, -1, 2, 3, 1, -2][i] }, arms: clapAt(d),
+    y: [0, -3, -4.5, -2, -1, -3.5][i], sy: d === 0 ? 0.95 : 1.02, head: { e: "joy", tilt: [-5, -2, 4, 5, 2, -4][i] }, arms: clapAt(d),
     fx: d === 0 ? sparkle(60, 62, 4.6) + line("M52 60 L49 57 M68 60 L71 57 M60 56 V52", 1.2, "#FFE45C") : "",
   }))));
   return out;
