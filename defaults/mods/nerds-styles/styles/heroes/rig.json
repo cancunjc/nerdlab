@@ -248,15 +248,15 @@
       "a",
       "b"
      ],
-     "period": 200
+     "period": 420
     },
     {
      "src": "{id}/sheet-cheer-body.svg",
      "z": "torso",
      "sheet": 12,
-     "period": 1200,
+     "period": 1700,
      "still": true,
-     "room": 28
+     "room": 16
     },
     {
      "src": "fx-confetti-{f}.svg",
@@ -266,7 +266,7 @@
       "b",
       "c"
      ],
-     "period": 960
+     "period": 1500
     },
     {
      "src": "fx-listo-{f}.svg",
@@ -275,11 +275,11 @@
       "a",
       "b"
      ],
-     "period": 240,
+     "period": 520,
      "scale": {
-      "from": 1.08,
-      "to": 0.9,
-      "period": 720,
+      "from": 1.04,
+      "to": 0.96,
+      "period": 1400,
       "anchor": [
        90,
        8

@@ -659,20 +659,20 @@ export function drawSheets(id) {
   const up = (l, r) => [[[41, 64], l], [[79, 64], r]];
   put("cheer", sheets(look, [
     { head: { e: "joy" }, back: up([34, 52], [86, 52]), cape: "a" },
-    { sx: 1.12, sy: 0.84, head: { e: "joy", y: 2 }, back: up([30, 72], [90, 72]), cape: "a" },
-    { y: -8, sx: 0.9, sy: 1.14, head: { e: "joy", tilt: -3 }, back: up([22, 18], [98, 18]), cape: "up-a",
+    { sx: 1.05, sy: 0.93, head: { e: "joy", y: 1 }, back: up([30, 72], [90, 72]), cape: "a" },
+    { y: -4, sx: 0.96, sy: 1.05, head: { e: "joy", tilt: -2 }, back: up([22, 18], [98, 18]), cape: "up-a",
       fx: line("M30 62 V80 M90 62 V80 M36 70 V88 M84 70 V88", 1.4, "#FFFFFF", ' opacity=".7"') },
-    { y: -18, sx: 0.96, sy: 1.06, rot: -4, head: { e: "joy", tilt: -8 }, back: up([13, 13], [107, 13]), cape: "up-b",
+    { y: -9, rot: -2, head: { e: "joy", tilt: -4 }, back: up([13, 13], [107, 13]), cape: "up-b",
       fx: sparkle(16, 8, 4) + sparkle(104, 12, 3.4, "#7FE3FF") },
-    { y: -23, head: { e: "joy", tilt: 3 }, back: up([19, 5], [101, 5]), cape: "up-a", fx: sparkle(12, 18, 3, "#FF8AC8") + sparkle(108, 4, 4.4) },
-    { y: -20, rot: 4, head: { e: "joy", tilt: 9 }, back: up([11, 17], [109, 17]), cape: "up-b", fx: sparkle(18, 2, 3.4, "#7FE3FF") + sparkle(102, 20, 3) },
-    { y: -11, sx: 0.94, sy: 1.08, head: { e: "joy", tilt: 4 }, back: up([16, 28], [104, 28]), cape: "up-a" },
-    { sx: 1.15, sy: 0.82, head: { e: "joy", y: 2.4 }, back: up([20, 56], [100, 56]), cape: "a" },
-    { sx: 1.04, sy: 0.95, head: { e: "joy" }, back: up([28, 44], [92, 44]), cape: "b" },
-    { sy: 1.04, rot: 2, head: { e: "joy", tilt: 7 }, back: [[[41, 64], [36, 80]], [[79, 64], [101, 14]]], cape: "c" },
-    { sy: 0.97, head: { e: "joy", tilt: 2 }, back: [[[41, 64], [36, 80]], [[79, 64], [92, 46]]], cape: "a" },
-    { sy: 1.04, rot: 2, head: { e: "joy", tilt: 8 }, back: [[[41, 64], [36, 80]], [[79, 64], [102, 12]]], cape: "b", fx: sparkle(106, 10, 3.6) },
-  ], 28));
+    { y: -11, head: { e: "joy", tilt: 2 }, back: up([19, 5], [101, 5]), cape: "up-a", fx: sparkle(12, 18, 3, "#FF8AC8") + sparkle(108, 4, 4.4) },
+    { y: -10, rot: 2, head: { e: "joy", tilt: 4 }, back: up([11, 17], [109, 17]), cape: "up-b", fx: sparkle(18, 2, 3.4, "#7FE3FF") + sparkle(102, 20, 3) },
+    { y: -5, sy: 1.03, head: { e: "joy", tilt: 2 }, back: up([16, 28], [104, 28]), cape: "up-a" },
+    { sx: 1.06, sy: 0.93, head: { e: "joy", y: 1 }, back: up([20, 56], [100, 56]), cape: "a" },
+    { sx: 1.02, sy: 0.98, head: { e: "joy" }, back: up([28, 44], [92, 44]), cape: "b" },
+    { sy: 1.02, rot: 1, head: { e: "joy", tilt: 4 }, back: [[[41, 64], [36, 80]], [[79, 64], [101, 14]]], cape: "c" },
+    { head: { e: "joy", tilt: 1 }, back: [[[41, 64], [36, 80]], [[79, 64], [92, 46]]], cape: "a" },
+    { sy: 1.02, rot: 1, head: { e: "joy", tilt: 4 }, back: [[[41, 64], [36, 80]], [[79, 64], [102, 12]]], cape: "b", fx: sparkle(106, 10, 3.6) },
+  ], 16));
 
   // Needs you, 8 frames: the arm sweeps big waves over the head while the body sways and hops and the head leans along.
   const sway = [-5, -3, 0, 3, 5, 3, 0, -3], fore = [-128, -110, -88, -64, -48, -64, -88, -110];

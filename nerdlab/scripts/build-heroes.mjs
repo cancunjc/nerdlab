@@ -270,10 +270,10 @@ export const RIG = {
       L("fx-sweat.svg", "head", { loops: [["top", -0.5, 2.4, 900, "ease-in"]] }),
     ] },
     cheer: { figure: true, vary: 0.2, add: [
-      L("fx-lines-{f}.svg", "under", { frames: ["a", "b"], period: 200 }),
-      S("cheer-body", "torso", 12, 1200, { room: 28 }),
-      L("fx-confetti-{f}.svg", "over", { frames: ["a", "b", "c"], period: 960 }),
-      L("fx-listo-{f}.svg", "over", { frames: ["a", "b"], period: 240, scale: { from: 1.08, to: 0.9, period: 720, anchor: [90, 8] } }),
+      L("fx-lines-{f}.svg", "under", { frames: ["a", "b"], period: 420 }),
+      S("cheer-body", "torso", 12, 1700, { room: 16 }),
+      L("fx-confetti-{f}.svg", "over", { frames: ["a", "b", "c"], period: 1500 }),
+      L("fx-listo-{f}.svg", "over", { frames: ["a", "b"], period: 520, scale: { from: 1.04, to: 0.96, period: 1400, anchor: [90, 8] } }),
     ] },
     asleep: { figure: true, vary: 0.25, add: [
       S("sleep-body", "torso", 16, 4800), S("sleep-arms", "front", 16, 4800), Z("fx-z-a.svg", 2600), Z("fx-z-b.svg", 3500),
