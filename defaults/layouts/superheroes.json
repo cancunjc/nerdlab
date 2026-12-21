@@ -79,7 +79,7 @@
     "glow": {
       "kind": "choice",
       "label": "Glow",
-      "description": "NerdLab: a faint glow in the logo's orange around the panels.",
+      "description": "NerdLab: a faint gold searchlight glow around the panels.",
       "default": "brasa",
       "choices": [
         {
@@ -88,14 +88,14 @@
         },
         {
           "value": "brasa",
-          "label": "Ember"
+          "label": "Searchlight"
         }
       ],
       "set": {
         "brasa": {
           "root": {
             "background": {
-              "image": "icons/nerdlab-brasa.svg",
+              "image": "icons/nerdlab-searchlight.svg",
               "fit": "cover"
             }
           }
@@ -214,10 +214,10 @@
       },
       "min": 44,
       "max": 480,
-      "background": "#181825",
+      "background": "chrome",
       "border": {
         "width": 1,
-        "color": "#313244"
+        "color": "#3A55B0"
       },
       "radius": 0,
       "resizable": false
@@ -246,10 +246,10 @@
       },
       "min": 268,
       "max": 900,
-      "background": "#181825",
+      "background": "chrome",
       "border": {
         "width": 1,
-        "color": "#313244"
+        "color": "#3A55B0"
       },
       "radius": 0,
       "hidden": true
@@ -275,10 +275,10 @@
               "content": {
                 "mod": "nerdlab-nav"
               },
-              "background": "#181825",
+              "background": "chrome",
               "border": {
                 "width": 1,
-                "color": "#313244"
+                "color": "#3A55B0"
               },
               "radius": 0
             },
@@ -291,10 +291,10 @@
               "size": {
                 "weight": 1
               },
-              "background": "#181825",
+              "background": "chrome",
               "border": {
                 "width": 1,
-                "color": "#313244"
+                "color": "#3A55B0"
               },
               "radius": 0,
               "window_drag": true
@@ -405,10 +405,10 @@
                     "height": 40,
                     "position": "top"
                   },
-                  "background": "#1e1e2e",
+                  "background": "background",
                   "border": {
                     "width": 1,
-                    "color": "#313244"
+                    "color": "#3A55B0"
                   },
                   "focus": {
                     "width": 1,
@@ -491,10 +491,10 @@
                     "height": 40,
                     "position": "top"
                   },
-                  "background": "#1e1e2e",
+                  "background": "background",
                   "border": {
                     "width": 1,
-                    "color": "#313244"
+                    "color": "#3A55B0"
                   },
                   "focus": {
                     "width": 1,
@@ -520,10 +520,10 @@
           "size": {
             "px": 28
           },
-          "background": "#181825",
+          "background": "chrome",
           "border": {
             "width": 1,
-            "color": "#313244"
+            "color": "#3A55B0"
           },
           "radius": 0
         }
@@ -532,7 +532,7 @@
       "resizable": false
     }
   ],
-  "background": "#11111b",
+  "background": "canvas",
   "padding": 8,
   "terminal_padding": [
     16,

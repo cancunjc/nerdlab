@@ -188,6 +188,44 @@ const PREVIOUS_THEMES: &[(&str, &str)] = &[
     "#a6adc8"
   ]
 }"##),
+    // NERDLAB: the Superheroes theme when its panels were almost the Paper Agents' dark gray (they are hero blue now).
+    ("nerds-heroes", r##"{
+  "background": "#1A1D33",
+  "foreground": "#cdd6f4",
+  "selection": "#585b70",
+  "cursor": "#F2C94C",
+  "ansi": [
+    "#45475a",
+    "#f38ba8",
+    "#a6e3a1",
+    "#f9e2af",
+    "#89b4fa",
+    "#f5c2e7",
+    "#94e2d5",
+    "#bac2de",
+    "#585b70",
+    "#f38ba8",
+    "#a6e3a1",
+    "#f9e2af",
+    "#89b4fa",
+    "#f5c2e7",
+    "#94e2d5",
+    "#a6adc8"
+  ],
+  "colors": {
+    "accent": "#F2C94C",
+    "chrome": "#14162A",
+    "canvas": "#0D0F1E",
+    "background": "#1A1D33",
+    "surface": "#23264A",
+    "raised": "#2E3260",
+    "border": "#ffffff16",
+    "hover": "#ffffff12",
+    "selected": "#ffffff18",
+    "working": "#F2C94C"
+  }
+}
+"##),
     // NERDLAB: the Kawaii pets theme when it was dark plum (it is a light pink one now).
     ("nerds-kawaii", r##"{
   "background": "#2A2442",
@@ -292,7 +330,7 @@ fn shipped_theme_upgrades_preserve_personal_edits() {
         std::fs::write(&path, previous).unwrap();
         install_theme(&path, name, current);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), current);
-        let edited = previous.replace("#abb2bf", "#abcdef").replace("#c0c0c0", "#abcdef").replace("#1e1e2e", "#abcdef").replace("#2A2442", "#abcdef");
+        let edited = previous.replace("#abb2bf", "#abcdef").replace("#c0c0c0", "#abcdef").replace("#1e1e2e", "#abcdef").replace("#2A2442", "#abcdef").replace("#1A1D33", "#abcdef");
         std::fs::write(&path, &edited).unwrap();
         install_theme(&path, name, current);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), edited);

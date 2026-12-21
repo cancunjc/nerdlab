@@ -184,7 +184,7 @@ export default class CompanyPane extends View {
           .child(div().absolute().left(1).right(1).bottom(0).h(1).bg((th().ansi4 + "66")))
           .child(div().absolute().left(0).top(1).bottom(1).w(1).bg((th().ansi4 + "66")))
           .child(div().absolute().right(0).top(1).bottom(1).w(1).bg((th().ansi4 + "66")))
-          .font_family(MONO).font_bold().text_size(9.5).text_color(shared("nerds.style")?.scene === "kawaii" ? th().ansi4 : "#b4befe")
+          .font_family(MONO).font_bold().text_size(9.5).text_color(["kawaii", "hq"].includes(shared("nerds.style")?.scene) ? th().ansi4 : "#b4befe")
           .child((custom.role ?? ROLE(p)).toUpperCase()), 120)))
       .when(Boolean(termId), el => el.child(termId))
       .child(div().flex_1().truncate().font_family(MONO).text_size(11).text_color(t.dim).child(folder(p.cwd)))

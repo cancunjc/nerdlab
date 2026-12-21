@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <!-- NerdLab "Searchlight" glow for the Superheroes layout (option glow): the nerds-heroes canvas color with a
+       faint gold glow from the logo's corner and a blue one opposite. Hand-written. -->
+  <defs>
+    <radialGradient id="gold" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="scale(1520 1100)">
+      <stop offset="0" stop-color="#F2C94C" stop-opacity="0.15"/>
+      <stop offset="0.45" stop-color="#F2C94C" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#F2C94C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blue" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1600 1000) scale(1120 850)">
+      <stop offset="0" stop-color="#4F7BFF" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#4F7BFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="#0A1130"/>
+  <rect width="1600" height="1000" fill="url(#gold)"/>
+  <rect width="1600" height="1000" fill="url(#blue)"/>
+</svg>

@@ -331,7 +331,7 @@ export default class WorkspaceStatus extends View {
         const z = Number(settings()?.zoom) > 0 ? Number(settings().zoom) : 1;
         this.barWidth = size.width / z;
       })
-      .child(div().font_bold().text_size(11).text_color(shared("nerds.style")?.scene === "kawaii" ? th().accent : "#b4befe").child("NERDS"))
+      .child(div().font_bold().text_size(11).text_color(["kawaii", "hq"].includes(shared("nerds.style")?.scene) ? th().accent : "#b4befe").child("NERDS"))
       .child(label(space?.machine ? "server" : "monitor", space?.machine ?? "This computer"))
       .when(Boolean(currentBranch), el => el.child(label("branch", currentBranch)))
       .child(div().text_color(t.dim).child(`${list.length} ON THE TEAM`))
