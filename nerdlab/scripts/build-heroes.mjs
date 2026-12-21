@@ -8,7 +8,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CAST, drawBeam, drawHero, drawOwl } from "./heroes-draw.mjs";
+import { CAST, drawBeam, drawHero, drawOwl, drawSheets } from "./heroes-draw.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SRC = join(ROOT, "defaults", "mods", "nerds-agents", "cast");
@@ -137,6 +137,8 @@ function shared() {
   for (const [k, j] of [["a", 0], ["b", 1]]) write(`fx-alarm-${k}.svg`, [[24, 14, -1, -1], [20, 26, -1, 0], [96, 12, 1, -1], [100, 24, 1, 0]]
     .map(([x, y, dx, dy]) => `<path d="M${x + dx * j} ${y + dy * j} l${dx * 5} ${dy * 4 - (dy ? 0 : 1)}" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`).join(""));
   // Asleep: a snot bubble (cutout.js grows and shrinks it).
+  write("fx-z-a.svg", letters("Z", 80, 20, 9, { fill: "#BFE7FF", tilt: -14, seed: 2 }));
+  write("fx-z-b.svg", letters("Z", 76, 30, 6, { fill: "#E2D4FF", tilt: 10, seed: 4 }));
   write("fx-snore.svg", `<circle cx="72" cy="48" r="4.2" fill="#CFEFFF" fill-opacity=".75" stroke="${INK}" stroke-width=".8"/><path d="M69.8 46 q1.2 -1.2 2.6 -1.3" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round" fill="none"/>`);
   write("fx-clap.svg", letters("CLAP!", 80, 50, 6.4, { fill: "#FFE45C", tilt: -12, seed: 6 }));
 }
@@ -228,7 +230,7 @@ function preview() {
 
 // ---------- one hero ----------
 function hero(id) {
-  for (const [name, body] of Object.entries(drawHero(id))) {
+  for (const [name, body] of Object.entries({ ...drawHero(id), ...drawSheets(id) })) {
     mkdirSync(join(OUT, id), { recursive: true });
     writeFileSync(join(OUT, id, `${name}.svg`), body);
     written++;
@@ -236,76 +238,56 @@ function hero(id) {
 }
 
 // ---------- the rig (cutout.js plays it; see rigZones there) ----------
-// Periods share Herdr's one loop clock: flip-books go there and back, so a 3-frame book plays a b c c b a.
+// Every mood but "away" is a "figure": the sprite sheets (heroes-draw.mjs drawSheets) draw the whole hero, the paper
+// layers stay out. A sheet slides one frame per step, one way round its period; "vary" gives each hero its own tempo
+// (up to that share faster or slower) so a room never moves in step. Effects ride on top with windows, spans and loops.
 const L = (src, z, more = {}) => ({ src, z, ...more });
-// Canvas points the rig turns about: the neck (heads) and the right shoulder (the waving arm).
-const NECK = [60, 62], SHOULDER_R = [79, 64];
+const S = (name, z, frames, period, more = {}) => L(`{id}/sheet-${name}.svg`, z, { sheet: frames, period, still: true, ...more });
+const REST_BINS = [0, 0.14, 0.2, 0.36, 0.5, 0.56, 0.7, 0.82, 0.94, 1];
+// A Z that rises, drifts and fades, one way.
+const Z = (src, period) => L(src, "over", { seq: [["top", [[0, 5], [1, -17]], period, "ease-out"], ["left", [[0, -1], [0.5, 4], [1, 2]], period, "ease-in-out"],
+  ["opacity", [[0, 0], [0.12, 1], [0.7, 0.9], [1, 0]], period, "linear"]] });
 export const RIG = {
-  base: [L("{id}/cape-{f}.svg", "under", { key: "cape", frames: ["a", "b", "c"], period: 1800, still: true })],
+  base: [],
   modes: {
-    typing: {
-      drop: ["arm-work-l", "arm-work-r"],
-      body: [["top", 0, -0.8, 760]],
-      head: [["rotate", -1.5, 1.5, 2800, "ease-in-out", NECK]],
-      add: [
-        L("{id}/arm-type-l-{f}.svg", "front", { frames: ["a", "b", "c"], period: 480, still: true }),
-        L("{id}/arm-type-r-{f}.svg", "front", { frames: ["c", "b", "a"], period: 480, still: true }),
-        L("fx-tap-a.svg", "over", { window: [0, 0.5], period: 1400, scale: { from: 1.12, to: 0.86, period: 1400, anchor: [100, 48] } }),
-        L("fx-tap-b.svg", "over", { window: [0.5, 1], period: 1400, scale: { from: 0.86, to: 1.12, period: 1400, anchor: [16, 50] } }),
-      ],
-    },
-    waving: {
-      drop: ["arm-wave", "bubble", "bang"],
-      head: [["rotate", -4, 4, 1300, "ease-in-out", NECK]],
-      add: [
-        L("{id}/arm-wave-a.svg", "back", { still: true, pose: [["rotate", -6, 16, 640, "ease-in-out", SHOULDER_R]] }),
-        L("bubble.svg", "over", { still: true, scale: { from: 0.95, to: 1.06, period: 900, anchor: [89, 24] } }),
-        L("bang.svg", "over", { still: true, scale: { from: 0.9, to: 1.14, period: 900, anchor: [98, 10] }, loops: [["left", -0.5, 0.5, 160, "linear"]] }),
-        L("fx-alarm-{f}.svg", "over", { frames: ["a", "b"], period: 300 }),
-        L("fx-sweat.svg", "head", { loops: [["top", -0.5, 2.4, 1500, "ease-in"], ["opacity", 1, 0.35, 1500]] }),
-      ],
-    },
-    urgent: {
-      drop: ["arm-wave", "bubble", "bang"],
-      body: [["left", -0.7, 0.7, 180, "linear"]],
-      head: [["rotate", -2.5, 2.5, 300, "ease-in-out", NECK]],
-      add: [
-        L("{id}/arm-wave-a.svg", "back", { still: true, pose: [["rotate", -8, 22, 340, "ease-in-out", SHOULDER_R]] }),
-        L("bubble.svg", "over", { still: true, scale: { from: 0.92, to: 1.1, period: 420, anchor: [89, 24] } }),
-        L("bang.svg", "over", { still: true, scale: { from: 0.86, to: 1.2, period: 420, anchor: [98, 10] }, loops: [["left", -0.9, 0.9, 120, "linear"]] }),
-        L("fx-alarm-{f}.svg", "over", { frames: ["a", "b"], period: 180 }),
-        L("fx-sweat.svg", "head", { loops: [["top", -0.5, 2.4, 900, "ease-in"]] }),
-      ],
-    },
-    cheer: {
-      drop: ["arm-cheer-l", "arm-cheer-r", "cape"],
-      head: [["rotate", -5, 5, 720, "ease-in-out", NECK]],
-      add: [
-        L("fx-lines-{f}.svg", "under", { frames: ["a", "b"], period: 200 }),
-        L("{id}/cape-{f}.svg", "under", { frames: ["up-a", "up-b"], period: 260, still: true }),
-        L("{id}/arm-pump-l-{f}.svg", "back", { frames: ["a", "b", "c"], period: 440, still: true }),
-        L("{id}/arm-pump-r-{f}.svg", "back", { frames: ["c", "b", "a"], period: 440, still: true }),
-        L("fx-confetti-{f}.svg", "over", { frames: ["a", "b", "c"], period: 960 }),
-        L("fx-listo-{f}.svg", "over", { frames: ["a", "b"], period: 240, scale: { from: 1.08, to: 0.9, period: 720, anchor: [90, 8] } }),
-      ],
-    },
-    asleep: {
-      body: [["top", 0, 0.9, 2800]],
-      head: [["rotate", 0, 3, 2800, "ease-in-out", NECK]],
-      add: [L("fx-snore.svg", "head", { scale: { from: 0.25, to: 1, period: 2800, anchor: [70, 50] } })],
-    },
-    // Resting: the mug comes up to the mouth every 7 s (eyes shut, "SLURP") and goes back down; steam only while it's down.
-    rest: {
-      drop: ["arm-mug", "steam"],
-      add: [
-        L("{id}/arm-{f}.svg", "front", { frames: ["mug", "sip-b", "sip-c"], bins: [0, 0.7, 0.82, 1], period: 7000, still: true }),
-        L("{id}/head-rest-blink.svg", "head", { window: [0.82, 1], period: 7000 }),
-        L("fx-slurp.svg", "over", { window: [0.86, 1], period: 7000, loops: [["left", -0.5, 0.5, 140, "linear"]] }),
-        L("steam.svg", "over", { window: [0, 0.68], period: 7000, still: true, loops: [["top", 0, -5, 2000], ["opacity", 0.9, 0.15, 2000]] }),
-      ],
-    },
-    clap: { add: [L("fx-clap.svg", "over", { window: [0.5, 1], period: 680 })] },
-    away: { drop: ["cape"], add: [L("{id}/cape-{f}.svg", "under", { frames: ["a", "b", "c"], period: 640, still: true })] },
+    typing: { figure: true, vary: 0.2, add: [
+      S("type-body", "torso", 16, 3200), S("keys-arms", "front", 6, 420),
+      L("fx-tap-a.svg", "over", { window: [0, 0.5], period: 1400, scale: { from: 1.12, to: 0.86, period: 1400, anchor: [100, 48] } }),
+      L("fx-tap-b.svg", "over", { window: [0.5, 1], period: 1400, scale: { from: 0.86, to: 1.12, period: 1400, anchor: [16, 50] } }),
+    ] },
+    waving: { figure: true, vary: 0.15, add: [
+      S("wave-body", "torso", 8, 960), S("wave-arms", "front", 8, 960),
+      L("bubble.svg", "over", { still: true, scale: { from: 0.95, to: 1.08, period: 480, anchor: [89, 24] } }),
+      L("bang.svg", "over", { still: true, scale: { from: 0.9, to: 1.16, period: 480, anchor: [98, 10] }, loops: [["left", -0.6, 0.6, 160, "linear"]] }),
+      L("fx-alarm-{f}.svg", "over", { frames: ["a", "b"], period: 300 }),
+      L("fx-sweat.svg", "head", { loops: [["top", -0.5, 2.4, 1500, "ease-in"], ["opacity", 1, 0.35, 1500]] }),
+    ] },
+    urgent: { figure: true, vary: 0.1, body: [["top", 0, -3, 280, "ease-out"], ["left", -0.8, 0.8, 140, "linear"]], add: [
+      S("wave-body", "torso", 8, 520), S("wave-arms", "front", 8, 520),
+      L("bubble.svg", "over", { still: true, scale: { from: 0.92, to: 1.12, period: 300, anchor: [89, 24] } }),
+      L("bang.svg", "over", { still: true, scale: { from: 0.86, to: 1.22, period: 300, anchor: [98, 10] }, loops: [["left", -1, 1, 120, "linear"]] }),
+      L("fx-alarm-{f}.svg", "over", { frames: ["a", "b"], period: 180 }),
+      L("fx-sweat.svg", "head", { loops: [["top", -0.5, 2.4, 900, "ease-in"]] }),
+    ] },
+    cheer: { figure: true, vary: 0.2, add: [
+      L("fx-lines-{f}.svg", "under", { frames: ["a", "b"], period: 200 }),
+      S("cheer-body", "torso", 12, 1200, { room: 20 }),
+      L("fx-confetti-{f}.svg", "over", { frames: ["a", "b", "c"], period: 960 }),
+      L("fx-listo-{f}.svg", "over", { frames: ["a", "b"], period: 240, scale: { from: 1.08, to: 0.9, period: 720, anchor: [90, 8] } }),
+    ] },
+    asleep: { figure: true, vary: 0.25, add: [
+      S("sleep-body", "torso", 16, 4800), S("sleep-arms", "front", 16, 4800), Z("fx-z-a.svg", 2600), Z("fx-z-b.svg", 3500),
+    ] },
+    rest: { figure: true, vary: 0.2, add: [
+      S("rest-body", "torso", 9, 7000, { bins: REST_BINS }), S("rest-arms", "front", 9, 7000, { bins: REST_BINS }),
+      L("fx-slurp.svg", "over", { spans: [[0.82, 0.94]], period: 7000, loops: [["left", -0.5, 0.5, 140, "linear"]] }),
+      L("steam.svg", "over", { spans: [[0, 0.68]], period: 7000, still: true, loops: [["top", 0, -5, 2000], ["opacity", 0.9, 0.15, 2000]] }),
+    ] },
+    clap: { figure: true, vary: 0.15, add: [
+      S("clap-body", "torso", 6, 600), S("clap-arms", "front", 6, 600),
+      L("fx-clap.svg", "over", { spans: [[2 / 6, 3 / 6], [5 / 6, 1]], period: 600 }),
+    ] },
+    away: { add: [L("{id}/cape-{f}.svg", "under", { frames: ["a", "b", "c"], period: 640, still: true })] },
   },
 };
 

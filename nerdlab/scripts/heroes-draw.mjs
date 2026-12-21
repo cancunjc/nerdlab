@@ -14,7 +14,7 @@ const skinTones = (base) => ({ skin: base, hi: lighter(base, 0.45), lo: mix(base
 const tones = (base) => ({ base, hi: lighter(base, 0.32), lo: darker(base, 0.38) });
 
 // ---------- tiny svg kit ----------
-let defs = [], uid = 0;
+let defs = [], uid = 0, grads = new Map();
 const id = (p) => `${p}${++uid}`;
 const f1 = (v) => Math.round(v * 100) / 100;
 const P = (d, fill, more = "") => `<path d="${d}" fill="${fill}"${more}/>`;
@@ -25,11 +25,17 @@ const clip = (d, body, rule = "") => {
   defs.push(`<clipPath id="${c}"><path d="${d}"${rule ? ` clip-rule="${rule}"` : ""}/></clipPath>`);
   return `<g clip-path="url(#${c})">${body}</g>`;
 };
+// The same gradient twice in one file is defined once (grads: cleared with the file's defs).
 const grad = (stops, { radial = false, x1 = 0, y1 = 0, x2 = 0, y2 = 1, cx = 0.35, cy = 0.3, r = 0.8 } = {}) => {
-  const g = id("g"), s = stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("");
-  defs.push(radial ? `<radialGradient id="${g}" cx="${cx}" cy="${cy}" r="${r}">${s}</radialGradient>`
-    : `<linearGradient id="${g}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${s}</linearGradient>`);
-  return `url(#${g})`;
+  const s = stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join("");
+  const key = radial ? `r${cx} ${cy} ${r}${s}` : `l${x1} ${y1} ${x2} ${y2}${s}`;
+  if (!grads.has(key)) {
+    const g = id("g");
+    defs.push(radial ? `<radialGradient id="${g}" cx="${cx}" cy="${cy}" r="${r}">${s}</radialGradient>`
+      : `<linearGradient id="${g}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${s}</linearGradient>`);
+    grads.set(key, g);
+  }
+  return `url(#${grads.get(key)})`;
 };
 // A shape with a soft gradient, cel shadows and highlights clipped inside it, and an ink outline on top.
 function part(d, fill, { shade = [], light = [], lines = [], w = 1.3, rule = "" } = {}) {
@@ -68,6 +74,7 @@ function star(cx, cy, r1, r2, n, rot = -90) {
 export function doc(body, viewBox = VIEWBOX) {
   const out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><defs>${defs.join("")}</defs>${body}</svg>\n`;
   defs = [];
+  grads = new Map();
   return out;
 }
 
@@ -481,7 +488,6 @@ function arm(pts, look, { mug: holding = null } = {}) {
   }
   return out + (look.armor ? pauldron(side, look) : "");
 }
-const mirror = (pts) => pts.map(([x, y]) => [120 - x, y]);
 // A mug held at (x, y) (its body's top-left), tilted; a band in the hero's suit color.
 const mug = (look, x, y, tilt = 0) => `<g transform="rotate(${tilt} ${x + 6} ${y + 7})">` +
   line(`M${x + 12} ${y + 3.5} Q${x + 17.5} ${y + 4} ${x + 17} ${y + 8} Q${x + 16.5} ${y + 12} ${x + 12} ${y + 11}`, 4.4) +
@@ -520,14 +526,7 @@ const shut = (h) => ({ ...h, eyes: { kind: "shut" } });
 const ARMS = {
   "arm-cheer-l": [[41, 64], [25, 28]], "arm-cheer-r": [[79, 64], [95, 28]], "arm-rest-l": [[42, 66], [43, 82]],
   "arm-wave": [[79, 64], [93, 32]], "arm-work-l": [[42, 66], [39, 79]], "arm-work-r": [[78, 66], [81, 79]],
-  "arm-type-l-a": [[42, 66], [39, 79]], "arm-type-l-b": [[42, 66], [41.5, 76]], "arm-type-l-c": [[42, 66], [44.5, 79.5]],
-  "arm-type-r-a": [[78, 66], [81, 79]], "arm-type-r-b": [[78, 66], [78.5, 76]], "arm-type-r-c": [[78, 66], [75.5, 79.5]],
-  "arm-wave-a": [[79, 64], [91, 56], [94, 33]],
-  "arm-pump-l-a": [[41, 64], [30, 52], [26, 31]], "arm-pump-l-b": [[41, 64], [32, 50], [34, 27]], "arm-pump-l-c": [[41, 64], [27, 55], [19, 39]],
-  "arm-stretch-l": [[41, 64], [36, 46], [44, 27]],
 };
-for (const k of ["a", "b", "c"]) ARMS[`arm-pump-r-${k}`] = mirror(ARMS[`arm-pump-l-${k}`]);
-ARMS["arm-stretch-r"] = mirror(ARMS["arm-stretch-l"]);
 
 /** Every layer of hero `id`: { "head-work": svg, ... }. */
 export function drawHero(id) {
@@ -544,13 +543,175 @@ export function drawHero(id) {
   put("torso", torso(look));
   for (const [name, pts] of Object.entries(ARMS)) put(name, arm(pts, look));
   put("arm-mug", arm([[78, 66], [82.5, 74]], look, { mug: mug(look, 85, 63) }));
-  put("arm-sip-b", arm([[78, 66], [87, 76], [85, 63]], look, { mug: mug(look, 82, 50, -12) }));
-  put("arm-sip-c", arm([[78, 66], [84, 77], [73, 57]], look, { mug: mug(look, 60, 44, -32) }));
   put("arm-sleep", arm([[42, 68], [50, 83]], look) + arm([[78, 68], [70, 83]], look));
   put("arm-clap-open", arm([[42, 65], [47, 70]], look) + arm([[78, 65], [73, 70]], look));
   put("arm-clap-shut", arm([[42, 65], [56, 70]], look) + arm([[78, 65], [64, 70]], look));
   // Without a cape the frames are empty, so the rig stays the same for everyone.
-  for (const k of ["a", "b", "c", "up-a", "up-b"]) put(`cape-${k}`, look.cape ? cape(look, k) : "");
+  for (const k of ["a", "b", "c"]) put(`cape-${k}`, look.cape ? cape(look, k) : "");
+  return out;
+}
+
+// ---------- sprite sheets: whole-figure animation ----------
+// A sheet is a strip of frames side by side, each the paper canvas (120 wide, 116 tall) with `room` more above it for
+// jumps. cutout.js shows one frame at a time by sliding the strip behind a window the size of one frame (a "sheet" rig
+// layer), so the app rasterizes the strip once and only moves it: cheap even with 22 heroes on screen. The parts (heads,
+// torso, cape, repeated arms) are drawn once in <defs> and placed per frame with <use>.
+// A frame's pose: lifted by y (negative is up) and moved by x, squashed or stretched (sx, sy) about the feet (60, 90) and
+// leaned by rot degrees about them; the head follows the neck (60, 62) and adds its own tilt, nudge and expression.
+const SLEEP = { eyes: { kind: "shut" }, brows: [33.4, 33], mouth: "snore", blush: 0.35 };
+const DROWSY = { eyes: { kind: "open", look: [0, 0.8], lid: 0.74 }, brows: [36, 28.6], mouth: "o", blush: 0.3 };
+const JOY = { eyes: { kind: "happy" }, brows: [30.4, 30.8], mouth: "grin", blush: 0.5 };
+const SQUINT = { eyes: { kind: "open", look: [0, 1.6], lid: 0.48 }, brows: [38.4, 29.6], mouth: "firm", blush: 0.2 };
+const SHOUT = { eyes: { kind: "open", look: [0.6, -0.6], lid: 0 }, brows: [28.4, 33.4], mouth: "grin", blush: 0.36 };
+const YAWN = { eyes: { kind: "shut" }, brows: [31, 33], mouth: "o", blush: 0.3 };
+const looking = (dx) => ({ ...REST, eyes: { ...REST.eyes, look: [dx, 0.3] } });
+const EXPR = { work: WORK, "work-shut": shut(WORK), squint: SQUINT, ask: ASK, shout: SHOUT, rest: REST, "rest-shut": shut(REST),
+  "rest-l": looking(-1.8), "rest-r": looking(1.8), yawn: YAWN, joy: JOY, sleep: SLEEP, drowsy: DROWSY };
+
+const poseOf = (f) => ({ x: 0, y: 0, sx: 1, sy: 1, rot: 0, ...f });
+const bodyT = (f) => `translate(${f1(f.x)} ${f1(f.y)}) rotate(${f1(f.rot)} 60 90) translate(60 90) scale(${f1(f.sx)} ${f1(f.sy)}) translate(-60 -90)`;
+function neckOf(f) {
+  const a = (f.rot * Math.PI) / 180, dx = 0, dy = (62 - 90) * f.sy;
+  return [60 + f.x + dx * Math.cos(a) - dy * Math.sin(a), 90 + f.y + dx * Math.sin(a) + dy * Math.cos(a)];
+}
+function headT(f, h) {
+  const [nx, ny] = neckOf(f), hs = 1 + (f.sx - 1) * 0.4, vs = 1 + (f.sy - 1) * 0.4;
+  return `translate(${f1(nx - 60 + (h.x ?? 0))} ${f1(ny - 62 + (h.y ?? 0))}) rotate(${f1(f.rot + (h.tilt ?? 0))} 60 62) translate(60 62) scale(${f1(hs)} ${f1(vs)}) translate(-60 -62)`;
+}
+// A snot bubble from the nose, r units across (0: none); "pop" draws it bursting.
+function snot(r) {
+  if (r === "pop") return [0, 60, 120, 180, 240, 300].map((a) => {
+    const t = (a * Math.PI) / 180, cx = 67, cy = 53;
+    return line(`M${f1(cx + Math.cos(t) * 3)} ${f1(cy + Math.sin(t) * 3)} L${f1(cx + Math.cos(t) * 6.4)} ${f1(cy + Math.sin(t) * 6.4)}`, 1, "#8FD8FF");
+  }).join("") + `<circle cx="72" cy="50" r=".9" fill="#BFEFFF" stroke="${INK}" stroke-width=".4"/><circle cx="64" cy="58" r=".8" fill="#BFEFFF" stroke="${INK}" stroke-width=".4"/>`;
+  if (!r) return "";
+  const cx = f1(62.4 + r * 0.8), cy = f1(51.2 + r * 0.5);
+  return `<circle cx="${cx}" cy="${cy}" r="${f1(r)}" fill="#BFEFFF" fill-opacity=".6" stroke="${INK}" stroke-width=".7"/>` +
+    line(`M${f1(cx - r * 0.55)} ${f1(cy - r * 0.2)} Q${f1(cx - r * 0.45)} ${f1(cy - r * 0.6)} ${f1(cx - r * 0.05)} ${f1(cy - r * 0.68)}`, Math.max(0.5, r * 0.16), "#FFFFFF");
+}
+// A little four-point sparkle at (x, y).
+const sparkle = (x, y, r, c = "#FFE45C") => inkd(star(x, y, r, r * 0.32, 4, 0), c, 0.6);
+
+// Draws a mood's frames into its sheets: "body" (cape, arms behind, torso, head, effects: behind the laptop) and "arms"
+// (hands on the desk or laptop: in front of it). Each frame: { pose..., head: { e, tilt, x, y, extra }, cape, back: [arm
+// points...], arms: [arm points...] (front), mid: [arm points] (over the torso), fx (canvas units, not posed) }.
+function sheets(look, frames, room = 0, { bodyless = false } = {}) {
+  const made = new Map();
+  const use = (key, draw) => {
+    if (!made.has(key)) { const g = id("u"); defs.push(`<g id="${g}">${draw()}</g>`); made.set(key, g); }
+    return `<use href="#${made.get(key)}"/>`;
+  };
+  const armUse = (a) => use(`arm:${JSON.stringify(a)}`, () => (a.mug ? arm(a.pts, look, { mug: mug(look, ...a.mug) }) : arm(a.pts ?? a, look)));
+  const strip = (cells) => {
+    const cell = id("c"), top = -12 - room, h = 116 + room;
+    defs.push(`<clipPath id="${cell}"><rect x="0" y="${top}" width="120" height="${h}"/></clipPath>`);
+    return doc(cells.map((c, i) => `<g transform="translate(${120 * i} 0)"><g clip-path="url(#${cell})">${c}</g></g>`).join(""), `0 ${top} ${120 * cells.length} ${h}`);
+  };
+  made.clear(); // each strip is its own file: its parts are defined in it
+  const body = bodyless ? null : strip(frames.map((fr) => {
+    const f = poseOf(fr), h = fr.head ?? {};
+    const capeKey = fr.cape ?? "a";
+    return `<g transform="${bodyT(f)}">${look.cape ? use(`cape:${capeKey}`, () => cape(look, capeKey)) : ""}${(fr.back ?? []).map(armUse).join("")}` +
+      `${use("torso", () => torso(look))}${(fr.mid ?? []).map(armUse).join("")}</g>` +
+      `<g transform="${headT(f, h)}">${use(`head:${h.e ?? "rest"}`, () => head(look, EXPR[h.e ?? "rest"]))}${h.extra ?? ""}</g>` + (fr.fx ?? "");
+  }));
+  const anyArms = frames.some((fr) => fr.arms?.length);
+  made.clear();
+  const arms = anyArms ? strip(frames.map((fr) => `<g transform="${bodyT(poseOf(fr))}">${(fr.arms ?? []).map(armUse).join("")}</g>`)) : null;
+  return { body, arms };
+}
+const L_ARM = [42, 66], R_ARM = [78, 66];
+// An arm from the shoulder at angles (degrees, 0 = right, 90 = down): upper arm `a1`, forearm `a2`.
+const swing = ([sx, sy], a1, a2, l1 = 14, l2 = 20) => {
+  const r = (d) => (d * Math.PI) / 180, e = [f1(sx + Math.cos(r(a1)) * l1), f1(sy + Math.sin(r(a1)) * l1)];
+  return [[sx, sy], e, [f1(e[0] + Math.cos(r(a2)) * l2), f1(e[1] + Math.sin(r(a2)) * l2)]];
+};
+
+/** The sprite sheets of hero `id`: { "sheet-sleep-body": svg, "sheet-sleep-arms": svg, ... }. */
+export function drawSheets(id) {
+  const look = CAST[id], out = {};
+  const put = (name, { body, arms }) => { out[`sheet-${name}-body`] = body; if (arms) out[`sheet-${name}-arms`] = arms; };
+  const sleepArms = [[[42, 68], [50, 83]], [[78, 68], [70, 83]]];
+
+  // Asleep, 16 frames: two slow breaths while a snot bubble swells, the head droops, the bubble pops and it jerks
+  // half awake, then dozes off again.
+  const zz = [];
+  for (let i = 0; i < 16; i++) {
+    let f;
+    if (i < 12) {
+      const b = Math.sin(((i % 6) / 6) * Math.PI * 2);
+      f = { sy: 1 + 0.03 * b, sx: 1 - 0.01 * b, head: { e: "sleep", tilt: 12 - 4 * b, y: -1.4 * b + i * 0.15 } };
+    } else f = [
+      { sy: 0.98, head: { e: "sleep", tilt: 20, y: 3.4 } },
+      { sy: 0.97, head: { e: "sleep", tilt: 25, y: 5 } },
+      { y: -2, sy: 1.05, head: { e: "drowsy", tilt: 1, y: -3 } },
+      { sy: 1.01, head: { e: "sleep", tilt: 8, y: -0.6 } },
+    ][i - 12];
+    const r = i < 13 ? 1.2 + i * 0.55 + (i < 12 ? -0.5 * Math.sin(((i % 6) / 6) * Math.PI * 2) : 0) : 0;
+    f.head.extra = i === 13 ? snot("pop") : snot(i < 13 ? r : 0);
+    f.arms = i === 14 ? [[[42, 68], [48, 78]], [[78, 68], [72, 78]]] : sleepArms;
+    zz.push(f);
+  }
+  put("sleep", sheets(look, zz));
+
+  // Cheering, 12 frames: crouch, spring up with the cape flying, fists high at the top, land squashed, then pump a fist.
+  const up = (l, r) => [[[41, 64], l], [[79, 64], r]];
+  put("cheer", sheets(look, [
+    { head: { e: "joy" }, back: up([34, 52], [86, 52]), cape: "a" },
+    { sx: 1.1, sy: 0.86, head: { e: "joy", y: 1 }, back: up([30, 72], [90, 72]), cape: "a" },
+    { y: -6, sx: 0.92, sy: 1.12, head: { e: "joy", tilt: -2 }, back: up([22, 18], [98, 18]), cape: "up-a",
+      fx: line("M30 62 V78 M90 62 V78 M36 70 V86 M84 70 V86", 1.4, "#FFFFFF", ' opacity=".7"') },
+    { y: -14, sx: 0.97, sy: 1.05, rot: -3, head: { e: "joy", tilt: -6 }, back: up([13, 13], [107, 13]), cape: "up-b",
+      fx: sparkle(16, 8, 4) + sparkle(104, 12, 3.4, "#7FE3FF") },
+    { y: -17, head: { e: "joy", tilt: 2 }, back: up([19, 5], [101, 5]), cape: "up-a", fx: sparkle(12, 18, 3, "#FF8AC8") + sparkle(108, 4, 4.4) },
+    { y: -15, rot: 3, head: { e: "joy", tilt: 7 }, back: up([11, 17], [109, 17]), cape: "up-b", fx: sparkle(18, 2, 3.4, "#7FE3FF") + sparkle(102, 20, 3) },
+    { y: -8, sx: 0.95, sy: 1.07, head: { e: "joy", tilt: 3 }, back: up([16, 28], [104, 28]), cape: "up-a" },
+    { sx: 1.13, sy: 0.84, head: { e: "joy", y: 1.4 }, back: up([20, 56], [100, 56]), cape: "a" },
+    { sx: 1.04, sy: 0.95, head: { e: "joy" }, back: up([28, 44], [92, 44]), cape: "b" },
+    { sy: 1.03, head: { e: "joy", tilt: 5 }, back: [[[41, 64], [36, 80]], [[79, 64], [101, 14]]], cape: "c" },
+    { sy: 0.98, head: { e: "joy", tilt: 2 }, back: [[[41, 64], [36, 80]], [[79, 64], [92, 46]]], cape: "a" },
+    { sy: 1.03, head: { e: "joy", tilt: 6 }, back: [[[41, 64], [36, 80]], [[79, 64], [102, 12]]], cape: "b", fx: sparkle(106, 10, 3.6) },
+  ], 20));
+
+  // Needs you, 8 frames: the arm sweeps big waves over the head while the body sways and the head leans with it.
+  const sway = [-2, -1, 0, 1, 2, 1, 0, -1], fore = [-128, -110, -88, -64, -48, -64, -88, -110];
+  put("wave", sheets(look, sway.map((r, i) => ({
+    rot: r, y: -Math.abs(Math.sin((i / 8) * Math.PI * 2)) * 2, head: { e: i % 4 < 2 ? "ask" : "shout", tilt: r * 2.4 },
+    back: [swing([79, 64], -38, fore[i], 15, 21)], cape: ["a", "b", "c", "b"][i % 4], arms: [[[42, 66], [43, 82]]],
+  }))));
+
+  // Typing: the body nods along (16 frames), leans in to read now and then and blinks; the hands hammer the keys (6
+  // frames, their own quicker sheet).
+  put("type", sheets(look, Array.from({ length: 16 }, (_, i) => {
+    const lean = i === 10 || i === 11, blink = i === 13;
+    return { y: lean ? 1.2 : i % 2 ? 0.7 : 0, sy: lean ? 0.97 : 1, head: { e: lean ? "squint" : blink ? "work-shut" : "work", tilt: lean ? 0 : i % 4 < 2 ? -1.6 : 1.6, y: lean ? 2.4 : i % 2 ? 0.8 : 0 }, cape: ["a", "b", "c", "b"][i % 4] };
+  })));
+  const keysL = [[39, 79], [40.5, 73.5], [43.5, 79.5], [41, 74], [38.5, 79], [42, 73]], keysR = [[81, 78.5], [78, 79.5], [80, 73.5], [76.5, 79], [79.5, 73], [81.5, 79]];
+  out["sheet-keys-arms"] = sheets(look, keysL.map((l, i) => ({ arms: [[L_ARM, l], [R_ARM, keysR[i]]] })), 0, { bodyless: true }).arms;
+
+  // Resting with the mug (frames of uneven length, see the rig's bins): looks left, blinks, looks right, yawns, smiles,
+  // then lifts the mug, sips with the head back and puts it down.
+  const holdMug = [{ pts: [[78, 66], [82.5, 74]], mug: [85, 63] }, [[42, 66], [43, 82]]];
+  const sipB = [{ pts: [[78, 66], [87, 76], [85, 63]], mug: [82, 50, -12] }, [[42, 66], [43, 82]]];
+  const sipC = [{ pts: [[78, 66], [84, 77], [73, 57]], mug: [60, 44, -32] }, [[42, 66], [43, 82]]];
+  put("rest", sheets(look, [
+    { head: { e: "rest-l", tilt: -3 }, arms: holdMug },
+    { head: { e: "rest-shut", tilt: -2 }, arms: holdMug },
+    { sy: 1.01, head: { e: "rest-r", tilt: 3 }, arms: holdMug },
+    { head: { e: "rest" }, arms: holdMug },
+    { sy: 1.04, y: -1, head: { e: "yawn", tilt: -7, y: -1 }, arms: holdMug },
+    { head: { e: "rest", tilt: 3 }, arms: holdMug },
+    { head: { e: "rest", tilt: 1 }, arms: sipB },
+    { head: { e: "rest-shut", tilt: -5, y: -0.6 }, arms: sipC },
+    { head: { e: "rest", tilt: 2 }, arms: sipB },
+  ]));
+
+  // Clapping, 6 frames: hands come together twice with a flash, the body bouncing.
+  const clapAt = (d) => [[[42, 65], [56 - d, 69]], [[78, 65], [64 + d, 69]]];
+  put("clap", sheets(look, [9, 4, 0, 6, 3, 0].map((d, i) => ({
+    y: [0, -1.4, -2, -1, -0.4, -1.6][i], head: { e: "joy", tilt: [-3, -1, 2, 3, 1, -2][i] }, arms: clapAt(d),
+    fx: d === 0 ? sparkle(60, 62, 4.6) + line("M52 60 L49 57 M68 60 L71 57 M60 56 V52", 1.2, "#FFE45C") : "",
+  }))));
   return out;
 }
 

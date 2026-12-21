@@ -198,6 +198,8 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   const rig = styleRig();
   const plan = !rig ? null : away ? rig.modes?.away ?? {} : rig.modes?.[mood] ?? (mood === "urgent" ? rig.modes?.waving : null) ?? {};
   const drop = new Set(plan?.drop ?? []);
+  // NERDLAB: a "figure" mood draws the whole character with the rig's sprite sheets: the paper body, head and arms stay out.
+  const fig = Boolean(plan?.figure) && !away;
   const layer = (path) => image(`${dir()}/${path}`).absolute().left(0).top(0).w(W).h(H);
   const pic = (path) => (drop.has(path.split("/").pop().replace(/\.svg$/, "")) ? null : layer(path));
   const mine = (layer) => pic(`${id}/${layer}.svg`);
@@ -220,7 +222,9 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   // around the top of each `period`; `hide` is the opposite (shown except then).
   const spike = (el, period, ms, hide = false) => (!el ? null : still ? (hide ? el : null)
     : el.loop("opacity", hide ? { from: (2 * period) / ms - 1, to: -1, period, easing: "linear" } : { from: 2 - (2 * period) / ms, to: 2, period, easing: "linear" }));
-  if (clap) {
+  if (fig) {
+    // the rig draws it all (rigZones)
+  } else if (clap) {
     // Hands apart and together, swapped sharply (opacity swung past 0..1, which Herdr clamps), about three claps a second.
     front.push(...(still ? [mine("arm-clap-shut")] : [mine("arm-clap-open")?.loop("opacity", { from: 2, to: -1, period: 170, easing: "linear" }),
       mine("arm-clap-shut")?.loop("opacity", { from: -1, to: 2, period: 170, easing: "linear" })]));
@@ -245,7 +249,7 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
     front.push(mine("arm-rest-l"), mine("arm-mug"));
     over.push(still ? pic("steam.svg") : pic("steam.svg")?.loop("top", { from: 0, to: -5 * k, period: 2000 })?.loop("opacity", { from: 0.9, to: 0.15, period: 2000 }));
   }
-  const zones = plan ? rigZones(rig, plan, { id, k, W, H, still, layer }) : {};
+  const zones = plan ? rigZones(rig, plan, { id, k, W, H, still, layer, path: (src) => `${dir()}/${src}` }) : {};
   back.unshift(...(zones.under ?? []));
   back.push(...(zones.back ?? []));
   front.push(...(zones.front ?? []));
@@ -258,12 +262,13 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   // (3.9 to 8.3 s), so a room never blinks together.
   // Tired eyes blink slower and stay shut longer (~450 ms).
   const blinkMs = (3900 + CAST_IDS.indexOf(id) * 230) * (tired ? 1.5 : 1);
-  const lids = !still && ["work", "ask", "rest"].includes(face) ? [spike(mine(`head-${face}-blink`), blinkMs, tired ? 450 : 200)] : [];
+  const lids = !fig && !still && ["work", "ask", "rest"].includes(face) ? [spike(mine(`head-${face}-blink`), blinkMs, tired ? 450 : 200)] : [];
   const look = flags.has("look-l") ? -2.5 : flags.has("look-r") ? 2.5 : 0;
   // NERDLAB: the rig may turn the head about the neck (plan.head): every picture of the head turns together.
   const headPose = (el) => (plan?.head && !still && el ? rigPose(el, plan.head) : el);
-  let head = bob(div().absolute().left(look * k).top(0).w(W).h(H).children([headPose(mine(`head-${face}`)), ...(tired ? [headPose(pic("bags.svg"))] : []), ...lids.map(headPose), ...(zones.head ?? [])].filter(Boolean)), ...headMove);
-  if (m === "urge" && !still) head = div().absolute().left(0).top(0).w(W).h(H).child(head.left(0)).loop("left", { from: -1.2 * k, to: 1.2 * k, period: 140 });
+  let head = fig ? div().absolute().left(0).top(0).w(W).h(H).children((zones.head ?? []).filter(Boolean))
+    : bob(div().absolute().left(look * k).top(0).w(W).h(H).children([headPose(mine(`head-${face}`)), ...(tired ? [headPose(pic("bags.svg"))] : []), ...lids.map(headPose), ...(zones.head ?? [])].filter(Boolean)), ...headMove);
+  if (m === "urge" && !still && !fig) head = div().absolute().left(0).top(0).w(W).h(H).child(head.left(0)).loop("left", { from: -1.2 * k, to: 1.2 * k, period: 140 });
 
   // The body: arms behind, torso, head. It hops as a whole when cheering.
   // Away at the cooler it stands on its legs (striding on the way); the laptop stays on the desk.
@@ -274,7 +279,7 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
   const open = (typing || waving || cheer) && !away;
   // At night the open screen lights the face with a soft blue.
   const glow = flags.has("night") && open ? [div().absolute().left(44 * k).top((40 - VB_Y) * k).w(32 * k).h(17 * k).rounded_full().bg("#B9D2FF30")] : [];
-  const body = div().absolute().left(0).top(0).w(W).h(H).children([...legs, ...back, mine("torso"), ...(zones.torso ?? []), head, ...glow].filter(Boolean));
+  const body = div().absolute().left(0).top(0).w(W).h(H).children([...legs, ...back, fig ? null : mine("torso"), ...(zones.torso ?? []), head, ...glow].filter(Boolean));
   // NERDLAB: while typing, the screen shows lines of code in the program's color scrolling (up and back: loops ping-pong)
   // and a blinking cursor, instead of the logo.
   const ink = LOGO[prog] ?? LOGO.crab, inks = [ink, "#89B4FA", "#A6E3A1", ink, "#F9E2AF", "#CBA6F7"];
@@ -286,7 +291,7 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
     .child(div().absolute().left(25 * k).top(14.5 * k).w(1.6 * k).h(2.4 * k).bg("#F4F1EA").when(!still, (el) => el.loop("opacity", { from: -1, to: 2, period: 1000, easing: "linear" })))] : [];
   const laptop = away ? [] : open ? [pic("laptop.svg"), ...(screen.length ? screen : [logo])] : [pic("laptop-closed.svg")];
 
-  const hop = cheer && !still ? body.loop("top", { from: 0, to: -4.5 * k, period: 360 }) : body;
+  const hop = cheer && !still && !fig ? body.loop("top", { from: 0, to: -4.5 * k, period: 360 }) : body;
   return div().relative().flex_none().w(width).h(height)
     .child(div().absolute().left(x0).top(y0).w(W).h(H)
       .child(plan?.body && !still ? rigLoops(div().absolute().left(0).top(0).w(W).h(H).child(hop), plan.body, k) : hop)
@@ -306,7 +311,13 @@ export function castFigure(m, height, { species, still = false, pace = 1, width,
 //   "scale": { from, to, period, anchor: [x, y], easing }: grows and shrinks around a canvas point;
 //   "pose": [[property, from, to, period, easing, [x, y]]]: turns ("rotate", degrees) or scales ("scale", "scaleX",
 //   "scaleY") the picture about a canvas point, natively. A mood's "head" takes the same list for the head's pictures;
+//   "sheet": n with "period" (and optionally "bins", "room"): a sprite strip of n frames side by side (each the canvas, with
+//   "room" more units above it), shown one frame at a time, one way round the period;
+//   "seq": [[property, [[time, value]...], period, easing]]: one-way keys (top and left in canvas units);
+//   "spans": [[a, b]...] with "period": shown only while the clock (0 to 1, one way) is inside one of them;
 //   "still": true to show it (first frame) in still pictures too.
+// A mood may set "figure": true (its sheets draw the whole character: the paper torso, head and arms stay out) and "vary":
+// a share by which each character's tempo differs (every period of the mood scaled alike, so its layers stay in step).
 // Herdr's loops share one clock, so frames and windows of the same period stay in step across layers and characters.
 const WAVE = 60;
 function rigPose(el, poses) {
@@ -321,8 +332,24 @@ function rigLoops(el, loops, k) {
   }
   return el;
 }
-function rigZones(rig, plan, { id, k, W, H, still, layer }) {
+function rigZones(rig, plan, { id, k, W, H, still, layer, path }) {
   const box = () => div().absolute().left(0).top(0).w(W).h(H);
+  // Each character's own tempo for this mood: the same factor for all its periods.
+  const idx = CAST_IDS.indexOf(id), tempo = 1 + (plan.vary ?? 0) * (((idx * 7) % CAST_IDS.length) / Math.max(1, CAST_IDS.length - 1) - 0.5) * 2;
+  const T = (ms) => Math.max(100, Math.round(ms * tempo));
+  const spanned = (el, spans, period) => {
+    const keys = [[0, 0]];
+    for (const [a, b] of spans) keys.push([a, 1], [b, 0]);
+    return box().child(el).sequence("opacity", { keys: keys.sort((x, y) => x[0] - y[0]), period: T(period), easing: "step" });
+  };
+  const sheet = (L, src) => {
+    const n = L.sheet, room = (L.room ?? 0) * k;
+    const strip = image(path(src)).absolute().left(0).top(0).w(W * n).h(H + room);
+    const bins = L.bins?.length === n + 1 ? L.bins : Array.from({ length: n + 1 }, (_, i) => i / n);
+    const keys = bins.slice(0, n).map((t, i) => [t, -i * W]);
+    return div().absolute().left(0).top(-room).w(W).h(H + room).overflow_hidden()
+      .child(still || n < 2 ? strip : strip.sequence("left", { keys, period: T(L.period), easing: "step" }));
+  };
   // Shown while the (linear) wave is between a and b: one wrapper opens at a, the other closes at b.
   const windowed = (el, a, b, period) => {
     let inner = box().child(el);
@@ -330,17 +357,27 @@ function rigZones(rig, plan, { id, k, W, H, still, layer }) {
     return a > 0 ? box().child(inner).loop("opacity", { from: -a * WAVE, to: (1 - a) * WAVE, period, easing: "linear" }) : inner;
   };
   const one = (L, src) => {
+    if (L.sheet) return sheet(L, src);
     let el = layer(src);
     if (still) return el;
-    if (L.pose) el = rigPose(el, L.pose);
+    if (L.pose) el = rigPose(el, L.pose.map(([p, f, t, ms, ...r]) => [p, f, t, T(ms), ...r]));
     const sc = L.scale;
     if (sc) {
       const ease = sc.easing ? { easing: sc.easing } : {}, [ax, ay] = sc.anchor ?? [60, 40];
-      el = el.loop("width", { from: W * sc.from, to: W * sc.to, period: sc.period, ...ease }).loop("height", { from: H * sc.from, to: H * sc.to, period: sc.period, ...ease })
-        .loop("left", { from: ax * k * (1 - sc.from), to: ax * k * (1 - sc.to), period: sc.period, ...ease })
-        .loop("top", { from: (ay - VB_Y) * k * (1 - sc.from), to: (ay - VB_Y) * k * (1 - sc.to), period: sc.period, ...ease });
+      const p = T(sc.period);
+      el = el.loop("width", { from: W * sc.from, to: W * sc.to, period: p, ...ease }).loop("height", { from: H * sc.from, to: H * sc.to, period: p, ...ease })
+        .loop("left", { from: ax * k * (1 - sc.from), to: ax * k * (1 - sc.to), period: p, ...ease })
+        .loop("top", { from: (ay - VB_Y) * k * (1 - sc.from), to: (ay - VB_Y) * k * (1 - sc.to), period: p, ...ease });
     }
-    return L.loops ? rigLoops(sc ? box().child(el) : el, L.loops, k) : el;
+    if (L.loops) el = rigLoops(sc ? box().child(el) : el, L.loops.map(([p, f, t, ms, e]) => [p, f, t, T(ms), e]), k);
+    if (L.seq) {
+      el = box().child(el);
+      for (const [prop, keys, ms, easing] of L.seq) {
+        const s = prop === "top" || prop === "left" ? k : 1;
+        el = el.sequence(prop, { keys: keys.map(([t, v]) => [t, v * s]), period: T(ms), ...(easing ? { easing } : {}) });
+      }
+    }
+    return el;
   };
   const zones = {};
   const drops = new Set(plan.drop ?? []);
@@ -350,10 +387,10 @@ function rigZones(rig, plan, { id, k, W, H, still, layer }) {
     let els;
     if (L.frames?.length) {
       const n = L.frames.length, bins = L.bins?.length === n + 1 ? L.bins : L.frames.map((_, i) => i / n).concat(1);
-      els = still ? [one(L, src(L.frames[0]))] : L.frames.map((f, i) => windowed(one(L, src(f)), bins[i], bins[i + 1], L.period));
+      els = still ? [one(L, src(L.frames[0]))] : L.frames.map((f, i) => windowed(one(L, src(f)), bins[i], bins[i + 1], T(L.period)));
     } else {
       const el = one(L, src());
-      els = [L.window && !still ? windowed(el, L.window[0], L.window[1], L.period) : el];
+      els = [L.window && !still ? windowed(el, L.window[0], L.window[1], T(L.period)) : L.spans && !still ? spanned(el, L.spans, L.period) : el];
     }
     (zones[L.z ?? "over"] ??= []).push(...els);
   }
