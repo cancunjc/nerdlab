@@ -436,7 +436,8 @@ struct Budgets {
 impl Default for Budgets {
     fn default() -> Self {
         Self {
-            render: Duration::from_millis(50),
+            // NERDLAB: 250 ms (was 50): a busy computer made healthy panels show the error banner.
+            render: Duration::from_millis(250),
             event: Duration::from_millis(500),
             detached: Duration::from_secs(5),
         }
