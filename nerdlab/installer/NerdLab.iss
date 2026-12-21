@@ -42,6 +42,11 @@ UninstallDisplayName=NerdLab
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+; The app's logo and mascot (generate-images.py): the tall picture needs the
+; welcome page, which Inno Setup skips by default.
+WizardImageFile=images\side-100.bmp,images\side-150.bmp,images\side-200.bmp
+WizardSmallImageFile=images\logo-100.bmp,images\logo-150.bmp,images\logo-200.bmp
+DisableWelcomePage=no
 CloseApplications=yes
 CloseApplicationsFilter=nerdlab.exe
 ShowLanguageDialog=auto
