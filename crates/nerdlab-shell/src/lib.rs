@@ -92,6 +92,8 @@ pub(crate) mod style;
 #[cfg(test)]
 mod tests;
 pub(crate) mod theme_tokens;
+// NERDLAB: images turned by a `rotate` loop or sequence.
+pub(crate) mod turn;
 mod typings;
 pub(crate) mod value;
 pub mod view;

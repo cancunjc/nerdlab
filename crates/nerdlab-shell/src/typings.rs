@@ -1933,8 +1933,16 @@ const ELEMENT_METHODS: &str = r#"    /**
     /**
      * Swings a property between `from` and `to` and back every `period` ms,
      * forever (a pulse). Runs natively at about 30 fps, only while drawn.
+     * `"rotate"` turns an `image` or `svg` (degrees, clockwise) about `pivot`.
      */
-    loop<Self extends Element>(this: Self, property: import("gpui-shell").MotionProperty, policy: import("gpui-shell").LoopPolicy): Self;
+    loop<Self extends Element>(this: Self, property: import("gpui-shell").LoopProperty, policy: import("gpui-shell").LoopPolicy): Self;
+    /**
+     * Passes a property through `keys` ([time 0..1, value] pairs, in time order)
+     * once every `period` ms, then starts over: one way, unlike `loop`. Held
+     * before the first key and after the last; `easing: "step"` jumps from key
+     * to key (a flip-book). Same clock as `loop`, so elements stay in step.
+     */
+    sequence<Self extends Element>(this: Self, property: import("gpui-shell").LoopProperty, policy: import("gpui-shell").SequencePolicy): Self;
     /**
      * Turns an `svg` once every `ms`, forever (a spinner: draw an arc).
      * Runs natively at about 30 fps, only while drawn. `ms` at least 100.
@@ -2093,6 +2101,8 @@ const SHELL_TYPES: &str = r#"  /** A path coordinate in pixels or as a percentag
     delay?: number;
     easing?: MotionEasing;
   }
+  /** What `loop` and `sequence` drive; `rotate` (degrees) only turns an `image` or `svg`. */
+  export type LoopProperty = MotionProperty | "rotate";
   export interface LoopPolicy {
     from: number;
     to: number;
@@ -2100,6 +2110,18 @@ const SHELL_TYPES: &str = r#"  /** A path coordinate in pixels or as a percentag
     period?: number;
     /** Default ease-in-out. */
     easing?: MotionEasing;
+    /** `rotate` only: the point it turns about, as fractions of the box; default [0.5, 0.5]. */
+    pivot?: [number, number];
+  }
+  export interface SequencePolicy {
+    /** [time, value] pairs: time from 0 to 1 of the period, in order. */
+    keys: [number, number][];
+    /** Milliseconds for one pass; default 1000, at least 100. */
+    period?: number;
+    /** Between keys; default linear. `step` holds each key's value until the next. */
+    easing?: MotionEasing | "step";
+    /** `rotate` only: the point it turns about, as fractions of the box; default [0.5, 0.5]. */
+    pivot?: [number, number];
   }
   export interface SpringPolicy {
     /** Approximate response period in milliseconds. */
@@ -4240,6 +4262,7 @@ mod tests {
         "spring",
         "frames",
         "loop",
+        "sequence",
         "spin",
         "hover",
         "active",

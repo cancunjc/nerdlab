@@ -4984,6 +4984,7 @@ dependencies = [
  "smol",
  "syntect",
  "tempfile",
+ "tiny-skia",
  "tracing",
  "tungstenite",
  "usvg",

@@ -6131,27 +6131,71 @@ globalThis.__gpui = (() => {
     return this;
   };
 
-  methods.loop = function (property, options) {
+  // NERDLAB: "rotate" (degrees, on an image or svg, about `pivot`) and
+  // `sequence` (keys played one way, then again).
+  const loopProperty = (property, method) => {
     property = String(property);
-    if (!["opacity", "width", "height", "left", "top"].includes(property)) {
+    if (!["opacity", "width", "height", "left", "top", "rotate"].includes(property)) {
       throw new TypeError(
-        "loop(property, policy) supports opacity, width, height, left or top; got " +
+        method + "(property, policy) supports opacity, width, height, left, top or rotate; got " +
           JSON.stringify(property),
       );
     }
+    return property;
+  };
+  const loopPivot = (policy, method) => {
+    const pivot = policy.pivot ?? [0.5, 0.5];
+    if (!Array.isArray(pivot) || pivot.length !== 2 || !pivot.every((n) => Number.isFinite(n))) {
+      throw new TypeError(method + " pivot must be [x, y], fractions of the element's box");
+    }
+    return pivot;
+  };
+  const loopPeriod = (policy, method) => {
+    const period = finiteDuration(policy.period ?? 1000, method + " period");
+    if (period < 100) throw new RangeError(method + " period must be at least 100 milliseconds");
+    return period;
+  };
+  const loopEasing = (policy, method, steps) => {
+    const easing = policy.easing ?? (steps ? "linear" : "ease-in-out");
+    const allowed = ["linear", "ease-in", "ease-out", "ease-in-out", ...(steps ? ["step"] : [])];
+    if (!allowed.includes(easing)) {
+      throw new TypeError(method + " easing must be " + allowed.join(", ") + "; got " + JSON.stringify(easing));
+    }
+    return easing;
+  };
+
+  methods.loop = function (property, options) {
+    property = loopProperty(property, "loop");
     const policy = options ?? {};
     if (typeof policy.from !== "number" || typeof policy.to !== "number") {
       throw new TypeError("loop(property, policy) needs numbers for from and to");
     }
-    const period = finiteDuration(policy.period ?? 1000, "loop period");
-    if (period < 100) throw new RangeError("loop period must be at least 100 milliseconds");
-    const easing = policy.easing ?? "ease-in-out";
-    if (!["linear", "ease-in", "ease-out", "ease-in-out"].includes(easing)) {
-      throw new TypeError(
-        "loop easing must be linear, ease-in, ease-out or ease-in-out; got " + JSON.stringify(easing),
-      );
+    const period = loopPeriod(policy, "loop");
+    const easing = loopEasing(policy, "loop", false);
+    const pivot = property === "rotate" ? loopPivot(policy, "loop") : [];
+    __apply(this.__id, "loop", [property, policy.from, policy.to, period, easing, ...pivot]);
+    return this;
+  };
+
+  methods.sequence = function (property, options) {
+    property = loopProperty(property, "sequence");
+    const policy = options ?? {};
+    const keys = policy.keys;
+    if (
+      !Array.isArray(keys) || keys.length === 0 ||
+      !keys.every((k) => Array.isArray(k) && k.length === 2 && Number.isFinite(k[0]) && Number.isFinite(k[1]))
+    ) {
+      throw new TypeError("sequence(property, policy) needs keys: [[time, value], ...] with time from 0 to 1");
     }
-    __apply(this.__id, "loop", [property, policy.from, policy.to, period, easing]);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i][0] < 0 || keys[i][0] > 1 || (i > 0 && keys[i][0] < keys[i - 1][0])) {
+        throw new RangeError("sequence key times go from 0 to 1, in order");
+      }
+    }
+    const period = loopPeriod(policy, "sequence");
+    const easing = loopEasing(policy, "sequence", true);
+    const pivot = loopPivot(policy, "sequence");
+    __apply(this.__id, "sequence", [property, period, easing, pivot[0], pivot[1], ...keys.flat()]);
     return this;
   };
 
@@ -8615,7 +8659,8 @@ impl ShellRuntime {
             | "spring"
             | "frames"
             | "spin"
-            | "loop" => {
+            | "loop"
+            | "sequence" => {
                 let bridged = args.values(method)?;
                 let name = match method {
                     "disabled" => "disabled",
@@ -8673,6 +8718,7 @@ impl ShellRuntime {
                     "frames" => "frames",
                     "spin" => "spin",
                     "loop" => "loop",
+                    "sequence" => "sequence",
                     "href" => "href",
                     "drag_paths" => "drag_paths",
                     _ => "accessibility_label",

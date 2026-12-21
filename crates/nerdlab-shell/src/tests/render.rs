@@ -11419,3 +11419,45 @@ fn a_list_reports_which_item_was_clicked(cx: &mut TestAppContext) {
     // covers 60..80.
     assert_a_click_reports_the_row_key(cx, measured_list_source(), 70.);
 }
+
+// NERDLAB: `loop("rotate")` and `sequence` render, and bad policies fail at the call.
+#[gpui::test]
+fn rotate_loops_and_sequences_render_and_check_their_policies(cx: &mut TestAppContext) {
+    cx.update(|cx| crate::init(cx));
+
+    let runtime = ShellRuntime::new_isolated().expect("runtime");
+    cx.update(|cx| runtime.set_global(cx));
+
+    let render = |source: &str, cx: &mut TestAppContext| {
+        let view_type = runtime.load_source("motion", source).expect("load");
+        let window = cx.add_window(|_, _| Empty);
+        let mut context = VisualTestContext::from_window(*window.deref(), cx);
+        let object = context
+            .update(|window, cx| runtime.instantiate(&view_type, window, cx))
+            .expect("instantiate");
+        context.update(|window, cx| runtime.render_to_spec(&object, None, window, cx).map(|_| ()))
+    };
+    let view = |body: &str| format!("import {{ View, div, image, svg }} from \"gpui-kit\";\nexport default class Motion extends View {{ render() {{ return {body}; }} }}");
+
+    render(
+        &view(
+            r#"div()
+              .child(image("arm.svg").w(40).h(40).loop("rotate", { from: -20, to: 20, period: 600, pivot: [0.2, 0.9] }))
+              .child(svg("spinner.svg").size(16).sequence("rotate", { keys: [[0, 0], [1, 360]], period: 900 }))
+              .child(div().sequence("opacity", { keys: [[0, 0], [0.5, 1], [1, 0]], easing: "step" }))"#,
+        ),
+        cx,
+    )
+    .expect("rotate loops and sequences render");
+
+    for (body, message) in [
+        (r#"div().sequence("opacity", { keys: [] })"#, "needs keys"),
+        (r#"div().sequence("opacity", { keys: [[0.5, 1], [0.2, 0]] })"#, "in order"),
+        (r#"div().sequence("skew", { keys: [[0, 1]] })"#, "or rotate"),
+        (r#"div().loop("rotate", { from: 0, to: 1, pivot: [1] })"#, "pivot must be"),
+        (r#"div().loop("top", { from: 0, to: 1, easing: "step" })"#, "easing must be"),
+    ] {
+        let error = render(&view(body), cx).expect_err(body);
+        assert!(error.to_string().contains(message), "{body}: unexpected error: {error}");
+    }
+}

@@ -1792,6 +1792,18 @@ fn materialize_media_component(
                 image = image.with_transformation(gpui::Transformation::rotate(gpui::radians((turn * std::f64::consts::TAU) as f32)));
                 // ~10 fps: a small spinner looks the same, and each step redraws its whole view.
                 wake_view_after(Duration::from_millis(100), window, cx);
+            } else if let Some((degrees, pivot)) = loop_rotation(&behavior) {
+                // NERDLAB: GPUI turns an svg about its centre; the shift moves that to the pivot.
+                let size = (px_length(refinement.size.width), px_length(refinement.size.height));
+                let shift = match size {
+                    (Some(w), Some(h)) => {
+                        let (dx, dy) = ((pivot.0 - 0.5) * w, (pivot.1 - 0.5) * h);
+                        let (sin, cos) = degrees.to_radians().sin_cos();
+                        gpui::point(gpui::px(dx - (dx * cos - dy * sin)), gpui::px(dy - (dx * sin + dy * cos)))
+                    }
+                    _ => gpui::point(gpui::px(0.0), gpui::px(0.0)),
+                };
+                image = image.with_transformation(gpui::Transformation::rotate(gpui::radians(degrees.to_radians())).with_translation(shift));
             }
             image.into_any_element()
         }
@@ -1801,6 +1813,13 @@ fn materialize_media_component(
             let mut source = gpui::ImageSource::from(path);
             if let gpui::ImageSource::Resource(gpui::Resource::Embedded(path)) = &mut source {
                 *path = crate::AppAssets::cache_key(path);
+            }
+            // NERDLAB: a `rotate` loop or sequence shows the picture turned (see `crate::turn`).
+            if let Some((degrees, pivot)) = loop_rotation(&behavior)
+                && let gpui::ImageSource::Resource(resource) = &source
+            {
+                let size = (px_length(refinement.size.width), px_length(refinement.size.height));
+                source = crate::turn::turned(resource.clone(), degrees, pivot, size);
             }
             let mut image = gpui::img(source).id(element_id(id, behavior.key.clone()));
             image.style().refine(&refinement);
@@ -3129,17 +3148,41 @@ pub(in crate::materialize) fn resolve_ops(
                     Bridged::Number(to),
                     Bridged::Number(period),
                     Bridged::Str(easing),
+                    pivot @ ..,
                 ] = args.as_slice()
-                    && let Some(property) = MotionProperty::parse(property)
+                    && let Some(property) = LoopProperty::parse(property, pivot)
                 {
-                    behavior.loops.retain(|l| l.property != property);
+                    behavior.loops.retain(|l| !l.property.same_slot(property));
                     behavior.loops.push(Loop {
                         property,
-                        from: *from as f32,
-                        to: *to as f32,
+                        shape: LoopShape::Swing { from: *from as f32, to: *to as f32 },
                         period: period.max(100.0),
                         easing: easing.clone(),
                     });
+                }
+            }
+            // NERDLAB: `sequence(property, policy)`: keys played one way, then again.
+            SpecOp::Method("sequence", args) => {
+                if let [Bridged::Str(property), Bridged::Number(period), Bridged::Str(easing), Bridged::Number(px), Bridged::Number(py), keys @ ..] =
+                    args.as_slice()
+                    && let Some(property) = LoopProperty::parse(property, &[Bridged::Number(*px), Bridged::Number(*py)])
+                {
+                    let keys: Vec<(f64, f32)> = keys
+                        .chunks_exact(2)
+                        .filter_map(|pair| match pair {
+                            [Bridged::Number(t), Bridged::Number(v)] => Some((t.clamp(0.0, 1.0), *v as f32)),
+                            _ => None,
+                        })
+                        .collect();
+                    if !keys.is_empty() {
+                        behavior.loops.retain(|l| !l.property.same_slot(property));
+                        behavior.loops.push(Loop {
+                            property,
+                            shape: LoopShape::Keys(keys),
+                            period: period.max(100.0),
+                            easing: easing.clone(),
+                        });
+                    }
                 }
             }
             SpecOp::Method(name, args) => {
@@ -3260,15 +3303,111 @@ pub(in crate::materialize) fn resolve_ops(
 // `frames`, ~30 fps for `loop`), so a spinner costs one native redraw of its
 // view per step and nothing while the view isn't drawn.
 struct Loop {
-    property: MotionProperty,
-    from: f32,
-    to: f32,
+    property: LoopProperty,
+    shape: LoopShape,
     period: f64,
     easing: String,
 }
 
+/// NERDLAB: what a `loop` or `sequence` drives: a motion property, or the turn
+/// of an `image` or `svg` in degrees about `pivot` (fractions of its box).
+#[derive(Clone, Copy, PartialEq)]
+enum LoopProperty {
+    Motion(MotionProperty),
+    Rotate { pivot: (f32, f32) },
+}
+
+impl LoopProperty {
+    fn parse(value: &str, pivot: &[Bridged]) -> Option<Self> {
+        if value == "rotate" {
+            let pivot = match pivot {
+                [Bridged::Number(x), Bridged::Number(y)] => (x.clamp(-1.0, 2.0) as f32, y.clamp(-1.0, 2.0) as f32),
+                _ => (0.5, 0.5),
+            };
+            return Some(Self::Rotate { pivot });
+        }
+        MotionProperty::parse(value).map(Self::Motion)
+    }
+
+    /// One loop or sequence per property: a later one replaces it.
+    fn same_slot(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Motion(a), Self::Motion(b)) => a == b,
+            (Self::Rotate { .. }, Self::Rotate { .. }) => true,
+            _ => false,
+        }
+    }
+}
+
+/// NERDLAB: `Swing` goes from `from` to `to` and back each period (`loop`);
+/// `Keys` passes its (time 0..1, value) keys in order each period, then starts
+/// over (`sequence`).
+enum LoopShape {
+    Swing { from: f32, to: f32 },
+    Keys(Vec<(f64, f32)>),
+}
+
+impl Loop {
+    /// The value at `now` on the shared clock.
+    fn value(&self, now: f64) -> f32 {
+        let phase = (now % self.period) / self.period;
+        match &self.shape {
+            LoopShape::Swing { from, to } => {
+                let x = if phase < 0.5 { phase * 2.0 } else { 2.0 - phase * 2.0 } as f32;
+                from + (to - from) * ease(&self.easing, x)
+            }
+            LoopShape::Keys(keys) => key_value(keys, phase, &self.easing),
+        }
+    }
+}
+
+fn ease(easing: &str, x: f32) -> f32 {
+    match easing {
+        "linear" => x,
+        "ease-in" => ease_in_cubic(x),
+        "ease-out" => ease_out_cubic(x),
+        "step" => 0.0,
+        _ => ease_in_out_cubic(x),
+    }
+}
+
+/// A sequence's value at `phase` (0..1): eased between the keys around it,
+/// held before the first key and after the last. Keys are in time order.
+fn key_value(keys: &[(f64, f32)], phase: f64, easing: &str) -> f32 {
+    let Some(&(first_t, first)) = keys.first() else {
+        return 0.0;
+    };
+    if phase <= first_t {
+        return first;
+    }
+    for pair in keys.windows(2) {
+        let [(t0, v0), (t1, v1)] = [pair[0], pair[1]];
+        if phase < t1 {
+            let x = if t1 > t0 { ((phase - t0) / (t1 - t0)) as f32 } else { 1.0 };
+            return v0 + (v1 - v0) * ease(easing, x);
+        }
+    }
+    keys[keys.len() - 1].1
+}
+
+/// NERDLAB: the turn a `rotate` loop or sequence gives now: degrees and pivot.
+fn loop_rotation(behavior: &Behavior) -> Option<(f32, (f32, f32))> {
+    behavior.loops.iter().find_map(|l| match l.property {
+        LoopProperty::Rotate { pivot } => Some((l.value(loop_clock_ms()), pivot)),
+        LoopProperty::Motion(_) => None,
+    })
+}
+
+/// A length in pixels, when it is one.
+fn px_length(length: Option<gpui::Length>) -> Option<f32> {
+    match length? {
+        gpui::Length::Definite(gpui::DefiniteLength::Absolute(gpui::AbsoluteLength::Pixels(px))) => Some(f32::from(px)),
+        _ => None,
+    }
+}
+
 /// One clock for every view, so spinners in different mods turn together.
-fn loop_clock_ms() -> f64 {
+pub(crate) fn loop_clock_ms() -> f64 {
     static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
     EPOCH.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
 }
@@ -3465,23 +3604,19 @@ fn apply_loops<'a>(behavior: &'a Behavior, refinement: &mut StyleRefinement, win
         ((step as usize) % list.len(), list.as_slice())
     });
     for l in &behavior.loops {
-        let phase = (now % l.period) / l.period;
-        let x = if phase < 0.5 { phase * 2.0 } else { 2.0 - phase * 2.0 } as f32;
-        let eased = match l.easing.as_str() {
-            "linear" => x,
-            "ease-in" => ease_in_cubic(x),
-            "ease-out" => ease_out_cubic(x),
-            _ => ease_in_out_cubic(x),
+        next = next.min(1000.0 / 30.0);
+        // The turn is drawn by the image or svg itself (see `loop_rotation`).
+        let LoopProperty::Motion(property) = l.property else {
+            continue;
         };
-        let value = l.from + (l.to - l.from) * eased;
-        match l.property {
+        let value = l.value(now);
+        match property {
             MotionProperty::Opacity => refinement.opacity = Some(value.clamp(0.0, 1.0)),
             MotionProperty::Width => refinement.size.width = Some(gpui::px(value).into()),
             MotionProperty::Height => refinement.size.height = Some(gpui::px(value).into()),
             MotionProperty::Left => refinement.inset.left = Some(gpui::px(value).into()),
             MotionProperty::Top => refinement.inset.top = Some(gpui::px(value).into()),
         }
-        next = next.min(1000.0 / 30.0);
     }
     wake_view_after(Duration::from_secs_f64(next.max(1.0) / 1000.0), window, cx);
     text
@@ -4445,4 +4580,48 @@ fn selection_value(source: &str, selection: &TextViewSelection) -> crate::HostVa
         ));
     }
     Object(fields)
+}
+
+// NERDLAB: `loop("rotate")` and `sequence`.
+#[cfg(test)]
+mod loop_tests {
+    use super::*;
+
+    fn keys(easing: &str, keys: &[(f64, f32)]) -> Loop {
+        Loop { property: LoopProperty::Rotate { pivot: (0.5, 0.5) }, shape: LoopShape::Keys(keys.to_vec()), period: 1000.0, easing: easing.into() }
+    }
+
+    #[test]
+    fn a_sequence_goes_one_way_and_starts_over() {
+        let walk = keys("linear", &[(0.0, 0.0), (1.0, 100.0)]);
+        assert_eq!(walk.value(250.0), 25.0);
+        assert_eq!(walk.value(900.0), 90.0);
+        assert_eq!(walk.value(1100.0), 10.0, "the next period starts at the first key again");
+    }
+
+    #[test]
+    fn sequence_keys_hold_outside_and_step_holds_between() {
+        let late = keys("linear", &[(0.4, 10.0), (0.6, 30.0)]);
+        assert_eq!(late.value(100.0), 10.0);
+        assert_eq!(late.value(500.0), 20.0);
+        assert_eq!(late.value(900.0), 30.0);
+        let book = keys("step", &[(0.0, 1.0), (0.5, 2.0), (0.75, 3.0)]);
+        assert_eq!([book.value(0.0), book.value(499.0), book.value(500.0), book.value(800.0)], [1.0, 1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_loop_still_swings_there_and_back() {
+        let swing = Loop { property: LoopProperty::Motion(MotionProperty::Top), shape: LoopShape::Swing { from: 0.0, to: 10.0 }, period: 1000.0, easing: "linear".into() };
+        assert_eq!([swing.value(0.0), swing.value(250.0), swing.value(500.0), swing.value(750.0)], [0.0, 5.0, 10.0, 5.0]);
+    }
+
+    #[test]
+    fn rotate_takes_a_pivot_and_shares_one_slot() {
+        let turn = LoopProperty::parse("rotate", &[Bridged::Number(0.25), Bridged::Number(1.0)]);
+        assert!(matches!(turn, Some(LoopProperty::Rotate { pivot: (0.25, 1.0) })));
+        assert!(matches!(LoopProperty::parse("rotate", &[]), Some(LoopProperty::Rotate { pivot: (0.5, 0.5) })));
+        assert!(turn.unwrap().same_slot(LoopProperty::Rotate { pivot: (0.0, 0.0) }));
+        assert!(!turn.unwrap().same_slot(LoopProperty::Motion(MotionProperty::Opacity)));
+        assert!(LoopProperty::parse("skew", &[]).is_none());
+    }
 }
