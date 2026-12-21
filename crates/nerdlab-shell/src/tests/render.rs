@@ -11444,6 +11444,8 @@ fn rotate_loops_and_sequences_render_and_check_their_policies(cx: &mut TestAppCo
             r#"div()
               .child(image("arm.svg").w(40).h(40).loop("rotate", { from: -20, to: 20, period: 600, pivot: [0.2, 0.9] }))
               .child(svg("spinner.svg").size(16).sequence("rotate", { keys: [[0, 0], [1, 360]], period: 900 }))
+              .child(image("body.svg").w(40).h(60).sequence("scaleY", { keys: [[0, 1], [0.5, 0.85], [1, 1]], pivot: [0.5, 1] }).loop("scaleX", { from: 1, to: 1.1, period: 500 }))
+              .child(svg("star.svg").size(16).loop("scale", { from: 0.5, to: 1.5 }).loop("rotate", { from: 0, to: 90 }))
               .child(div().sequence("opacity", { keys: [[0, 0], [0.5, 1], [1, 0]], easing: "step" }))"#,
         ),
         cx,
@@ -11453,7 +11455,8 @@ fn rotate_loops_and_sequences_render_and_check_their_policies(cx: &mut TestAppCo
     for (body, message) in [
         (r#"div().sequence("opacity", { keys: [] })"#, "needs keys"),
         (r#"div().sequence("opacity", { keys: [[0.5, 1], [0.2, 0]] })"#, "in order"),
-        (r#"div().sequence("skew", { keys: [[0, 1]] })"#, "or rotate"),
+        (r#"div().sequence("skew", { keys: [[0, 1]] })"#, "or scaleY"),
+        (r#"div().loop("scale", { from: 1, to: 2, pivot: "bottom" })"#, "pivot must be"),
         (r#"div().loop("rotate", { from: 0, to: 1, pivot: [1] })"#, "pivot must be"),
         (r#"div().loop("top", { from: 0, to: 1, easing: "step" })"#, "easing must be"),
     ] {

@@ -1257,7 +1257,8 @@ declare module "gpui-kit" {
     /**
      * Swings a property between `from` and `to` and back every `period` ms,
      * forever (a pulse). Runs natively at about 30 fps, only while drawn.
-     * `"rotate"` turns an `image` or `svg` (degrees, clockwise) about `pivot`.
+     * `"rotate"` turns an `image` or `svg` (degrees, clockwise) and `"scale"`,
+     * `"scaleX"`, `"scaleY"` scale it (factors, 1 = as is) about `pivot`.
      */
     loop<Self extends Element>(this: Self, property: import("gpui-shell").LoopProperty, policy: import("gpui-shell").LoopPolicy): Self;
     /**
@@ -22183,8 +22184,13 @@ declare module "gpui-shell" {
     delay?: number;
     easing?: MotionEasing;
   }
-  /** What `loop` and `sequence` drive; `rotate` (degrees) only turns an `image` or `svg`. */
-  export type LoopProperty = MotionProperty | "rotate";
+  /**
+   * What `loop` and `sequence` drive. `rotate` (degrees) and `scale`, `scaleX`,
+   * `scaleY` (factors) only pose an `image` or `svg`; scales multiply and use
+   * the first one's pivot. Give a posed image a width and height; what leaves
+   * its box is cut.
+   */
+  export type LoopProperty = MotionProperty | "rotate" | "scale" | "scaleX" | "scaleY";
   export interface LoopPolicy {
     from: number;
     to: number;
@@ -22192,7 +22198,7 @@ declare module "gpui-shell" {
     period?: number;
     /** Default ease-in-out. */
     easing?: MotionEasing;
-    /** `rotate` only: the point it turns about, as fractions of the box; default [0.5, 0.5]. */
+    /** `rotate` and scales only: the point they turn or scale about, as fractions of the box; default [0.5, 0.5]. */
     pivot?: [number, number];
   }
   export interface SequencePolicy {
@@ -22202,7 +22208,7 @@ declare module "gpui-shell" {
     period?: number;
     /** Between keys; default linear. `step` holds each key's value until the next. */
     easing?: MotionEasing | "step";
-    /** `rotate` only: the point it turns about, as fractions of the box; default [0.5, 0.5]. */
+    /** `rotate` and scales only: the point they turn or scale about, as fractions of the box; default [0.5, 0.5]. */
     pivot?: [number, number];
   }
   export interface SpringPolicy {

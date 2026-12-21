@@ -1792,18 +1792,25 @@ fn materialize_media_component(
                 image = image.with_transformation(gpui::Transformation::rotate(gpui::radians((turn * std::f64::consts::TAU) as f32)));
                 // ~10 fps: a small spinner looks the same, and each step redraws its whole view.
                 wake_view_after(Duration::from_millis(100), window, cx);
-            } else if let Some((degrees, pivot)) = loop_rotation(&behavior) {
-                // NERDLAB: GPUI turns an svg about its centre; the shift moves that to the pivot.
+            } else if let Some(pose) = loop_pose(&behavior) {
+                // NERDLAB: GPUI scales then turns an svg about its centre; the shift moves that to the pivots.
                 let size = (px_length(refinement.size.width), px_length(refinement.size.height));
+                let (sin, cos) = pose.degrees.to_radians().sin_cos();
                 let shift = match size {
                     (Some(w), Some(h)) => {
-                        let (dx, dy) = ((pivot.0 - 0.5) * w, (pivot.1 - 0.5) * h);
-                        let (sin, cos) = degrees.to_radians().sin_cos();
-                        gpui::point(gpui::px(dx - (dx * cos - dy * sin)), gpui::px(dy - (dx * sin + dy * cos)))
+                        // a, b: the scale and turn pivots from the centre; shift = b + R(a - S a - b).
+                        let (ax, ay) = ((pose.scale_pivot.0 - 0.5) * w, (pose.scale_pivot.1 - 0.5) * h);
+                        let (bx, by) = ((pose.turn_pivot.0 - 0.5) * w, (pose.turn_pivot.1 - 0.5) * h);
+                        let (vx, vy) = (ax - pose.scale.0 * ax - bx, ay - pose.scale.1 * ay - by);
+                        gpui::point(gpui::px(bx + vx * cos - vy * sin), gpui::px(by + vx * sin + vy * cos))
                     }
                     _ => gpui::point(gpui::px(0.0), gpui::px(0.0)),
                 };
-                image = image.with_transformation(gpui::Transformation::rotate(gpui::radians(degrees.to_radians())).with_translation(shift));
+                image = image.with_transformation(
+                    gpui::Transformation::rotate(gpui::radians(pose.degrees.to_radians()))
+                        .with_scaling(gpui::size(pose.scale.0, pose.scale.1))
+                        .with_translation(shift),
+                );
             }
             image.into_any_element()
         }
@@ -1814,12 +1821,12 @@ fn materialize_media_component(
             if let gpui::ImageSource::Resource(gpui::Resource::Embedded(path)) = &mut source {
                 *path = crate::AppAssets::cache_key(path);
             }
-            // NERDLAB: a `rotate` loop or sequence shows the picture turned (see `crate::turn`).
-            if let Some((degrees, pivot)) = loop_rotation(&behavior)
+            // NERDLAB: `rotate` and `scale` loops or sequences pose the picture (see `crate::turn`).
+            if let Some(pose) = loop_pose(&behavior)
                 && let gpui::ImageSource::Resource(resource) = &source
             {
                 let size = (px_length(refinement.size.width), px_length(refinement.size.height));
-                source = crate::turn::turned(resource.clone(), degrees, pivot, size);
+                source = crate::turn::turned(resource.clone(), pose, size);
             }
             let mut image = gpui::img(source).id(element_id(id, behavior.key.clone()));
             image.style().refine(&refinement);
@@ -3309,24 +3316,36 @@ struct Loop {
     easing: String,
 }
 
-/// NERDLAB: what a `loop` or `sequence` drives: a motion property, or the turn
-/// of an `image` or `svg` in degrees about `pivot` (fractions of its box).
+/// NERDLAB: what a `loop` or `sequence` drives: a motion property, or the pose
+/// of an `image` or `svg` about `pivot` (fractions of its box): its turn in
+/// degrees, or its scale (a factor) on both axes or one.
 #[derive(Clone, Copy, PartialEq)]
 enum LoopProperty {
     Motion(MotionProperty),
     Rotate { pivot: (f32, f32) },
+    Scale { axes: ScaleAxes, pivot: (f32, f32) },
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ScaleAxes {
+    Both,
+    X,
+    Y,
 }
 
 impl LoopProperty {
     fn parse(value: &str, pivot: &[Bridged]) -> Option<Self> {
-        if value == "rotate" {
-            let pivot = match pivot {
-                [Bridged::Number(x), Bridged::Number(y)] => (x.clamp(-1.0, 2.0) as f32, y.clamp(-1.0, 2.0) as f32),
-                _ => (0.5, 0.5),
-            };
-            return Some(Self::Rotate { pivot });
+        let pivot = match pivot {
+            [Bridged::Number(x), Bridged::Number(y)] => (x.clamp(-1.0, 2.0) as f32, y.clamp(-1.0, 2.0) as f32),
+            _ => (0.5, 0.5),
+        };
+        match value {
+            "rotate" => Some(Self::Rotate { pivot }),
+            "scale" => Some(Self::Scale { axes: ScaleAxes::Both, pivot }),
+            "scaleX" => Some(Self::Scale { axes: ScaleAxes::X, pivot }),
+            "scaleY" => Some(Self::Scale { axes: ScaleAxes::Y, pivot }),
+            _ => MotionProperty::parse(value).map(Self::Motion),
         }
-        MotionProperty::parse(value).map(Self::Motion)
     }
 
     /// One loop or sequence per property: a later one replaces it.
@@ -3334,6 +3353,7 @@ impl LoopProperty {
         match (self, other) {
             (Self::Motion(a), Self::Motion(b)) => a == b,
             (Self::Rotate { .. }, Self::Rotate { .. }) => true,
+            (Self::Scale { axes: a, .. }, Self::Scale { axes: b, .. }) => a == b,
             _ => false,
         }
     }
@@ -3390,12 +3410,36 @@ fn key_value(keys: &[(f64, f32)], phase: f64, easing: &str) -> f32 {
     keys[keys.len() - 1].1
 }
 
-/// NERDLAB: the turn a `rotate` loop or sequence gives now: degrees and pivot.
-fn loop_rotation(behavior: &Behavior) -> Option<(f32, (f32, f32))> {
-    behavior.loops.iter().find_map(|l| match l.property {
-        LoopProperty::Rotate { pivot } => Some((l.value(loop_clock_ms()), pivot)),
-        LoopProperty::Motion(_) => None,
-    })
+/// NERDLAB: the pose `rotate` and `scale` loops or sequences give now, if any.
+/// Scales multiply; they share the pivot of the first one.
+fn loop_pose(behavior: &Behavior) -> Option<crate::turn::Pose> {
+    let now = loop_clock_ms();
+    let mut pose = crate::turn::Pose::default();
+    let (mut posed, mut scaled) = (false, false);
+    for l in &behavior.loops {
+        match l.property {
+            LoopProperty::Rotate { pivot } => {
+                pose.degrees = l.value(now);
+                pose.turn_pivot = pivot;
+            }
+            LoopProperty::Scale { axes, pivot } => {
+                let value = l.value(now).max(0.0);
+                if axes != ScaleAxes::Y {
+                    pose.scale.0 *= value;
+                }
+                if axes != ScaleAxes::X {
+                    pose.scale.1 *= value;
+                }
+                if !scaled {
+                    pose.scale_pivot = pivot;
+                    scaled = true;
+                }
+            }
+            LoopProperty::Motion(_) => continue,
+        }
+        posed = true;
+    }
+    posed.then_some(pose)
 }
 
 /// A length in pixels, when it is one.
@@ -3605,7 +3649,7 @@ fn apply_loops<'a>(behavior: &'a Behavior, refinement: &mut StyleRefinement, win
     });
     for l in &behavior.loops {
         next = next.min(1000.0 / 30.0);
-        // The turn is drawn by the image or svg itself (see `loop_rotation`).
+        // The pose is drawn by the image or svg itself (see `loop_pose`).
         let LoopProperty::Motion(property) = l.property else {
             continue;
         };
@@ -4623,5 +4667,29 @@ mod loop_tests {
         assert!(turn.unwrap().same_slot(LoopProperty::Rotate { pivot: (0.0, 0.0) }));
         assert!(!turn.unwrap().same_slot(LoopProperty::Motion(MotionProperty::Opacity)));
         assert!(LoopProperty::parse("skew", &[]).is_none());
+    }
+
+    #[test]
+    fn scales_multiply_into_one_pose_with_the_turn() {
+        let held = |property: &str, pivot: &[Bridged], value: f32| Loop {
+            property: LoopProperty::parse(property, pivot).unwrap(),
+            shape: LoopShape::Keys(vec![(0.0, value)]),
+            period: 1000.0,
+            easing: "linear".into(),
+        };
+        let mut behavior = Behavior::default();
+        assert!(loop_pose(&behavior).is_none(), "no pose without rotate or scale");
+        behavior.loops.push(held("top", &[], 4.0));
+        assert!(loop_pose(&behavior).is_none());
+        behavior.loops.push(held("scaleY", &[Bridged::Number(0.5), Bridged::Number(1.0)], 0.8));
+        behavior.loops.push(held("scale", &[], 2.0));
+        behavior.loops.push(held("rotate", &[Bridged::Number(0.0), Bridged::Number(0.0)], 30.0));
+        let pose = loop_pose(&behavior).unwrap();
+        assert_eq!(pose.scale, (2.0, 1.6));
+        assert_eq!(pose.scale_pivot, (0.5, 1.0), "the first scale's pivot");
+        assert_eq!((pose.degrees, pose.turn_pivot), (30.0, (0.0, 0.0)));
+        let x = LoopProperty::parse("scaleX", &[]).unwrap();
+        assert!(!x.same_slot(LoopProperty::parse("scaleY", &[]).unwrap()));
+        assert!(x.same_slot(LoopProperty::parse("scaleX", &[Bridged::Number(0.0), Bridged::Number(0.0)]).unwrap()));
     }
 }

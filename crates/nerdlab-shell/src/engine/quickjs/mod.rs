@@ -6131,13 +6131,15 @@ globalThis.__gpui = (() => {
     return this;
   };
 
-  // NERDLAB: "rotate" (degrees, on an image or svg, about `pivot`) and
-  // `sequence` (keys played one way, then again).
+  // NERDLAB: "rotate" (degrees) and "scale", "scaleX", "scaleY" (factors),
+  // on an image or svg about `pivot`, and `sequence` (keys played one way,
+  // then again).
+  const posed = ["rotate", "scale", "scaleX", "scaleY"];
   const loopProperty = (property, method) => {
     property = String(property);
-    if (!["opacity", "width", "height", "left", "top", "rotate"].includes(property)) {
+    if (!["opacity", "width", "height", "left", "top", ...posed].includes(property)) {
       throw new TypeError(
-        method + "(property, policy) supports opacity, width, height, left, top or rotate; got " +
+        method + "(property, policy) supports opacity, width, height, left, top, rotate, scale, scaleX or scaleY; got " +
           JSON.stringify(property),
       );
     }
@@ -6172,7 +6174,7 @@ globalThis.__gpui = (() => {
     }
     const period = loopPeriod(policy, "loop");
     const easing = loopEasing(policy, "loop", false);
-    const pivot = property === "rotate" ? loopPivot(policy, "loop") : [];
+    const pivot = posed.includes(property) ? loopPivot(policy, "loop") : [];
     __apply(this.__id, "loop", [property, policy.from, policy.to, period, easing, ...pivot]);
     return this;
   };

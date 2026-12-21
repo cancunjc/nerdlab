@@ -1321,8 +1321,12 @@ Rules:
   an icon once every 900 ms: a ring spinner, e.g.
   `mods/workspace-chrome/spinner.svg`), or `.loop("opacity", { from:
   0.4, to: 1, period: 1200 })` (also width, height, left, top, and
-  `"rotate"` in degrees on an `image` or `svg`, with `pivot: [x, y]` as
-  fractions of its box; give a turning image a width and height),
+  `"rotate"` in degrees and `"scale"`, `"scaleX"`, `"scaleY"` as factors
+  on an `image` or `svg`, with `pivot: [x, y]` as fractions of its box, e.g.
+  a squash about the feet with `pivot: [0.5, 1]`; give a posed image a width
+  and height, and what leaves its box is cut; a posed `image` is redrawn on
+  the CPU per degree and 1/200 of scale and cached, so pose a few layers, not
+  dozens at once),
   `.sequence("rotate", { keys: [[0, 0], [0.8, 360], [1, 360]], period:
   1500 })` (passes `[time 0..1, value]` keys one way, then starts over;
   `easing: "step"` jumps key to key, a flip-book), and
