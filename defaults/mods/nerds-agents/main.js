@@ -2229,14 +2229,14 @@ export default class Agents extends View {
       const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + Math.round(sheetH - 11 * ((P * 1.75) / 116)) + 4 + Math.round(P * 0.45); // NERDLAB: the desk's front reaches below the box to hold the sheet (11 canvas units of it are inside), + shadow and room
       return { sc, P, pw, cw, ch, tk, sheetH, cols: Math.max(1, Math.floor((sz.width - 8) / cw)), rows: Math.max(1, Math.floor((sz.height - fieldTop - 4) / ch)) };
     };
-    // NERDLAB: desks grow to fill the panel: the biggest size at which everyone fits, twice the usual one at most.
-    const scales = [2, 1.85, 1.7, 1.55, 1.4, 1.3, 1.2, 1.1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
+    // NERDLAB: desks grow to fill the panel: the biggest size at which everyone fits, half again the usual one at most.
+    const scales = [1.55, 1.4, 1.3, 1.2, 1.1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
     const P0 = scales.map((s) => plan(s));
     const pick = P0.find((p) => p.cols * p.rows >= nAgents && p.cw <= sz.width - 8) ?? P0.find((p) => p.cols * p.rows >= nAgents) ?? P0[P0.length - 1];
     const S = pick.sc, PET = pick.P, petW = pick.pw, cellW = pick.cw, cellH = pick.ch, sheetH = pick.sheetH, tk = pick.tk;
-    // NERDLAB: a desk takes its column's width (up to half again its character's), not just the minimum cell: names fit.
+    // NERDLAB: a desk takes its column's width, not just the minimum cell: up to half again its character's, or 112 px for the name: names fit.
     const colW = sz.width / pick.cols;
-    const deskSpan = Math.round(Math.max(petW + 22, cellW - 2, Math.min(colW - 8, petW * 1.5)));
+    const deskSpan = Math.round(Math.max(petW + 22, cellW - 2, Math.min(colW - 8, Math.max(petW * 1.5, 112))));
     const kk = (v) => Math.round(v * S);
     const endDrag = (cx) => {
       const d = this.drag;
