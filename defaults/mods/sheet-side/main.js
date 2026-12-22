@@ -145,7 +145,7 @@ export default class SheetSide extends View {
               () => run("mod.open", { name: "nerdlab-resources" })))
             .child(this.button(t, "sheet-automations", "clock", "Automations: scheduled prompts",
               () => run("mod.open", { name: "nerdlab-automations" })))
-            .child(this.button(t, "sheet-sessions", "mods/nerdlab-sessions/history.svg", "Recent sessions",
+            .child(this.button(t, "sheet-sessions", "mods/nerdlab-sessions/history.svg", "Recent spaces",
               () => run("mod.open", { name: "nerdlab-sessions" }))))
           .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new")))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
