@@ -2168,17 +2168,22 @@ export default class Agents extends View {
     const resItems = resShared && typeof resShared === "object" && resShared.items && typeof resShared.items === "object" ? resShared.items : {};
     const paneBy = new Map(panes().map((p) => [p.pane, p]));
     const withMeta = sleepers.length > 0 || list.some((a) => { const c = contextOf.get(a.address); return c && modelOf(c); }); // NERDLAB: the sheet's model line
-    // NERDLAB: the sheet taped to each desk's front (px): border and padding, the space, the name, then model · effort.
-    const sheetH = withMeta ? 45 : 33;
     const plan = (sc) => {
+      // NERDLAB: the sheet taped to each desk's front (px): border and padding, the space, the name, then model · effort.
+      // Its text grows with a big desk, but less than the desk, so long names get more room.
+      const tk = Math.max(1, Math.min(1.25, sc)), sheetH = Math.round((withMeta ? 45 : 33) * tk);
       // NERDLAB: + headroom: the seated character is drawn 1.75x and its head reaches ~0.44 P above its box, over the row above's labels.
       const P = Math.round(46 * sc), pw = duckWidth(P), cw = Math.max(pw + Math.round(24 * sc), 76), ch = Math.round(P * 1.23) + Math.round(sheetH - 11 * ((P * 1.75) / 116)) + 4 + Math.round(P * 0.45); // NERDLAB: the desk's front reaches below the box to hold the sheet (11 canvas units of it are inside), + shadow and room
-      return { sc, P, pw, cw, ch, cols: Math.max(1, Math.floor((sz.width - 8) / cw)), rows: Math.max(1, Math.floor((sz.height - fieldTop - 4) / ch)) };
+      return { sc, P, pw, cw, ch, tk, sheetH, cols: Math.max(1, Math.floor((sz.width - 8) / cw)), rows: Math.max(1, Math.floor((sz.height - fieldTop - 4) / ch)) };
     };
-    const scales = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
+    // NERDLAB: desks grow to fill the panel: the biggest size at which everyone fits, twice the usual one at most.
+    const scales = [2, 1.85, 1.7, 1.55, 1.4, 1.3, 1.2, 1.1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42];
     const P0 = scales.map((s) => plan(s));
-    const pick = P0.find((p) => p.cols * p.rows >= nAgents) ?? P0[P0.length - 1];
-    const S = pick.sc, PET = pick.P, petW = pick.pw, cellW = pick.cw, cellH = pick.ch;
+    const pick = P0.find((p) => p.cols * p.rows >= nAgents && p.cw <= sz.width - 8) ?? P0.find((p) => p.cols * p.rows >= nAgents) ?? P0[P0.length - 1];
+    const S = pick.sc, PET = pick.P, petW = pick.pw, cellW = pick.cw, cellH = pick.ch, sheetH = pick.sheetH, tk = pick.tk;
+    // NERDLAB: a desk takes its column's width (up to half again its character's), not just the minimum cell: names fit.
+    const colW = sz.width / pick.cols;
+    const deskSpan = Math.round(Math.max(petW + 22, cellW - 2, Math.min(colW - 8, petW * 1.5)));
     const kk = (v) => Math.round(v * S);
     const endDrag = (cx) => {
       const d = this.drag;
@@ -2269,7 +2274,7 @@ export default class Agents extends View {
       const [dl, dt] = deskAt[i];
       seated.forEach((o, j) => {
         const [ol, ot] = deskAt[j];
-        if (j !== i && o.status !== "done" && this.out?.addr !== o.address && Math.abs(ot - dt) < cellH / 2 && Math.abs(ol - dl) < cellW * 1.6) cheerLook.set(o.address, ol < dl ? "look-r" : "look-l");
+        if (j !== i && o.status !== "done" && this.out?.addr !== o.address && Math.abs(ot - dt) < cellH / 2 && Math.abs(ol - dl) < colW * 1.5) cheerLook.set(o.address, ol < dl ? "look-r" : "look-l");
       });
     });
     // NERDLAB: lamps on and screens lighting faces from dusk; a break goes to the cooler; a snoozing desk is the kitten's bed.
@@ -2294,12 +2299,12 @@ export default class Agents extends View {
         const sleptFor = duration(Math.max(0, now - (r.sleptAt ?? now)));
         const sPaper = "#e6ddca";
         const sheet = v_flex().size_full().border(1).border_color(INK).bg(sPaper).px(4).pt(3).pb(3).gap(1).font_family("Comic Sans MS").text_color("#5c4b3b")
-          .child(h_flex().h(11).flex_none().items_center().text_size(8.5).font_bold()
+          .child(h_flex().h(11 * tk).flex_none().items_center().text_size(8.5 * tk).font_bold()
             .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(sSpace.toUpperCase())))
-          .child(h_flex().h(13).flex_none().items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(sName)))
-          .when(withMeta, (el) => el.child(h_flex().h(11).flex_none().items_center().text_size(8.5)
+          .child(h_flex().h(13 * tk).flex_none().items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5 * tk).child(sName)))
+          .when(withMeta, (el) => el.child(h_flex().h(11 * tk).flex_none().items_center().text_size(8.5 * tk)
             .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(`sleeping · ${sleptFor}`))));
-        const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), lamp: evening, laptop: true, span: Math.max(petW + 22, cellW - 2), sheet, sheetH });
+        const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), lamp: evening, laptop: true, span: deskSpan, sheet, sheetH });
         const below = Math.round(sheetH - 9.8 * deskK);
         const zs = [0, 1, 2].map((i) => div().absolute().left(Math.round(petW * 0.64) + i * Math.max(4, kk(5))).top(-Math.round(PET * (0.15 + i * 0.08))).text_size(Math.max(7, Math.round(PET * (0.14 + i * 0.04)))).font_family("Comic Sans MS").font_bold().text_color(th().ansi15).child("z")
           .loop("opacity", { from: 0.25, to: 0.95, period: 1500 + i * 450, easing: "ease-in-out" }));
@@ -2361,10 +2366,10 @@ export default class Agents extends View {
       const hinted = this.hint?.addr === a.address;
       const [paper, ink] = hinted ? ["#cba6f7", "#1e1233"] : cl ? [cl.kind === "file" ? "#ff5370" : "#f9b84a", "#2a0f16"] : a.focused || (q && hitOf(a)) ? [shared("nerds.style")?.scene === "kawaii" ? "#FFD966" : th().ansi3, INK] : hot ? ["#f6b3c2", "#2a0f16"] : isUrge ? ["#fab387", INK] : isSnooze ? ["#cfc6b4", "#5c4b3b"] : ["#fdf3dc", INK];
       const sheet = v_flex().size_full().border(1).border_color(INK).bg(paper).px(4).pt(3).pb(3).gap(1).font_family("Comic Sans MS").text_color(ink)
-        .child(h_flex().h(11).flex_none().items_center().text_size(8.5).font_bold()
+        .child(h_flex().h(11 * tk).flex_none().items_center().text_size(8.5 * tk).font_bold()
           .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(space.toUpperCase())))
-        .child(h_flex().h(13).flex_none().items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5).child(named)))
-        .when(withMeta, (el) => el.child(h_flex().h(11).flex_none().items_center().text_size(8.5)
+        .child(h_flex().h(13 * tk).flex_none().items_center().child(div().flex_1().min_w(0).truncate().font_bold().text_size(10.5 * tk).child(named)))
+        .when(withMeta, (el) => el.child(h_flex().h(11 * tk).flex_none().items_center().text_size(8.5 * tk)
           .child(div().flex_1().min_w(0).truncate().text_color("#5c4b3b").child(modelTxt || "no model info"))));
       // The character sits on a paper chair behind a paper desk (the laptop is part of the character), centred in its box.
       const ctr = petW / 2;
@@ -2389,7 +2394,7 @@ export default class Agents extends View {
         evening ? "night" : null, ...(isSnooze || isUrge ? [] : [cheerLook.get(a.address) ?? null, cheerLook.has(a.address) ? "clap" : null])].filter(Boolean);
       if (!this.sleepyDesk && (isSnooze || isUrge) && !out) this.sleepyDesk = { addr: a.address, x: left + petW / 2 };
       // NERDLAB: the desk in its space's color (as nerds-spaces frames that space), as wide as the cell, with the sheet on its front.
-      const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), lamp: evening, laptop: Boolean(out), span: Math.max(petW + 22, cellW - 2), sheet, sheetH });
+      const furniture = castFurniture(PET, petW, { color: spaceColor(a.space, t), lamp: evening, laptop: Boolean(out), span: deskSpan, sheet, sheetH });
       // The box ends at the desk's feet (the desk's bottom, canvas y 110, lands at ~1.23 of the figure's height): no empty floor below it.
       const below = Math.round(sheetH - 9.8 * deskK); // NERDLAB: how far the front (and its shadow) reaches below the box
       const seat = div().relative().w(petW).h(Math.round(PET * 1.23))
