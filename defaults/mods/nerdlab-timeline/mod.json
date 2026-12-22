@@ -1,0 +1,4 @@
+{ "place": "none", "title": "Timeline",
+  "overlay": { "kind": "window", "width": 430, "height": 600 },
+  "palette": [{ "title": "Timeline of this conversation", "command": "mod.open", "args": { "name": "nerdlab-timeline" },
+    "words": "timeline history messages prompts jump claude linea de tiempo mensajes historial" }] }

@@ -337,6 +337,7 @@ fn build_herdr_stub(state: Rc<RefCell<StubState>>) -> HostModule {
         ("exec", json!({ "code": 0, "stdout": "ok\n", "stderr": "" })),
         ("hc", json!({ "code": 0, "stdout": "0.1.22\n", "stderr": "" })),
         ("readTextFile", json!("{}")),
+        ("readFileLines", Value::Null), // NERDLAB
         ("writeTextFile", Value::Null),
         ("knownAgents", json!([])),
         ("pickFolder", Value::Null),

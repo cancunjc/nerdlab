@@ -36,6 +36,8 @@ pub struct TextRow {
 pub struct TextCell {
     pub text: String,
     pub wide: bool,
+    /// Drawn faint (SGR 2): e.g. an agent's suggested text, not typed by anyone.
+    pub dim: bool, // NERDLAB
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -1440,9 +1442,13 @@ impl Vt {
             if matches!(width, GHOSTTY_CELL_WIDE_SPACER_HEAD | GHOSTTY_CELL_WIDE_SPACER_TAIL) {
                 continue;
             }
+            // NERDLAB: faint, for terminalRows.
+            let mut style = GhosttyStyle { size: std::mem::size_of::<GhosttyStyle>(), ..Default::default() };
+            let dim = unsafe { ghostty_grid_ref_style(&reference, &mut style) } == GHOSTTY_SUCCESS && style.faint;
             cells.push(TextCell {
                 text: cell_grapheme(&reference),
                 wide: width == GHOSTTY_CELL_WIDE_WIDE,
+                dim,
             });
         }
         Some(TextRow { cells, wrapped })
@@ -2211,6 +2217,11 @@ mod tests {
         assert_eq!(cells(tail), [("界".into(), true), ("!".into(), false), ("".into(), false), ("".into(), false)]);
         assert!(vt.text_rows(3, 1).rows.is_empty());
         assert!(vt.text_rows(0, 0).rows.is_empty());
+
+        // NERDLAB: faint cells say so.
+        let mut faint = Vt::new(4, 2);
+        faint.write(b"a\x1b[2mb\x1b[0mc");
+        assert_eq!(faint.text_rows(0, 1).rows[0].cells.iter().map(|c| c.dim).collect::<Vec<_>>(), [false, true, false, false]);
 
         vt.write(b"\x1b[?1049h\x1b[Halt");
         let alt = vt.text_rows(0, 1);

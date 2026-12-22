@@ -27,6 +27,11 @@ export function checking(): boolean;
 /** Reads UTF-8 text (up to 1 MiB), or null if absent. Runs off the UI thread.
  *  `on`: from that machine (a space's `machine`). */
 export function readTextFile(path: string, options?: { on?: string | null }): Promise<string | null>;
+/** Whole lines of a growing file on this machine (a log, JSON lines) from byte `from`, about
+ *  1 MiB of it at a time: pass `next` back to get what came after. With `containing`, only the
+ *  lines holding one of those strings. A last line without its newline waits. `next` is 0 when
+ *  the file got shorter than `from` (it was replaced: start over). null if absent. */
+export function readFileLines(path: string, from: number, options?: { containing?: string[] }): Promise<{ text: string; next: number; size: number } | null>;
 /** Writes UTF-8 text only if it still matches expected (null creates a new file).
  * Rejects on a stale snapshot; existing files are replaced atomically. */
 export function writeTextFile(path: string, text: string, expected: string | null): Promise<null>;
@@ -273,10 +278,11 @@ export function terminals(): (Record<string, any> & TerminalSelectionState)[];
  *  from and count are nonnegative whole numbers. Row numbers match TerminalCell.
  *  total includes the active screen. wrapped means the row wraps onto the next.
  *  Empty cells have text ""; wide graphemes occupy two columns. Wide-character spacer
- *  cells are omitted. Reads do not subscribe to output. */
+ *  cells are omitted. `dim`: drawn faint, as an agent's suggested text is.
+ *  Reads do not subscribe to output. */
 export function terminalRows(terminal: string, from: number, count: number): {
   total: number;
-  rows: { cells: { text: string; wide: boolean }[]; wrapped: boolean }[];
+  rows: { cells: { text: string; wide: boolean; dim: boolean }[]; wrapped: boolean }[];
 } | null;
 
 /** Zero-based cells. Rows count from the oldest retained history through the active screen.

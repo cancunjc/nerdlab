@@ -2628,7 +2628,7 @@ export default class Probe extends View {
             crate::mods::shared("probe.rows").unwrap()
         };
         let rows = read(cx);
-        assert_eq!(rows["rows"][0]["cells"][0], json!({"text": "界", "wide": true}));
+        assert_eq!(rows["rows"][0]["cells"][0], json!({"text": "界", "wide": true, "dim": false}));
         assert_eq!(rows["rows"][0]["wrapped"], false);
         assert!(rows["total"].as_u64().unwrap() >= 61);
         command(cx, "validate");

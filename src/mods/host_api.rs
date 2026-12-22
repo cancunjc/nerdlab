@@ -33,6 +33,21 @@ pub(super) fn module(inst: Instance, copy: u64) -> HostModule {
                 Ok(text.map(HostValue::from).unwrap_or(HostValue::Null))
             })
         })
+        // NERDLAB: follow a growing file without reading it all again (conversations).
+        .async_function("readFileLines", |a| {
+            let path = a.string(0)?.to_owned();
+            let from = match a.get(1) { Some(HostValue::Number(n)) if *n >= 0.0 => *n as u64, _ => return Err(HostError::new("from must be a byte offset")) };
+            let containing = strings(a.get(2).and_then(|o| o.get("containing")));
+            let (tx, rx) = async_channel::bounded(1);
+            std::thread::spawn(move || {
+                let read = crate::wsl::host_path_if_active(std::path::Path::new(&path)).and_then(|p| crate::mod_files::read_lines(&p, from, &containing));
+                let _ = tx.send_blocking(read);
+            });
+            Ok(async move {
+                let lines = rx.recv().await.map_err(|e| HostError::new(e.to_string()))?.map_err(HostError::new)?;
+                Ok(lines.map_or(HostValue::Null, |l| to_host(&json!({ "text": l.text, "next": l.next, "size": l.size }))))
+            })
+        })
         .async_function("writeTextFile", |a| {
             let expected = a.get(2).and_then(|v| match v { HostValue::Str(s) => Some(s.clone()), _ => None });
             let path = a.string(0)?.to_owned();

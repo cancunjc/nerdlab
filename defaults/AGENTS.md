@@ -218,6 +218,11 @@ or Codex on a schedule while the app is open, in shared
 id in the `nerdlab.account` label). Those folders link to `~/.claude`: never
 delete one recursively.
 
+Four more, for Claude Code on this computer. Timeline (`nerdlab-timeline`, the
+button in a Claude pane's header): the person's messages with each one's time,
+changed files and commands; a click shows that message in the terminal (not one
+from before a compaction, and not with a draft typed or a dialog open).
+
 The same tools have buttons in the window: Resources, Recent spaces and
 Automations (and Claude accounts in Nerds) beside the Spaces heading. Spaces
 save themselves: while open, each one's tabs, splits, folders and Claude Code
