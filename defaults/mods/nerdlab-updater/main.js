@@ -107,7 +107,8 @@ async function download(url, dest, timeout = 600) {
 // NerdLab-setup.exe put it here, else nerdlab.exe) and its signed manifest.
 async function fetchLatest(info) {
   const api = await apiUrl();
-  const r = await fetch(`${api}${api.includes("?") ? "&" : "?"}per_page=30`);
+  // GitHub answers 403 to a request without a User-Agent, and fetch sends none of its own.
+  const r = await fetch(`${api}${api.includes("?") ? "&" : "?"}per_page=30`, { headers: { "User-Agent": "NerdLab" } });
   if (!r.ok) throw new Error(`Update server answered ${r.status}`);
   const releases = await r.json();
   if (!Array.isArray(releases)) throw new Error("Update server: unexpected response");

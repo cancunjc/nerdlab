@@ -175,11 +175,9 @@ if ($env:GITHUB_PAT) {
     if ($rel) {
         foreach ($f in $assets) {
             $path = Join-Path $repo "dist\$f"
-            $wc = New-Object System.Net.WebClient
-            $wc.Headers.Add('Authorization', "Bearer $($env:GITHUB_PAT)")
-            $wc.Headers.Add('User-Agent', 'nerdlab-release')
-            $wc.Headers.Add('Content-Type', 'application/octet-stream')
-            $null = $wc.UploadFile("https://uploads.github.com/repos/$repoSlug/releases/$($rel.id)/assets?name=$f", 'POST', $path)
+            # The raw bytes: WebClient.UploadFile wraps the file in a multipart form, which GitHub stores as is.
+            $null = Invoke-RestMethod -Method Post -Uri "https://uploads.github.com/repos/$repoSlug/releases/$($rel.id)/assets?name=$f" `
+                -Headers $headers -ContentType 'application/octet-stream' -InFile $path
         }
         Write-Host "Release uploaded with $($assets.Count) assets."
     }
