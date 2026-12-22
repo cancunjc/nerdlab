@@ -54,8 +54,11 @@ const cross = (c, size) => {
 // Status marks, drawn in 2px pixels so they read at a glance.
 // A pixel ring: eight 4px cells around a 12px square, a bright head and a fading tail.
 const RING = [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2], [0, 1]];
-const spinner = (c, f) => div().relative().flex_none().size(14)
-  .children(RING.map(([x, y], i) => div().absolute().left(x * 5).top(y * 5).size(4).bg(c).opacity([1, 0.8, 0.55, 0.35, 0.2, 0.12, 0.12, 0.12][(f - i + 8) % 8])));
+// NERDLAB: turned by the app's animation clock (each cell steps through the tail), not by a timer that renders the mod.
+const TAIL = [1, 0.8, 0.55, 0.35, 0.2, 0.12, 0.12, 0.12];
+const spinner = (c) => div().relative().flex_none().size(14)
+  .children(RING.map(([x, y], i) => div().absolute().left(x * 5).top(y * 5).size(4).bg(c)
+    .sequence("opacity", { keys: TAIL.map((_, f) => [f / 8, TAIL[(f - i + 8) % 8]]), period: 1000, easing: "step" })));
 const tick = (c) => div().relative().flex_none().w(10).h(10)
   .children([[0, 6], [2, 8], [4, 6], [6, 4], [8, 2]].map(([x, y]) => div().absolute().left(x).top(y - 2).w(2).h(4).bg(c)));
 const bang = (c) => div().relative().flex_none().w(4).h(10)
@@ -66,9 +69,6 @@ const plus = (c) => div().relative().flex_none().w(10).h(10)
 export default class Tabs extends View {
   init(_props, cx) {
     this.drag = null; this.widths = {};
-    this.frame = 0; this.spin = false;
-    // NERDLAB: no spinner frames while the window is minimized or hidden.
-    cx.timer.every(110, (cx) => { if (this.spin && window()?.visible !== false) { this.frame = (this.frame + 1) % 8; cx.notify(); } });
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
@@ -188,7 +188,6 @@ export default class Tabs extends View {
     };
     const active = shown.findIndex(tab => tab.active);
     const selected = shown[active]?.id;
-    this.spin = shown.some(tab => tab.status === "working");
     if (selected !== this.selected || active !== this.selectedIndex) {
       this.selected = selected;
       this.selectedIndex = active;
@@ -226,7 +225,7 @@ export default class Tabs extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(c.active ? t.accent : t.muted) : image(program.icon).size(14)))
         .child(div().max_w(170).truncate().font_family(MONO).font_bold().text_size(11).text_color(c.active ? t.foreground : t.muted).child(c.zoomed ? `${name} Z` : name))
-        .when(c.status === "working", el => el.child(spinner(t.working, this.frame)))
+        .when(c.status === "working", el => el.child(spinner(t.working)))
         .when(c.status === "blocked", el => el.child(bang(t.blocked)))
         .when(c.status === "done", el => el.child(tick(t.done)))
         .when(c.active, el => el.child(div().id(`close-${c.id}`).flex_none().relative().w(8).h(8).cursor_pointer().on_mouse_down("left", stop)

@@ -22,8 +22,11 @@ const box = (frame, fill, shadow) => [
 ];
 
 const RING = [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2], [0, 1]];
-const spinner = (c, f) => div().relative().flex_none().size(12)
-  .children(RING.map(([x, y], i) => div().absolute().left(x * 4).top(y * 4).size(3).bg(c).opacity([1, 0.8, 0.55, 0.35, 0.2, 0.12, 0.12, 0.12][(f - i + 8) % 8])));
+// NERDLAB: turned by the app's animation clock (each cell steps through the tail), not by a timer that renders the mod.
+const TAIL = [1, 0.8, 0.55, 0.35, 0.2, 0.12, 0.12, 0.12];
+const spinner = (c) => div().relative().flex_none().size(12)
+  .children(RING.map(([x, y], i) => div().absolute().left(x * 4).top(y * 4).size(3).bg(c)
+    .sequence("opacity", { keys: TAIL.map((_, f) => [f / 8, TAIL[(f - i + 8) % 8]]), period: 1000, easing: "step" })));
 const bang = (c) => div().relative().flex_none().w(4).h(10)
   .children([div().absolute().left(1).top(0).w(2).h(6).bg(c), div().absolute().left(1).top(8).w(2).h(2).bg(c)]);
 const tick = (c) => div().relative().flex_none().w(10).h(10)
@@ -53,17 +56,8 @@ export default class CompanyPane extends View {
   init(_props, cx) {
     this.hovered = false;
     this.editing = null;
-    this.frame = 0;
     this.file = `${appHome()}/nerds-names.json`;
     if (!shared("nerds.cast")) cx.spawn(async () => { await loadCast(); }); // Nerds
-    cx.timer.every(110, (cx) => {
-      const p = this.me();
-      // NERDLAB: no animation frames while the window is minimized or hidden.
-      if (p?.status === "working" && window()?.visible !== false) {
-        this.frame = (this.frame + 1) % 8;
-        cx.notify();
-      }
-    });
     cx.spawn(async (cx) => {
       if (shared("nerds.names")) return;
       const raw = await readTextFile(this.file).catch(() => null);
@@ -147,7 +141,7 @@ export default class CompanyPane extends View {
       : null;
     const working = t.working ?? th().ansi4;
     // Typing breathes and needs-you blinks, like the spaces' dots.
-    const status = st === "working" ? chip("typing", working, spinner(working, this.frame)).loop("opacity", { from: 0.6, to: 1, period: 1800, easing: "ease-in-out" })
+    const status = st === "working" ? chip("typing", working, spinner(working)).loop("opacity", { from: 0.6, to: 1, period: 1800, easing: "ease-in-out" })
       : st === "blocked" ? chip("needs you", t.blocked ?? "#e8744f", bang(t.blocked ?? "#e8744f")).loop("opacity", { from: 0.4, to: 1, period: 800, easing: "ease-in-out" })
       : st === "done" ? chip("shipped", t.done ?? "#8ec07c", tick(t.done ?? "#8ec07c"))
       : species ? chip("on break", t.dim ?? "#9a8f86") : null;

@@ -13,7 +13,7 @@ const MONO = "JetBrains Mono, Menlo, monospace";
 const BARS_KEY = "nerds.spectrum";
 const HIDDEN_KEY = "nerds.musicbox.hidden";
 const NOTIFY_KEY = "nerds.musicbox.notifyTrack";
-const FRAME_MS = 40;
+const FRAME_MS = 1000 / 12; // the app's animation rate: this timer runs on the same ticks
 const STATUS_MS = 250;
 const BAR_COLORS = { get 0() { return th().ansi4; }, get 1() { return th().ansi3; }, get 2() { return th().ansi1; } };
 // Wide: Spotify with art/controls or just bars. Rail: compact cover + play/pause or just bars.
@@ -189,6 +189,8 @@ export default class MusicBoxSidebar extends View {
       this.lastHeightCheck = Date.now();
       this.syncHeight();
     }
+    // Drawn on the tick after they're read, in the same frame as the animations.
+    if (this.barsFresh) { this.barsFresh = false; cx.notify(); }
     if (!this.readingBars) {
       this.readingBars = true;
       cx.spawn(async (cx) => {
@@ -199,7 +201,7 @@ export default class MusicBoxSidebar extends View {
             const bars = lastJson(text);
             if (Array.isArray(bars)) {
               this.bars = bars;
-              cx.notify();
+              this.barsFresh = true;
             }
           }
         } finally {

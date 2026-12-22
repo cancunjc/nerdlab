@@ -684,7 +684,11 @@ fn schedule<'js>(
         .clone()
         .spawn(async move {
             loop {
-                host.background.timer(delay).await;
+                // NERDLAB: on the animations' ticks when it's as fast as them.
+                match repeat {
+                    Repeat::Once => host.background.timer(delay).await,
+                    Repeat::Forever => crate::materialize::timer_wait(delay, &mut host.app.clone()).await,
+                }
 
                 let Readiness::Ready(owner) = ticking.readiness() else {
                     break;

@@ -48,7 +48,7 @@ async function ensureMusicHotkey(cx) {
 // MUSICBOX: spectrum bars of what Windows is playing. spectrum.py listens to the default output (WASAPI loopback) and
 // writes the bars to a file while its deadline keeps moving: turning the bars off or closing the app ends it.
 const SPECTRUM_KEY = "nerds.spectrum";
-const SPECTRUM_FRAME_MS = 40;
+const SPECTRUM_FRAME_MS = 1000 / 12; // the app's animation rate
 const SPECTRUM_BAR_H = 14;
 const SPOTIFY_STATUS_MS = 250;
 const SPOTIFY_FRESH_MS = 6000;
@@ -222,9 +222,11 @@ export default class WorkspaceStatus extends View {
           this.barsText = text;
           const bars = lastJson(text);
           if (Array.isArray(bars)) {
+            const first = !this.bars;
             this.bars = bars;
             if (bars.some((v) => Number(v) > 2)) this.lastSoundAt = Date.now();
-            cx.notify();
+            // With a track on, the chip shows its title instead of the bars: nothing to draw.
+            if (first || !this.liveSpotify()) cx.notify();
           }
         }
       } finally {

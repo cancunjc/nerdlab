@@ -1790,8 +1790,8 @@ fn materialize_media_component(
             if let Some(ms) = behavior.spin {
                 let turn = (loop_clock_ms() % ms) / ms;
                 image = image.with_transformation(gpui::Transformation::rotate(gpui::radians((turn * std::f64::consts::TAU) as f32)));
-                // ~10 fps: a small spinner looks the same, and each step redraws its whole view.
-                wake_view_after(Duration::from_millis(100), window, cx);
+                // Each step redraws its whole view.
+                wake_view_at(tick_after(loop_clock_ms()), window, cx);
             } else if let Some(pose) = loop_pose(&behavior) {
                 // NERDLAB: GPUI scales then turns an svg about its centre; the shift moves that to the pivots.
                 let size = (px_length(refinement.size.width), px_length(refinement.size.height));
@@ -3307,7 +3307,7 @@ pub(in crate::materialize) fn resolve_ops(
 
 // HERDR: looping animation, run here and never in the script. A view with a
 // loop asks to be drawn again when its next value is due (the next frame of
-// `frames`, ~30 fps for `loop`), so a spinner costs one native redraw of its
+// `frames`, the next visible change of a `loop`; see [`tick_after`]), so a spinner costs one native redraw of its
 // view per step and nothing while the view isn't drawn.
 struct Loop {
     property: LoopProperty,
@@ -3378,6 +3378,123 @@ impl Loop {
             }
             LoopShape::Keys(keys) => key_value(keys, phase, &self.easing),
         }
+    }
+
+    /// NERDLAB: when it next looks different from how it does at `now`: the
+    /// first tick whose value differs enough to be seen, at most
+    /// [`QUIET_TICKS`] away. A flip-book waits for its next step and a slow
+    /// drift for its next half pixel.
+    fn next_change(&self, now: f64) -> f64 {
+        let seen = |t| match self.property {
+            LoopProperty::Motion(MotionProperty::Opacity) => self.value(t).clamp(0.0, 1.0),
+            LoopProperty::Scale { .. } => self.value(t).max(0.0),
+            _ => self.value(t),
+        };
+        let least = match self.property {
+            LoopProperty::Motion(MotionProperty::Opacity) => 0.05,
+            LoopProperty::Scale { .. } => 0.01,
+            LoopProperty::Motion(_) | LoopProperty::Rotate { .. } => 0.5,
+        };
+        let (shown, first) = (seen(now), tick_after(now));
+        (0..QUIET_TICKS)
+            .map(|i| first + f64::from(i) * TICK_MS)
+            .find(|t| (seen(*t + 1.0) - shown).abs() >= least) // drawn a hair after the tick
+            .unwrap_or(first + f64::from(QUIET_TICKS - 1) * TICK_MS)
+    }
+}
+
+/// NERDLAB: animations are drawn at 12 fps, all on the same ticks of the shared
+/// clock: any view that changes draws the whole window again, so views waking
+/// each at its own moment cost a window frame each.
+const TICK_MS: f64 = 1000.0 / 12.0;
+/// The longest a loop that isn't visibly changing sleeps, in ticks.
+const QUIET_TICKS: u32 = 12;
+
+/// The first tick after `now`.
+fn tick_after(now: f64) -> f64 {
+    ((now / TICK_MS).floor() + 1.0) * TICK_MS
+}
+
+/// What waits for the coming ticks: views to draw again (each for one tick)
+/// and mod timers. One system timer per tick wakes them all: timers of their
+/// own end up to 15 ms apart on Windows, a window frame each.
+#[derive(Default)]
+struct Ticks {
+    views: std::collections::HashMap<gpui::EntityId, i64>,
+    timers: std::collections::HashMap<i64, Vec<async_channel::Sender<()>>>,
+}
+
+thread_local! {
+    static TICKS: RefCell<Ticks> = RefCell::new(Ticks::default());
+}
+
+/// Waits for `tick` and wakes what waits for it.
+async fn run_tick(tick: i64, cx: &mut gpui::AsyncApp) {
+    // A hair late, so the clock is past the tick.
+    let wait = (tick as f64 * TICK_MS - loop_clock_ms()).max(0.0) + 1.0;
+    cx.background_executor().timer(Duration::from_secs_f64(wait / 1000.0)).await;
+    let (views, timers) = TICKS.with(|ticks| {
+        let mut ticks = ticks.borrow_mut();
+        let timers = ticks.timers.remove(&tick).unwrap_or_default();
+        let views: Vec<_> = ticks.views.iter().filter(|(_, at)| **at == tick).map(|(view, _)| *view).collect();
+        ticks.views.retain(|_, at| *at != tick);
+        (views, timers)
+    });
+    cx.update(|cx| views.into_iter().for_each(|view| cx.notify(view)));
+    for timer in timers {
+        let _ = timer.try_send(());
+    }
+}
+
+/// The tick a repeating timer of `delay` waits for, if it's as fast as the
+/// animations (1000 / 12 ms): the nearest to when it's due, as a callback runs
+/// a little after its tick.
+fn timer_tick(delay: Duration, now: f64) -> Option<i64> {
+    let ms = delay.as_secs_f64() * 1000.0;
+    let next = (now / TICK_MS).floor() as i64 + 1;
+    ((ms - TICK_MS).abs() <= 0.5).then(|| (((now + ms) / TICK_MS).round() as i64).max(next))
+}
+
+/// Waits out `delay` for a repeating timer. One as fast as the animations
+/// keeps their ticks, so what it redraws shares their window frame.
+pub(crate) async fn timer_wait(delay: Duration, cx: &mut gpui::AsyncApp) {
+    let Some(tick) = timer_tick(delay, loop_clock_ms()) else {
+        cx.background_executor().timer(delay).await;
+        return;
+    };
+    let (sender, due) = async_channel::bounded(1);
+    let first = TICKS.with(|ticks| {
+        let mut ticks = ticks.borrow_mut();
+        let first = !ticks.timers.contains_key(&tick);
+        ticks.timers.entry(tick).or_default().push(sender);
+        first
+    });
+    if first {
+        cx.spawn(async move |cx| run_tick(tick, cx).await).detach();
+    }
+    let _ = due.recv().await;
+}
+
+/// Draws the view being rendered again at `at`, a tick of the shared clock.
+fn wake_view_at(at: f64, window: &Window, cx: &mut App) {
+    if checking() {
+        return;
+    }
+    let (view, tick, now) = (window.current_view(), (at / TICK_MS).round() as i64, (loop_clock_ms() / TICK_MS) as i64);
+    let first = TICKS.with(|ticks| {
+        let mut ticks = ticks.borrow_mut();
+        // An earlier tick draws it, and it asks again then.
+        if ticks.views.get(&view).is_some_and(|pending| *pending > now && *pending <= tick) {
+            return false;
+        }
+        ticks.views.insert(view, tick);
+        // An entry, even an empty one, is a tick with its timer running.
+        let first = !ticks.timers.contains_key(&tick);
+        ticks.timers.entry(tick).or_default();
+        first
+    });
+    if first {
+        cx.spawn(async move |cx| run_tick(tick, cx).await).detach();
     }
 }
 
@@ -3591,7 +3708,7 @@ pub(crate) fn spin_layer(view: gpui::EntityId) -> AnyElement {
                     let _ = window.paint_svg(s.bounds, s.path, None, matrix, s.color, cx);
                 });
             }
-            wake_view_after(Duration::from_millis(100), window, cx);
+            wake_view_at(tick_after(loop_clock_ms()), window, cx);
         },
     )
     .absolute()
@@ -3644,11 +3761,11 @@ fn apply_loops<'a>(behavior: &'a Behavior, refinement: &mut StyleRefinement, win
     let mut next = f64::INFINITY;
     let text = behavior.frames.as_ref().map(|(ms, list)| {
         let step = (now / ms).floor();
-        next = next.min((step + 1.0) * ms - now);
+        next = next.min(tick_after((step + 1.0) * ms - 0.001));
         ((step as usize) % list.len(), list.as_slice())
     });
     for l in &behavior.loops {
-        next = next.min(1000.0 / 30.0);
+        next = next.min(l.next_change(now));
         // The pose is drawn by the image or svg itself (see `loop_pose`).
         let LoopProperty::Motion(property) = l.property else {
             continue;
@@ -3662,7 +3779,7 @@ fn apply_loops<'a>(behavior: &'a Behavior, refinement: &mut StyleRefinement, win
             MotionProperty::Top => refinement.inset.top = Some(gpui::px(value).into()),
         }
     }
-    wake_view_after(Duration::from_secs_f64(next.max(1.0) / 1000.0), window, cx);
+    wake_view_at(next, window, cx);
     text
 }
 
@@ -4657,6 +4774,35 @@ mod loop_tests {
     fn a_loop_still_swings_there_and_back() {
         let swing = Loop { property: LoopProperty::Motion(MotionProperty::Top), shape: LoopShape::Swing { from: 0.0, to: 10.0 }, period: 1000.0, easing: "linear".into() };
         assert_eq!([swing.value(0.0), swing.value(250.0), swing.value(500.0), swing.value(750.0)], [0.0, 5.0, 10.0, 5.0]);
+    }
+
+    #[test]
+    fn a_loop_wakes_on_the_tick_it_next_looks_different() {
+        let tick = |n: f64| n * TICK_MS;
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 0.01, "{a} is not {b}");
+        near(tick_after(0.0), tick(1.0));
+        near(tick_after(tick(3.0) + 1.0), tick(4.0));
+        // A flip-book: nothing until its next step at 450 ms (tick 6).
+        near(keys("step", &[(0.0, 1.0), (0.45, 2.0)]).next_change(1.0), tick(6.0));
+        let swing = |property: &str, from, to, period| Loop {
+            property: LoopProperty::parse(property, &[]).unwrap(), shape: LoopShape::Swing { from, to }, period, easing: "linear".into(),
+        };
+        near(swing("top", 0.0, 10.0, 1000.0).next_change(1.0), tick(1.0));
+        // 0.9 px per second: half a pixel takes 6 ticks and a bit.
+        near(swing("left", 0.0, 9.0, 20_000.0).next_change(1.0), tick(7.0));
+        // Beyond fully clear nothing shows; it only sleeps so long.
+        near(swing("opacity", -60.0, -1.0, 1000.0).next_change(1.0), tick(f64::from(QUIET_TICKS)));
+    }
+
+    #[test]
+    fn only_a_timer_as_fast_as_the_animations_keeps_their_ticks() {
+        let tick = Duration::from_secs_f64(TICK_MS / 1000.0);
+        assert_eq!(timer_tick(Duration::from_millis(250), 0.0), None);
+        assert_eq!(timer_tick(Duration::from_millis(40), 0.0), None);
+        // Asked a little after a tick, as a callback does: the next one, none skipped.
+        assert_eq!(timer_tick(tick, 5.0 * TICK_MS + 4.0), Some(6));
+        assert_eq!(timer_tick(tick, 5.0 * TICK_MS + 30.0), Some(6));
+        assert_eq!(timer_tick(tick, 5.0 * TICK_MS + 60.0), Some(7));
     }
 
     #[test]
