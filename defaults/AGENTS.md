@@ -281,6 +281,8 @@ only when expanded. For either panel, put `bare` in the layout block's
 `"content": { "mod": "files", "props": { "bare": true } }` drops the
 panel's border, rounded corners and background so the layout's surface
 shows through. It uses a 32 pt header without a line beneath it.
+NerdLab's own Files panel (`nerdlab-files`) also takes `"frame": "pixel"` there,
+to wear the pixel frames, square buttons and font of the Nerds layouts.
 
 Personal layouts can also use the shipped `spaces`, `agents`, `tabs`,
 `pane`, `workspace-chrome`, and `workspace-status` mods.

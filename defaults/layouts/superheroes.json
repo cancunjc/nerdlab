@@ -432,7 +432,10 @@
                       "id": "files",
                       "type": "block",
                       "content": {
-                        "mod": "nerdlab-files"
+                        "mod": "nerdlab-files",
+                        "props": {
+                          "frame": "pixel"
+                        }
                       }
                     },
                     {

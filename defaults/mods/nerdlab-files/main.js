@@ -77,6 +77,21 @@ const LANG = { ts: "js", tsx: "js", mts: "js", cts: "js", jsx: "js", mjs: "js", 
 const TOTAL = 5000;
 
 const SELF = "nerdlab-files";
+// NERDLAB: the look of the nerds-* mods (notched pixel frames, square controls, their font), for the layouts whose Files
+// block asks for it with `props: { frame: "pixel" }`. Other layouts keep the plain look. Its popups get the same prop.
+const PIXEL_FONT = "JetBrains Mono";
+let pixel = false; // set as each render starts
+const wantsPixel = () => (pixel = props()?.frame === "pixel");
+const round = (px) => (pixel ? 0 : px);
+const notch = (c, [l, r, t, b]) => [
+  div().absolute().left(l + 2).right(r + 2).top(t).bottom(b).bg(c),
+  div().absolute().left(l).right(r).top(t + 2).bottom(b + 2).bg(c),
+];
+const box = (frame, fill, shadow) => [...notch(shadow, [2, 0, 2, 0]), ...notch(frame, [0, 2, 0, 2]), ...notch(fill, [2, 4, 2, 4])];
+// A control's pixel frame, behind what is added to it next; `on`: pressed or chosen.
+const framed = (el, t, on) => (pixel ? el.relative().children(box(t.surface, on ? t.selected : t.chrome, t.surface)) : el);
+const framePopup = () => (pixel ? { frame: "none" } : {});
+const popupProps = (extra) => (pixel ? { ...extra, frame: "pixel" } : extra);
 const CLIPBOARD = "nerdlab-files.clipboard"; // { paths: [absolute], cut } — files to paste
 const CHANGED = "nerdlab-files.changed"; // bumped after each action so every copy re-renders
 const IMAGES = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg"]);
@@ -465,7 +480,7 @@ function viewItems() {
 function menuItems(p) {
   if (p.view) return viewItems();
   const tg = p.target, acts = local(p.on), folder = tg.dir ? tg.abs : parentAbs(tg.abs);
-  const ask = (kind, target) => () => openOverlay({ mod: SELF, kind: "dialog", width: 420, props: { nerdlab: "ask", ask: kind, target } });
+  const ask = (kind, target) => () => openOverlay({ mod: SELF, kind: "dialog", width: 420, ...framePopup(), props: popupProps({ nerdlab: "ask", ask: kind, target }) });
   const job = (fn) => () => enqueue(fn);
   const copies = [
     { label: "Copy path", run: (cx) => cx.write_to_clipboard(native(tg.abs)) },
@@ -603,11 +618,12 @@ export default class ProFiles extends Files {
   }
 
   renderMenu() {
+    wantsPixel();
     const t = theme();
     let n = -1;
     const row = (it) => {
       const i = ++n;
-      return h_flex().id(`pf-mi-${i}`).h(31).px(8).gap(9).rounded(7).items_center().justify_between()
+      return h_flex().id(`pf-mi-${i}`).h(31).px(8).gap(9).rounded(round(7)).items_center().justify_between()
         .text_color(it.danger ? t.ansi1 : t.foreground)
         .when(i === this.at, el => el.bg(t.selected))
         .hover(s => s.bg(t.hover))
@@ -616,7 +632,9 @@ export default class ProFiles extends Files {
         .child(div().text_size(11).text_color(it.check ? t.accent : t.dim).child(it.keys ?? (it.check ? "✓" : "")));
     };
     const count = this.actions.length;
-    return v_flex().id("pf-menu").track_focus(this.handle).w_full().min_h(0).p(5).bg(t.popover).text_size(12.8)
+    return v_flex().id("pf-menu").track_focus(this.handle).w_full().min_h(0).p(5).text_size(12.8)
+      .when(!pixel, el => el.bg(t.popover))
+      .when(pixel, el => el.relative().pr(9).pb(9).font_family(PIXEL_FONT).text_size(12).children(box(t.ansi0, t.popover, t.surface)))
       .on_key_down((e, cx) => {
         if (e.key === "down") this.at = (this.at + 1) % count;
         else if (e.key === "up") this.at = (this.at + count - 1) % count;
@@ -633,13 +651,14 @@ export default class ProFiles extends Files {
   }
 
   renderAsk() {
+    wantsPixel();
     const t = theme(), p = props(), tg = p.target, kind = p.ask;
     const title = {
       newFile: "New file", newFolder: "New folder", rename: `Rename ${baseName(tg.abs)}`,
       trash: `Move ${baseName(tg.abs)} to the Recycle Bin?`,
     }[kind];
     const ok = { newFile: "Create", newFolder: "Create", rename: "Rename", trash: "Move to Recycle Bin" }[kind];
-    const button = (id, text, primary, action) => h_flex().id(id).h(32).px(14).items_center().rounded(8)
+    const button = (id, text, primary, action) => h_flex().id(id).h(32).px(14).items_center().rounded(round(8))
       .border_1().border_color(primary ? t.solid : t.input).bg(primary ? t.solid : t.raised)
       .text_color(primary ? t.solid_foreground : t.foreground).text_size(12.5).font_medium().cursor_pointer()
       .hover(s => s.opacity(0.88)).on_click((_e, cx) => action(cx)).child(text);
@@ -650,7 +669,9 @@ export default class ProFiles extends Files {
         else return;
         cx.stop_propagation();
       })
-      .w_full().min_h(0).p(18).bg(t.popover).text_color(t.foreground)
+      .w_full().min_h(0).p(18).text_color(t.foreground)
+      .when(!pixel, el => el.bg(t.popover))
+      .when(pixel, el => el.relative().pr(22).pb(22).font_family(PIXEL_FONT).children(box(t.ansi0, t.popover, t.surface)))
       .child(h_flex().items_center().gap(8)
         .child(div().flex_1().min_w(0).truncate().text_size(15).font_semibold().child(title))
         .child(div().text_size(11).text_color(t.dim).child("Esc")))
@@ -659,7 +680,7 @@ export default class ProFiles extends Files {
       .when(kind !== "trash", el => el
         .child(div().pt(16).pb(7).text_size(11.5).text_color(t.dim).truncate()
           .child(kind === "rename" ? "Name" : `In ${native(tg.abs)}`))
-        .child(Input.new(this.input).h(36).px(10).rounded(9).border_1().border_color(t.accent).bg(t.background)
+        .child(Input.new(this.input).h(36).px(10).rounded(round(9)).border_1().border_color(t.accent).bg(t.background)
           .text_size(12.8).text_color(t.foreground)))
       .when(Boolean(this.error), el => el.child(div().pt(8).text_size(11.5).text_color(t.ansi1).child(this.error)))
       .child(h_flex().pt(20).gap(8).justify_end()
@@ -685,7 +706,7 @@ export default class ProFiles extends Files {
     return e ? (e.dir ? this.abs(this.sel) : parentAbs(this.abs(this.sel))) : this.root;
   }
   ask(kind, target) {
-    openOverlay({ mod: SELF, kind: "dialog", width: 420, props: { nerdlab: "ask", ask: kind, target } });
+    openOverlay({ mod: SELF, kind: "dialog", width: 420, ...framePopup(), props: popupProps({ nerdlab: "ask", ask: kind, target }) });
   }
   menu(rel, cx, extra = null) {
     cx.stop_propagation();
@@ -693,11 +714,11 @@ export default class ProFiles extends Files {
     this.handle.focus();
     if (rel != null) this.sel = rel;
     const target = rel != null ? { ...this.target(rel), ...extra } : { abs: this.root, rel: "", dir: true, root: true };
-    openOverlay({ mod: SELF, kind: "popup", width: 240, props: { nerdlab: "menu", target, on: this.on, root: this.root } });
+    openOverlay({ mod: SELF, kind: "popup", width: 240, ...framePopup(), props: popupProps({ nerdlab: "menu", target, on: this.on, root: this.root }) });
     cx.notify();
   }
   viewMenu() {
-    openOverlay({ mod: SELF, kind: "popup", width: 250, props: { nerdlab: "menu", view: true } });
+    openOverlay({ mod: SELF, kind: "popup", width: 250, ...framePopup(), props: popupProps({ nerdlab: "menu", view: true }) });
   }
   // Files dropped on a row (into its folder) or on the tree (the panel's folder).
   dropped(paths, folder, cx) {
@@ -1003,11 +1024,11 @@ export default class ProFiles extends Files {
   renderFinder(t) {
     const f = this.finder;
     const iconBtn = (id, label, tip, active, action) => h_flex().id(id).tooltip(tip).h(24).min_w(24).px(6).flex_none()
-      .items_center().justify_center().rounded(6).cursor_pointer().text_size(11.5).text_color(active ? t.foreground : t.muted)
+      .items_center().justify_center().rounded(round(6)).cursor_pointer().text_size(11.5).text_color(active ? t.foreground : t.muted)
       .when(active, el => el.bg(t.selected)).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_click((_e, cx) => action(cx)).child(label);
     const textBtn = (id, label, enabled, action) => h_flex().id(id).h(26).px(8).flex_none().items_center().justify_center()
-      .rounded(6).border_1().border_color(t.input).bg(t.raised).text_size(11.5).text_color(enabled ? t.foreground : t.dim)
+      .rounded(round(6)).border_1().border_color(t.input).bg(t.raised).text_size(11.5).text_color(enabled ? t.foreground : t.dim)
       .when(enabled, el => el.cursor_pointer().hover(s => s.opacity(0.88))).on_click((_e, cx) => action(cx)).child(label);
     const count = !f.query ? "" : f.matches.length ? `${f.at + 1}/${f.matches.length}` : "No matches";
     return v_flex().id("pf-finder").flex_none().px(10).py(6).gap(5).bg(t.raised).border_b(1).border_color(t.border)
@@ -1018,7 +1039,7 @@ export default class ProFiles extends Files {
         cx.notify();
       })
       .child(h_flex().gap(5).items_center()
-        .child(Input.new(f.find).flex_1().min_w(0).h(28).px(8).rounded(7).border_1().border_color(t.accent)
+        .child(Input.new(f.find).flex_1().min_w(0).h(28).px(8).rounded(round(7)).border_1().border_color(t.accent)
           .bg(t.background).text_size(12).text_color(t.foreground))
         .child(div().flex_none().text_size(11).text_color(f.matches.length ? t.dim : t.muted).child(count))
         .child(iconBtn("pf-case", "Aa", "Match case", f.caseSensitive, (cx) => {
@@ -1031,7 +1052,7 @@ export default class ProFiles extends Files {
         .child(iconBtn("pf-find-next", "↓", "Next match (Enter)", false, (cx) => { this.finderStep(1, cx); f.find.focus(); }))
         .child(iconBtn("pf-find-close", "✕", "Close find (Esc)", false, (cx) => { this.closeFinder(); cx.notify(); })))
       .when(this.editable, el => el.child(h_flex().gap(5).items_center()
-        .child(Input.new(f.rep).flex_1().min_w(0).h(28).px(8).rounded(7).border_1().border_color(t.input)
+        .child(Input.new(f.rep).flex_1().min_w(0).h(28).px(8).rounded(round(7)).border_1().border_color(t.input)
           .bg(t.background).text_size(12).text_color(t.foreground))
         .child(textBtn("pf-replace", "Replace", f.matches.length > 0, (cx) => { this.finderReplace(cx); f.find.focus(); }))
         .child(textBtn("pf-replace-all", "All", f.matches.length > 0, (cx) => { this.finderReplaceAll(cx); f.find.focus(); }))));
@@ -1134,14 +1155,14 @@ export default class ProFiles extends Files {
   renderSearchBar(t, cx) {
     const s = this.search;
     const chip = (id, label, tip, active, action) => h_flex().id(id).tooltip(tip).h(24).px(7).flex_none().items_center()
-      .justify_center().rounded(6).cursor_pointer().text_size(11.5).text_color(active ? t.foreground : t.muted)
+      .justify_center().rounded(round(6)).cursor_pointer().text_size(11.5).text_color(active ? t.foreground : t.muted)
       .when(active, el => el.bg(t.selected)).hover(el => el.bg(t.hover))
       .on_click((_e, cx) => action(cx)).child(label);
     const count = !s.query ? "" : s.error ? "" : s.running ? "Searching…"
       : s.flat.length ? `${s.flat.length}${s.limited ? "+" : ""} ${s.limited || s.flat.length !== 1 ? "matches" : "match"}` : "";
     return h_flex().id("pf-searchbar").flex_none().px(10).py(7).gap(6).items_center().border_b(1).border_color(t.border)
       .on_key_down((e, cx) => this.searchKey(e, cx))
-      .child(Input.new(s.input).flex_1().min_w(0).h(30).px(9).rounded(7).border_1().border_color(t.accent)
+      .child(Input.new(s.input).flex_1().min_w(0).h(30).px(9).rounded(round(7)).border_1().border_color(t.accent)
         .bg(t.background).text_size(12.5).text_color(t.foreground))
       .child(chip("pf-search-case", "Aa", "Match case", s.caseSensitive, (cx) => {
         s.caseSensitive = !s.caseSensitive;
@@ -1161,7 +1182,7 @@ export default class ProFiles extends Files {
     const rx = new RegExp(escapeRe(s.query), s.caseSensitive ? "" : "i");
     let at = -1;
     for (const g of s.groups) {
-      rows.push(h_flex().id(`pf-srch-file-${g.rel}`).h(26).flex_none().px(8).gap(6).items_center().rounded(6)
+      rows.push(h_flex().id(`pf-srch-file-${g.rel}`).h(26).flex_none().px(8).gap(6).items_center().rounded(round(6))
         .child(svg("mods/files/file.svg").size(13).flex_none().text_color(t.muted))
         .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.muted).child(g.rel))
         .child(div().flex_none().text_size(11).text_color(t.dim).child(String(g.matches.length))));
@@ -1175,7 +1196,7 @@ export default class ProFiles extends Files {
         const before = (start > 0 ? "…" : "") + line.slice(start, from);
         const mid = hit ? line.slice(from, to) : "";
         const after = line.slice(to, end) + (end < line.length ? "…" : "");
-        rows.push(h_flex().id(`pf-srch-${i}`).h(26).flex_none().pl(26).pr(8).gap(8).items_center().rounded(6).cursor_pointer()
+        rows.push(h_flex().id(`pf-srch-${i}`).h(26).flex_none().pl(26).pr(8).gap(8).items_center().rounded(round(6)).cursor_pointer()
           .when(i === s.at, el => el.bg(t.selected)).hover(el => el.bg(t.hover))
           .on_click((_e, cx) => this.openResult(g.rel, m.line, m.column, cx))
           .child(div().flex_none().w(42).text_right().text_size(11).text_color(t.dim).child(String(m.line)))
@@ -1373,7 +1394,7 @@ export default class ProFiles extends Files {
             .h(`${(m.count / lines) * 100}%`)
             .tooltip(diff.say(m))
             .on_click((_e, cx) => this.goChange(m, cx))
-            .child(div().ml(2).w(4).h_full().min_h(4).rounded(1).bg(color[m.kind]));
+            .child(div().ml(2).w(4).h_full().min_h(4).rounded(round(1)).bg(color[m.kind]));
         })));
   }
 
@@ -1490,7 +1511,7 @@ export default class ProFiles extends Files {
       // The name in its git status's color (herdr-mIDE), dim when ignored or cut.
       const nameColor = cut || (ignored && !mark) ? t.dim : mark ? markColor(t, mark) : null;
       this.visible.push(path);
-      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
+      out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(round(7)).cursor_pointer()
         .when(path === this.sel, el => el.bg(t.selected))
         .hover(s => s.bg(t.hover))
         // Drag a row onto a terminal to paste its path there (herdr-powertools).
@@ -1504,14 +1525,14 @@ export default class ProFiles extends Files {
           : svg(`mods/files/${entry.dir ? "folder" : "file"}.svg`).size(14).flex_none().text_color(cut || ignored ? t.dim : t.muted))
         .child(div().flex_1().min_w(0).truncate().when(Boolean(nameColor), el => el.text_color(nameColor)).child(entry.name))
         .when(draft, el => el.child(div().text_size(11).text_color(t.accent).child("●")))
-        .when(inner, el => el.child(div().id(`file-dot-${path}`).size(6).rounded(3).flex_none().bg(t.blocked).tooltip("Changes inside")))
+        .when(inner, el => el.child(div().id(`file-dot-${path}`).size(6).rounded(round(3)).flex_none().bg(t.blocked).tooltip("Changes inside")))
         .when(Boolean(mark), el => el.child(div().text_size(11).text_color(markColor(t, mark)).child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out, t);
     }
     // Deleted files, struck through, with Restore in their menu (herdr-mIDE).
     if (this.entries.has(prefix)) for (const g of this.ghosts(prefix)) {
       if (out.length >= TOTAL) break;
-      out.push(h_flex().id(`file-gone-${g.rel}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer()
+      out.push(h_flex().id(`file-gone-${g.rel}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(round(7)).cursor_pointer()
         .when(g.rel === this.sel, el => el.bg(t.selected))
         .hover(s => s.bg(t.hover))
         .on_mouse_down("right", (_e, cx) => this.menu(g.rel, cx, { deleted: true, dir: g.dir }))
@@ -1534,7 +1555,7 @@ export default class ProFiles extends Files {
     this.visible = list.filter(x => x.mark !== "D").map(x => x.rel);
     return list.map(({ rel, mark }) => {
       const gone = mark === "D", name = rel.split("/").pop(), folder = parentOf(rel), abs = this.abs(rel);
-      return h_flex().id(`file-changed-${rel}`).h(28).flex_none().px(8).gap(7).items_center().rounded(7).cursor_pointer()
+      return h_flex().id(`file-changed-${rel}`).h(28).flex_none().px(8).gap(7).items_center().rounded(round(7)).cursor_pointer()
         .when(rel === this.sel, el => el.bg(t.selected))
         .hover(s => s.bg(t.hover))
         .when(!gone, el => el.drag_paths([abs], { on: this.on ?? null }))
@@ -1574,7 +1595,7 @@ export default class ProFiles extends Files {
     return v_flex().flex_1().min_h(0).text_size(12)
       .when(table.sheets.length > 1, el => el.child(h_flex().id("pf-sheets").flex_none().px(8).py(5).gap(2).overflow_x_scroll()
         .border_b(1).border_color(t.border).children(table.sheets.map((s, i) => h_flex().id(`pf-sheet-${i}`).h(22).px(8).flex_none()
-          .items_center().rounded(6).text_size(11.5).cursor_pointer().text_color(i === table.at ? t.foreground : t.dim)
+          .items_center().rounded(round(6)).text_size(11.5).cursor_pointer().text_color(i === table.at ? t.foreground : t.dim)
           .when(i === table.at, el => el.bg(t.selected)).hover(s => s.bg(t.hover))
           .on_click((_e, cx) => { table.at = i; cx.notify(); }).child(s.name || `Sheet ${i + 1}`)))))
       .child(rows.length === 0
@@ -1621,6 +1642,7 @@ export default class ProFiles extends Files {
   }
 
   render(cx) {
+    wantsPixel();
     if (this.ui === "menu") return this.renderMenu();
     if (this.ui === "ask") return this.renderAsk();
     this.catchUp(cx);
@@ -1661,15 +1683,18 @@ export default class ProFiles extends Files {
             ? `Drawing pages ${this.pages.list.length + 1}–${Math.min(this.pages.total, MOST_PAGES)} of ${this.pages.total}…`
             : this.pagesError || `Showing the first ${this.pages.list.length} of ${this.pages.total} pages`)))
       : div().p(12).text_color(t.dim).child(this.pagesError || "Rendering…");
-    const tool = (id, icon, tip, action) => h_flex().id(id).tooltip(tip).size(22).flex_none().items_center().justify_center().rounded(6)
-      .cursor_pointer().text_color(t.muted).hover(s => s.bg(t.hover))
-      .on_click((_e, cx) => action(cx)).child(svg(`mods/${SELF}/${icon}.svg`).size(14));
-    const chip = (id, label, on, action) => h_flex().id(id).h(22).px(7).flex_none().items_center().rounded(6)
-      .text_size(11.5).cursor_pointer().text_color(on ? t.foreground : t.dim).when(on, el => el.bg(t.selected))
-      .hover(s => s.bg(t.hover)).on_click((_e, cx) => action(cx)).child(label);
-    const dockButton = (value, icon, tip) => h_flex().id(`pf-dock-${value}`).tooltip(tip).size(22).flex_none().items_center().justify_center()
-      .rounded(6).cursor_pointer().text_color(dock === value ? t.foreground : t.dim).when(dock === value, el => el.bg(t.selected))
-      .hover(s => s.bg(t.hover))
+    // NERDLAB: in the pixel look the frame carries the pressed state and hover only brightens the icon or label.
+    const tool = (id, icon, tip, action, on = false) => framed(h_flex().id(id).tooltip(tip).size(22).flex_none().items_center().justify_center().rounded(round(6))
+      .cursor_pointer().text_color(on ? t.foreground : t.muted).hover(s => (pixel ? s.text_color(t.foreground) : s.bg(t.hover)))
+      .when(on && !pixel, el => el.bg(t.selected)), t, on)
+      .on_click((_e, cx) => action(cx)).child(svg(`mods/${SELF}/${icon}.svg`).size(14).when(pixel, el => el.relative()));
+    const chip = (id, label, on, action) => framed(h_flex().id(id).h(22).px(7).flex_none().items_center().rounded(round(6))
+      .text_size(11.5).cursor_pointer().text_color(on ? t.foreground : t.dim).when(on && !pixel, el => el.bg(t.selected))
+      .hover(s => (pixel ? s.text_color(t.foreground) : s.bg(t.hover))), t, on).on_click((_e, cx) => action(cx))
+      .child(pixel ? div().relative().font_bold().child(label) : label);
+    const dockButton = (value, icon, tip) => framed(h_flex().id(`pf-dock-${value}`).tooltip(tip).size(22).flex_none().items_center().justify_center()
+      .rounded(round(6)).cursor_pointer().text_color(dock === value ? t.foreground : t.dim).when(dock === value && !pixel, el => el.bg(t.selected))
+      .hover(s => (pixel ? s.text_color(t.foreground) : s.bg(t.hover))), t, dock === value)
       .on_click((_e, cx) => {
         if (dock === value) return;
         cx.spawn(async () => {
@@ -1677,28 +1702,28 @@ export default class ProFiles extends Files {
           catch (e) { notify({ title: "Couldn't move the Files panel", body: message(e), level: "error" }); }
         });
       })
-      .child(svg(`mods/${SELF}/${icon}.svg`).size(14));
+      .child(svg(`mods/${SELF}/${icon}.svg`).size(14).when(pixel, el => el.relative()));
     return v_flex().id("files").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
       .on_size_change((size) => { this.panelWidth = size.width; this.panelHeight = size.height; })
-      .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
-      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
+      .when(!bare && !pixel, el => el.rounded(round(10)).bg(t.background).border_1().border_color(t.border))
+      // NERDLAB: the pixel frame, with room inside for it and its shadow.
+      .when(pixel, el => el.relative().pl(2).pr(4).pt(2).pb(4).font_family(PIXEL_FONT).text_size(12).children(box(t.surface, t.background, "#00000055")))
+      .child(h_flex().relative().h(bare ? 32 : 42).flex_none().px(14).gap(pixel ? 6 : 8).items_center()
         .when(bare, el => el.text_size(12.5))
         .when(!bare, el => el.border_b(1).border_color(t.border))
         .when(Boolean(this.file), el => el.child(div().id("files-back").tooltip("Back to the file list").w(20).cursor_pointer().text_color(t.muted).on_click((_e, cx) => { this.show(null); narrowPanel(); cx.notify(); }).child("←")))
-        .child((bare ? div().font_medium() : div().font_semibold()).child("Files"))
+        .child((pixel ? div().font_bold() : bare ? div().font_medium() : div().font_semibold()).child(pixel ? "FILES" : "Files"))
         .child(div().flex_1().min_w(0).truncate().text_right().text_size(bare ? 12.5 : 12).text_color(t.dim)
           .child((dirty ? "● " : "") + (this.file && absolute(this.file) ? baseName(this.file) : this.file ?? this.root?.split(/[\\/]/).pop() ?? "")))
         .when(!this.file && acts, el => el
           .child(tool("pf-new-file", "file-plus", "New file", () => this.ask("newFile", { abs: this.here(), dir: true })))
           .child(tool("pf-new-folder", "folder-plus", "New folder", () => this.ask("newFolder", { abs: this.here(), dir: true }))))
         .when(!this.file && Boolean(this.root), el => el.child(tool("pf-refresh", "refresh", "Refresh", (cx) => this.reload(cx))))
-        .when(!this.file && Boolean(this.root) && local(this.on), el => el.child(tool("pf-search", "search", "Search in files (Ctrl+Shift+F)", (cx) => this.openSearch(cx))
-          .when(Boolean(this.search), el => el.bg(t.selected).text_color(t.foreground))))
+        .when(!this.file && Boolean(this.root) && local(this.on), el => el.child(tool("pf-search", "search", "Search in files (Ctrl+Shift+F)", (cx) => this.openSearch(cx), Boolean(this.search))))
         .when(Boolean(this.file) && Boolean(this.fileAbs), el => el.child(tool("pf-ask", "ask", "Ask the agent about this file", () => askAgentAbout(this.fileAbs))))
         .when(!this.file && flat, el => el.child(chip("pf-only-changed", "Changed", true, () => setPref("onlyChanged", false))
           .tooltip("Only changed files: click to show them all")))
-        .child(tool("pf-view", "view", "View options", () => this.viewMenu())
-          .when(filtered, el => el.bg(t.selected).text_color(t.foreground)))
+        .child(tool("pf-view", "view", "View options", () => this.viewMenu(), filtered))
         .when(markdown || html || csv, el => el
           .child(chip("pf-code", "Code", !preview, (cx) => { this.mode = "code"; cx.notify(); }))
           .child(chip("pf-preview", "Preview", preview, (cx) => {
