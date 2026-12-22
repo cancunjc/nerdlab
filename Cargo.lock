@@ -4923,6 +4923,7 @@ dependencies = [
  "async-channel",
  "base64",
  "fancy-regex 0.19.2",
+ "flate2",
  "ghostty-sys",
  "gpui-base",
  "gpui-pre",

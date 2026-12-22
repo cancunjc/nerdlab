@@ -26,7 +26,8 @@ export async function snapshot(exec, items) {
     if (!top) { byCwd.set(cwd, { top: null, common: null, files: new Set() }); return; }
     let common = (await run(exec, cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]))?.trim();
     if (!common) common = (await run(exec, cwd, ["rev-parse", "--git-common-dir"]))?.trim();
-    const files = parseStatus(await run(exec, top, ["status", "--porcelain=v1"]));
+    // Without the optional lock git doesn't rewrite its index: that would be a file change, and another scan.
+    const files = parseStatus(await run(exec, top, ["--no-optional-locks", "status", "--porcelain=v1"]));
     byCwd.set(cwd, { top, common: common || top, files });
   }));
   return new Map(items.map((it) => [it.address, { cwd: it.cwd, ...(byCwd.get(it.cwd) ?? { top: null, common: null, files: new Set() }) }]));

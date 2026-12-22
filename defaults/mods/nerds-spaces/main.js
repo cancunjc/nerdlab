@@ -183,12 +183,16 @@ export default class Spaces extends View {
     this.lineNames = [];
     this.refreshMachines(cx);
     // NERDLAB: neither runs while the window is minimized or hidden (git and hc processes).
-    cx.timer.every(15000, cx => { if (window()?.visible !== false) this.refreshMachines(cx); });
+    // The list is `hc machine ls`: asked when the machines change, else once a minute.
+    cx.timer.every(60000, cx => { if (window()?.visible !== false) this.refreshMachines(cx); });
     // Refresh only when the refs could have changed (see `due`).
     cx.timer.every(250, (cx) => { if (window()?.visible !== false) this.checkNew(cx); });
   }
 
   checkNew(cx) {
+    const names = JSON.stringify(machines().map((m) => [m.name, m.layout]));
+    if (this.machineNames != null && this.machineNames !== names) this.refreshMachines(cx);
+    this.machineNames = names;
     const now = Date.now();
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;

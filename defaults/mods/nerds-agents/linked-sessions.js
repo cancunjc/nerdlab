@@ -177,7 +177,8 @@ export class SessionHistory {
   refresh(cx, periodic = false, request = sessionContext()) {
     if (!request || this.pending || (periodic && window()?.visible === false)) return;
     const key = JSON.stringify(request);
-    if (this.requestKey === key && (!periodic || Date.now() - this.lastScan < 12000)) return;
+    // NERDLAB: a look is a python, a `hc get` per agent and git: seldom while the list is folded.
+    if (this.requestKey === key && (!periodic || Date.now() - this.lastScan < (this.expanded ? 12000 : 60000))) return;
     this.requestKey = key;
     this.lastScan = Date.now();
     this.pending = true;
@@ -342,7 +343,7 @@ export class SessionHistory {
       .children(frame(PIXEL.border, PIXEL.bg))
       .child(h_flex().id("saved-session-toggle").size_full().px(8).gap(6).items_center().cursor_pointer()
         .tooltip("Resume Session · click to expand or collapse")
-        .on_click((_event, cx) => { this.expanded = !this.expanded; cx.notify(); })
+        .on_click((_event, cx) => { this.expanded = !this.expanded; if (this.expanded) this.lastScan = 0; cx.notify(); })
         .child(svg(`mods/workspace-chrome/chevron-${this.expanded ? "down" : "right"}.svg`).size(11).flex_none().text_color(PIXEL.accent))
         .child(div().font_family(MONO).font_bold().text_size(10).text_color(PIXEL.accent).child(TITLE.toUpperCase()))
         .child(div().font_family(MONO).font_bold().text_size(10).text_color(PIXEL.dim).child(`· ${data.length}`)));

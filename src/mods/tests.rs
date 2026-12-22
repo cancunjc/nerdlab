@@ -713,6 +713,22 @@
     }
 
     #[test]
+    fn packed_mod_files_install_as_shipped() {
+        let root = std::env::temp_dir().join(format!("nerdlab-packed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (mods, record) = (root.join("mods"), root.join("installed.json"));
+        assert!(!PACKED_MODS.is_empty());
+        sync_defaults(&mods, &record, &[("nerds-styles/main.js", b"x")], PACKED_MODS).unwrap();
+        for (path, print, _) in PACKED_MODS {
+            assert_eq!(fingerprint(&std::fs::read(mods.join(path)).unwrap()), *print, "{path}");
+        }
+        // Unchanged: left as it is, with no clone made.
+        sync_defaults(&mods, &record, &[("nerds-styles/main.js", b"x")], PACKED_MODS).unwrap();
+        assert!(!mods.join("nerds-styles-edited").exists());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn default_mods_restore_shipped_and_move_edits_to_clones() {
         let root = std::env::temp_dir().join(format!("nerdlab-sync-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -720,16 +736,16 @@
         let read = |p: &str| std::fs::read_to_string(mods.join(p)).unwrap_or_default();
 
         let v1: &[(&str, &[u8])] = &[("a/main.js", b"a1"), ("a/old.js", b"x"), ("b/main.js", b"b1"), ("c/main.js", b"c1")];
-        sync_defaults(&mods, &record, v1).unwrap();
+        sync_defaults(&mods, &record, v1, &[]).unwrap();
         assert_eq!(read("a/main.js"), "a1");
         let before = std::fs::metadata(mods.join("a/main.js")).unwrap().modified().unwrap();
-        sync_defaults(&mods, &record, v1).unwrap();
+        sync_defaults(&mods, &record, v1, &[]).unwrap();
         assert_eq!(std::fs::metadata(mods.join("a/main.js")).unwrap().modified().unwrap(), before, "untouched mods are not rewritten");
 
         std::fs::write(mods.join("b/main.js"), "mine").unwrap();
         std::fs::remove_dir_all(mods.join("c")).unwrap();
         let v2: &[(&str, &[u8])] = &[("a/main.js", b"a2"), ("b/main.js", b"b2"), ("c/main.js", b"c2")];
-        sync_defaults(&mods, &record, v2).unwrap();
+        sync_defaults(&mods, &record, v2, &[]).unwrap();
         assert_eq!(read("a/main.js"), "a2", "untouched mods update");
         assert!(!mods.join("a/old.js").exists(), "files the update dropped go");
         assert_eq!(read("b/main.js"), "b2", "edited mods are restored");
@@ -740,10 +756,10 @@
         // No longer shipped: untouched ones go, edited ones stay, and so do
         // ones someone added a file to.
         let v3: &[(&str, &[u8])] = &[("c/main.js", b"c2"), ("d/main.js", b"d1")];
-        sync_defaults(&mods, &record, v3).unwrap();
+        sync_defaults(&mods, &record, v3, &[]).unwrap();
         std::fs::write(mods.join("d/notes.md"), "my notes").unwrap();
         let v4: &[(&str, &[u8])] = &[("c/main.js", b"c2")];
-        sync_defaults(&mods, &record, v4).unwrap();
+        sync_defaults(&mods, &record, v4, &[]).unwrap();
         assert!(!mods.join("a").exists(), "untouched dropped defaults go");
         assert_eq!(read("b/main.js"), "changed again", "edited dropped defaults stay");
         assert_eq!(read("b-edited/main.js"), "mine", "clones stay untouched");

@@ -16,6 +16,14 @@ use std::time::{Duration, SystemTime};
 
 include!(concat!(env!("OUT_DIR"), "/default_mods.rs"));
 include!(concat!(env!("OUT_DIR"), "/frame_mods.rs"));
+include!(concat!(env!("OUT_DIR"), "/packed_mods.rs"));
+
+/// The bytes of a [`PACKED_MODS`] entry.
+fn unpack(deflated: &[u8]) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(deflated), &mut bytes)?;
+    Ok(bytes)
+}
 
 mod host_api;
 use host_api::module;
@@ -119,7 +127,7 @@ pub fn write_workspace() -> std::io::Result<()> {
         std::fs::create_dir_all(file.parent().unwrap())?;
         std::fs::write(&file, bytes)?;
     }
-    sync_defaults(&mods_dir(), &dir.join("installed.json"), DEFAULT_MODS)?;
+    sync_defaults(&mods_dir(), &dir.join("installed.json"), DEFAULT_MODS, PACKED_MODS)?;
     crate::nerdlab::migrate::rename_module(&dir, DEFAULT_MODS)
 }
 
@@ -187,7 +195,7 @@ pub(crate) fn available_name(parent: &Path, base: &str, suffix: &str, reserved: 
         .find(|name| !reserved(name) && std::fs::symlink_metadata(parent.join(format!("{name}{suffix}"))).is_err()).unwrap()
 }
 
-fn sync_defaults(mods: &Path, installed_path: &Path, shipped_mods: &[(&str, &[u8])]) -> std::io::Result<()> {
+fn sync_defaults(mods: &Path, installed_path: &Path, shipped_mods: &[(&str, &[u8])], packed: &[(&str, &str, &[u8])]) -> std::io::Result<()> {
     let text = std::fs::read_to_string(installed_path).unwrap_or_default();
     let mut installed: Installed = serde_json::from_str(&text).unwrap_or_default();
     let names: std::collections::BTreeSet<&str> = shipped_mods.iter().filter_map(|(p, _)| p.split('/').next()).collect();
@@ -203,6 +211,7 @@ fn sync_defaults(mods: &Path, installed_path: &Path, shipped_mods: &[(&str, &[u8
         let target = mods.join(name);
         let shipped: Files = shipped_mods.iter()
             .filter_map(|(p, bytes)| Some((p.strip_prefix(&format!("{name}/"))?.to_owned(), fingerprint(bytes))))
+            .chain(packed.iter().filter_map(|(p, print, _)| Some((p.strip_prefix(&format!("{name}/"))?.to_owned(), (*print).to_owned()))))
             .collect();
         if installed.get(name) == Some(&shipped) && target.exists() && as_shipped(&target, &shipped) {
             continue;
@@ -220,6 +229,11 @@ fn sync_defaults(mods: &Path, installed_path: &Path, shipped_mods: &[(&str, &[u8
             let file = mods.join(path);
             std::fs::create_dir_all(file.parent().unwrap())?;
             std::fs::write(&file, bytes)?;
+        }
+        for (path, _, deflated) in packed.iter().filter(|(p, ..)| p.starts_with(&format!("{name}/"))) {
+            let file = mods.join(path);
+            std::fs::create_dir_all(file.parent().unwrap())?;
+            std::fs::write(&file, unpack(deflated)?)?;
         }
         installed.insert(name.to_owned(), shipped);
     }

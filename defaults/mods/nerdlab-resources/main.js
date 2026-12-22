@@ -11,7 +11,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, Scrollbar } from "gpui-base";
 import { props, closeOverlay, theme, spaces, panes, terminals, agents, exec, appHome, run, window, checking,
-  setShared } from "nerdlab";
+  setShared, shared } from "nerdlab";
 
 const REFRESH_MS = 5000;
 const WATCH_MS = 10000;
@@ -190,9 +190,14 @@ export default class Resources extends View {
     this.windows = window()?.platform === "windows";
     if (this.watch) {
       if (checking() || !this.windows) return;
-      this.sample(cx, true);
-      cx.timer.every(WATCH_MS, (cx) => {
-        if (window()?.visible === false) return;
+      // A sample is a PowerShell: taken only while the office asks (a desk's tooltip is up). Two close together
+      // at first (CPU is what changed between them), then every WATCH_MS.
+      cx.timer.every(1000, (cx) => {
+        const now = Date.now(), gap = now - (this.sampledAt ?? 0);
+        if (window()?.visible === false || now - (Number(shared("nerdlab.resources.asked")) || 0) > 3000) return;
+        if (gap < (this.before ? WATCH_MS : 2000)) return;
+        if (gap > 3 * WATCH_MS) this.now = this.before = null;
+        this.sampledAt = now;
         this.sample(cx, true);
       });
       return;

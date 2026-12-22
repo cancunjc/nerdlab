@@ -11,6 +11,7 @@ pub mod migrate;
 pub mod motion;
 pub mod notify;
 pub mod open;
+pub mod power;
 pub mod recent;
 pub mod selfupdate;
 #[cfg(windows)]
