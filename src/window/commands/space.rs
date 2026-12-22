@@ -23,6 +23,7 @@ impl AppWindow {
                     self.confirm("Close space?", &detail, "space.close", json!({ "id": id, "confirmed": true }), window, cx);
                     return;
                 }
+                self.nerdlab_remember(true); // NERDLAB: Recent spaces keeps it as it is now
                 let addrs = self.model.remove_space(&id);
                 self.close_terminals(addrs, cx);
             }

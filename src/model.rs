@@ -300,7 +300,8 @@ impl Model {
         let show = show || self.active_index().is_none();
         let active = Some(ctx.id.clone());
         self.spaces.push(Space { id: id.to_owned(), name: name.to_owned(), folder: folder.to_owned(), machine: None, tabs: vec![ctx], active, rest: Default::default() });
-        self.recent.retain(|r| r.name != name);
+        // NERDLAB: unnamed spaces share the name "": tell them apart by folder.
+        self.recent.retain(|r| r.name != name || r.folder != folder);
         if show {
             self.active = Some(id.to_owned());
         }
@@ -445,7 +446,7 @@ impl Model {
         let Some(pi) = self.spaces.iter().position(|p| p.id == id) else { return vec![] };
         let was_active = self.active_index() == Some(pi);
         let p = self.spaces.remove(pi);
-        self.recent.retain(|r| r.name != p.name);
+        self.recent.retain(|r| r.name != p.name || r.folder != p.folder); // NERDLAB
         self.recent.insert(0, Recent { name: p.name.clone(), folder: p.folder.clone() });
         self.recent.truncate(20);
         if was_active {
@@ -878,6 +879,18 @@ mod tests {
         // Opening it again takes it off the recent list.
         m.add_space("p4", "web", "/src/web", Tab::new("c4", "x", "x4", "t4"));
         assert!(m.recent.is_empty());
+    }
+
+    #[test]
+    fn closed_spaces_without_a_name_do_not_replace_each_other() {
+        let mut m = model_with_one();
+        m.add_space("a", "", "/src/a", Tab::new("ca", "", "pa", "ta"));
+        m.add_space("b", "", "/src/b", Tab::new("cb", "", "pb", "tb"));
+        m.remove_space("a");
+        m.remove_space("b");
+        m.add_space("c", "", "/src/c", Tab::new("cc", "", "pc", "tc"));
+        let folders: Vec<_> = m.recent.iter().map(|r| r.folder.as_str()).collect();
+        assert_eq!(folders, ["/src/b", "/src/a"]);
     }
 
     #[test]

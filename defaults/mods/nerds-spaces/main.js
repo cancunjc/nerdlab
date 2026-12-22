@@ -762,7 +762,7 @@ export default class Spaces extends View {
             .child(tool("space-resources", "mods/nerdlab-resources/resources.svg", "Resources: RAM and CPU per space", () => run("mod.open", { name: "nerdlab-resources" })))
             .child(tool("space-automations", "mods/workspace-chrome/clock.svg", "Automations: scheduled prompts", () => run("mod.open", { name: "nerdlab-automations" })))
             .child(tool("space-accounts", "mods/nerdlab-accounts/user.svg", `Claude accounts: ${acctName}`, () => run("mod.open", { name: "nerdlab-accounts" })))
-            .child(tool("space-sessions", "mods/nerdlab-sessions/history.svg", "Recent sessions", () => run("mod.open", { name: "nerdlab-sessions" }))))
+            .child(tool("space-sessions", "mods/nerdlab-sessions/history.svg", "Recent spaces", () => run("mod.open", { name: "nerdlab-sessions" }))))
           .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => run("space.new")).child(plus(t.muted)))))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always")
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.dragLine = null; this.overLine = null; cx.notify(); })

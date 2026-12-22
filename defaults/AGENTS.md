@@ -218,11 +218,30 @@ or Codex on a schedule while the app is open, in shared
 id in the `nerdlab.account` label). Those folders link to `~/.claude`: never
 delete one recursively.
 
-The same tools have buttons in the window: Resources, Recent sessions and
-Automations (and Claude accounts in Nerds) beside the Spaces heading; Recent
-sessions (`nerdlab-sessions`) is a popup with the closed spaces' names and
-folders (most recent first); a click opens a fresh space with that name and
-folder, without restoring its terminals; Claude accounts in the
+Four more, for Claude Code on this computer. Timeline (`nerdlab-timeline`, the
+button in a Claude pane's header): the person's messages with each one's time,
+changed files and commands; a click shows that message in the terminal (not one
+from before a compaction, and not with a draft typed or a dialog open). Fork
+conversation (`nerdlab-fork`; right-click an agent's desk or its pane, also its
+header): a copy with `claude --resume <session> --fork-session` in a new tab, or
+in a new git worktree; the original goes on. Who works with whom
+(`nerdlab-flow`, same menus): a live tree of the space's agents, what each
+started (`hc run`) and its sub-agents, models, tasks and messages; a dashed or
+"guess" link is inferred. Agent Combat (`nerdlab-combat`; right-click a space, or
+the palette): one task for up to five agents, each in its own git worktree at
+the last commit (uncommitted changes don't go); compare their changes, merge the
+one kept or have another agent combine them. Nothing of the others is deleted
+unless the person confirms it. It spends as much usage as agents run: start one
+only when asked.
+
+The same tools have buttons in the window: Resources, Recent spaces and
+Automations (and Claude accounts in Nerds) beside the Spaces heading. Spaces
+save themselves: while open, each one's tabs, splits, folders and Claude Code
+conversations are kept in `recent-spaces.json` (the app's home; also after a
+crash). Recent spaces (`nerdlab-sessions`) lists the closed ones; a click, or
+`nerdlab do nerdlab.restore_space --id <id>`, brings one back and resumes its
+Claude conversations. Other programs that were running are named in a notice,
+never started again. Claude accounts in the
 main footer (`sheet-accounts`); Compose prompt next to `+` in the tab row,
 with the queue count and right-click to compose; Agent requests by clicking
 the needs-you count or the footer bell; Resume Claude sessions in the footer,

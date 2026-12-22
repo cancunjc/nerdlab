@@ -23,7 +23,7 @@ import { planWalk } from "./walk.js"; // NERDLAB: walks around the other desks t
 
 // The figure editor, as a dialog; `space` opens it on that space's pick.
 // NERDLAB: the right-click menu of one agent, at the pointer.
-const openAgentMenu = (address) => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 300, height: 330, props: { agentMenu: true, address } });
+const openAgentMenu = (address) => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 300, height: 396, props: { agentMenu: true, address } });
 // NERDLAB: sleeping agents (nerdlab-sleep) leave their desk empty in the office; clicking it wakes them.
 const fmtFreed = (bytes) => {
   if (!bytes) return "";

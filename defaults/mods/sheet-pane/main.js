@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { panes, props, run, theme, home } from "nerdlab";
+import { openOverlay, panes, props, run, theme, home } from "nerdlab";
 
 function icon(p, size, color) {
   if (!p?.icon) return null;
@@ -89,6 +89,11 @@ export default class Pane extends View {
       .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
       .when(st === "blocked", el => el.child(div().flex_none().px(6).h(18).flex().items_center().rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).child("Needs you")))
       .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(t.done)))
+      // NERDLAB: the conversation's timeline, for Claude Code.
+      .when(Boolean(p.terminal) && p.program?.key === "claude", el => el.child(div().id(`ph-t-${pane}`).flex_none().p(3).rounded(4).cursor_pointer()
+        .hover((s) => s.bg(t.hover)).tooltip("Timeline: your messages and what each one did")
+        .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "nerdlab-timeline", kind: "window", key: "nerdlab-timeline", width: 430, height: 600, at: { x: 60, y: 90 }, props: { terminal: p.terminal } }); })
+        .child(svg("mods/nerdlab-timeline/timeline.svg").size(14).text_color(t.dim))))
       .when(this.hovered, el => el
         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
         .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))

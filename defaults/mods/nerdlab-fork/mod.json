@@ -1,0 +1,2 @@
+{ "place": "none", "title": "Fork conversation",
+  "overlay": { "kind": "dialog", "width": 480, "height": 330 } }

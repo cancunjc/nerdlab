@@ -8,6 +8,9 @@ use crate::hc::Core;
 // NERDLAB: NerdLab's additions to the window (undo close, keep awake, its commands).
 #[path = "nerdlab/app_window.rs"]
 mod nerdlab_app_window;
+// NERDLAB: Recent spaces.
+#[path = "nerdlab/recent_window.rs"]
+mod nerdlab_recent_window;
 mod commands;
 mod corners;
 mod floats;
@@ -3278,7 +3281,7 @@ impl AppWindow {
         // A mod someone edited under 0.1.0 still says project.* / context.*.
         let current = crate::keys::current(name);
         let name = current.as_str();
-        if let Some(reply) = self.nerdlab_run(name, window, cx) { return reply; } // NERDLAB: NerdLab's own commands
+        if let Some(reply) = self.nerdlab_run(name, &args, window, cx) { return reply; } // NERDLAB: NerdLab's own commands
         // `name:value`, as in keys.json.
         if let Some((n, v)) = name.split_once(':')
             && let Some(c) = crate::commands::find(n)

@@ -97,6 +97,65 @@ pub(crate) fn write(path: &Path, text: &str, expected: Option<&str>) -> Result<(
     result
 }
 
+/// NERDLAB: how much of a file one `read_lines` call goes through, and the
+/// longest line it takes (a longer one is skipped).
+const CHUNK: usize = 1024 * 1024;
+const LINE_LIMIT: usize = 64 * 1024 * 1024;
+
+#[derive(Debug, PartialEq)]
+pub struct Lines {
+    pub text: String,
+    /// Where the next call starts.
+    pub next: u64,
+    pub size: u64,
+}
+
+/// NERDLAB: whole lines of a growing file (a log, JSON lines) from byte `from`,
+/// about 1 MiB of it at a time; with `containing`, only the lines holding one
+/// of those. A `from` past the end (the file was replaced) answers `next: 0`.
+/// The last line waits for its newline. None when the file is absent.
+pub fn read_lines(path: &Path, from: u64, containing: &[String]) -> Result<Option<Lines>, String> {
+    use std::io::{Seek, SeekFrom};
+    let fail = |e: std::io::Error| e.to_string();
+    let meta = match std::fs::metadata(path) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(fail(e)),
+    };
+    if !meta.is_file() {
+        return Err("Not a regular file".into());
+    }
+    let size = meta.len();
+    if from > size {
+        return Ok(Some(Lines { text: String::new(), next: 0, size }));
+    }
+    let mut file = std::fs::File::open(path).map_err(fail)?;
+    file.seek(SeekFrom::Start(from)).map_err(fail)?;
+    let mut bytes = Vec::new();
+    let end = loop {
+        let had = bytes.len();
+        (&mut file).take(CHUNK as u64).read_to_end(&mut bytes).map_err(fail)?;
+        if let Some(at) = bytes.iter().rposition(|b| *b == b'\n') {
+            break at + 1;
+        }
+        if bytes.len() == had {
+            break 0; // the last line isn't finished yet
+        }
+        if bytes.len() > LINE_LIMIT {
+            // Too long to take: step over what was read of it.
+            return Ok(Some(Lines { text: String::new(), next: from + bytes.len() as u64, size }));
+        }
+    };
+    let mut text = String::new();
+    for line in bytes[..end].split_inclusive(|b| *b == b'\n') {
+        let line = String::from_utf8_lossy(line);
+        if containing.is_empty() || containing.iter().any(|c| line.contains(c.as_str())) {
+            text.push_str(&line);
+        }
+    }
+    Ok(Some(Lines { text, next: from + end as u64, size }))
+}
+
 /// Reads off the UI thread: the text, or null when absent.
 pub fn read_with(
     on: Option<String>,
@@ -216,5 +275,42 @@ mod tests {
         assert_eq!(remote.recv_blocking().unwrap().unwrap().as_deref(), Some("remote"));
         let again = read_with(None, path, |_, _| Ok(Some("new".into())));
         assert_eq!(again.recv_blocking().unwrap().unwrap().as_deref(), Some("new"));
+    }
+}
+
+#[cfg(test)]
+mod lines_tests {
+    use super::*;
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("nerdlab-lines-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        path
+    }
+
+    #[test]
+    fn reads_whole_lines_from_where_it_left_off() {
+        let path = scratch("log.jsonl");
+        assert_eq!(read_lines(&path, 0, &[]).unwrap(), None);
+        std::fs::write(&path, "one\ntwo\nhalf").unwrap();
+        let first = read_lines(&path, 0, &[]).unwrap().unwrap();
+        assert_eq!((first.text.as_str(), first.next, first.size), ("one\ntwo\n", 8, 12));
+        // The unfinished line waits for its newline.
+        assert_eq!(read_lines(&path, 8, &[]).unwrap().unwrap().next, 8);
+        std::fs::write(&path, "one\ntwo\nhalf done\nskip\n").unwrap();
+        let only = read_lines(&path, 8, &["done".into()]).unwrap().unwrap();
+        assert_eq!((only.text.as_str(), only.next), ("half done\n", 23));
+        // Replaced by a shorter file: start over.
+        std::fs::write(&path, "new\n").unwrap();
+        assert_eq!(read_lines(&path, 23, &[]).unwrap().unwrap().next, 0);
+    }
+
+    #[test]
+    fn a_line_longer_than_a_chunk_comes_whole() {
+        let path = scratch("big");
+        let long = "x".repeat(CHUNK * 2 + 10);
+        std::fs::write(&path, format!("{long}\nend\n")).unwrap();
+        let first = read_lines(&path, 0, &[]).unwrap().unwrap();
+        assert!(first.text.starts_with(&long) && first.next >= long.len() as u64 + 1);
     }
 }

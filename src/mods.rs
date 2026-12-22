@@ -947,6 +947,7 @@ fn terminal_rows(args: &nerdlab_shell::HostArguments) -> nerdlab_shell::HostResu
         ("cells".into(), HostValue::Array(row.cells.into_iter().map(|cell| HostValue::Object(vec![
             ("text".into(), HostValue::Str(cell.text)),
             ("wide".into(), HostValue::Bool(cell.wide)),
+            ("dim".into(), HostValue::Bool(cell.dim)), // NERDLAB
         ])).collect())),
         ("wrapped".into(), HostValue::Bool(row.wrapped)),
     ])).collect();

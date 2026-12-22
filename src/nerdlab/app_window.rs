@@ -107,6 +107,7 @@ impl AppWindow {
     /// Every tick: awake while an agent works; end parked terminals past their minute.
     pub(super) fn nerdlab_tick(&mut self, cx: &mut Context<Self>) {
         crate::nerdlab::awake::set(self.live.values().any(|r| r.get("status").and_then(Value::as_str) == Some("working")));
+        self.nerdlab_remember(false);
         let now = now();
         let over: Vec<String> = self.live.iter()
             .filter(|(a, r)| {
@@ -158,8 +159,12 @@ impl AppWindow {
     }
 
     /// NerdLab's own commands (`nerdlab::commands`), before Herdr's.
-    pub(super) fn nerdlab_run(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) -> Option<Value> {
+    pub(super) fn nerdlab_run(&mut self, name: &str, args: &Value, window: &mut Window, cx: &mut Context<Self>) -> Option<Value> {
         match name {
+            "nerdlab.restore_space" => {
+                let Some(id) = args.get("id").and_then(Value::as_str) else { return Some(json!({ "error": "nerdlab.restore_space needs id" })) };
+                Some(self.nerdlab_restore(id, window, cx).unwrap_or_else(|e| json!({ "error": e })))
+            }
             "nerdlab.reopen" => Some(self.nerdlab_reopen(window, cx).map_or_else(|e| json!({ "error": e }), |n| json!({ "reopened": n }))),
             _ => None,
         }

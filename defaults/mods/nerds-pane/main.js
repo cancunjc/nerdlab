@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, InputState, Input } from "gpui-base";
-import { panes, props, run, theme, home, layout, shared, setShared, appHome, readTextFile, writeTextFile, window } from "nerdlab";
+import { openOverlay, panes, props, run, theme, home, layout, shared, setShared, appHome, readTextFile, writeTextFile, window } from "nerdlab";
 import { agentOf, duckMood, duckWidth, mood } from "./duck.js";
 // NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
 let _themeNow = null;
@@ -169,6 +169,11 @@ export default class CompanyPane extends View {
       .text_size(12)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
+      // NERDLAB: right-click on the header: the pane's menu.
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        openOverlay({ mod: "menu", kind: "popup", width: 220, height: 460, props: { tab: "pane", target: { pane, terminal: p.terminal } } });
+      })
       .child(avatar)
       .child(h_flex().flex_none().gap(7).items_center()
         .child(edit("name", div().id(`pn-${pane}`).truncate().max_w(220).px(3).font_family(MONO).font_bold().text_size(12).text_color(t.foreground).child(title), 170))
@@ -183,6 +188,11 @@ export default class CompanyPane extends View {
       .when(Boolean(termId), el => el.child(termId))
       .child(div().flex_1().truncate().font_family(MONO).text_size(11).text_color(t.dim).child(folder(p.cwd)))
       .when(Boolean(status), el => el.child(status))
+      // NERDLAB: the conversation's timeline, always there for Claude Code.
+      .when(Boolean(p.terminal) && p.program?.key === "claude", el => el.child(div().id(`ph-t-${pane}`).relative().p(4).cursor_pointer()
+        .hover((s) => s.bg(t.hover)).tooltip("Timeline: your messages and what each one did")
+        .on_click((_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "nerdlab-timeline", kind: "window", key: "nerdlab-timeline", width: 430, height: 600, at: { x: 60, y: 90 }, props: { terminal: p.terminal } }); })
+        .child(svg("mods/nerdlab-timeline/timeline.svg").size(14).text_color(t.dim))))
       .when(this.hovered, el => el
         .child(this.button(t, `ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
         .child(this.button(t, `ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane }))

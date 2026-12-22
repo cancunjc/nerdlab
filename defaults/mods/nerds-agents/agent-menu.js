@@ -98,6 +98,17 @@ export default class AgentMenu extends View {
     openOverlay({ mod: "nerdlab-resources", kind: "dialog", width: 700, height: 560, props: { agent: a.address } });
   }
 
+  // NERDLAB: the dialogs that work on this agent's conversation.
+  fork(a) {
+    this.close();
+    openOverlay({ mod: "nerdlab-fork", kind: "dialog", width: 480, height: 330, props: { terminal: a.address } });
+  }
+
+  map(a) {
+    this.close();
+    openOverlay({ mod: "nerdlab-flow", kind: "window", key: "nerdlab-flow", width: 880, height: 580, props: { terminal: a.address } });
+  }
+
   focus(a) {
     this.close();
     if (a.pane) run("pane.focus", { pane: a.pane });
@@ -177,6 +188,7 @@ export default class AgentMenu extends View {
     const fgName = term?.foreground?.name ?? "";
     const sleepable = kind.includes("claude") || kind.includes("opencode")
       || /^claude(\.exe)?$/i.test(fgName) || /^opencode(\.exe|\.cmd|\.ps1)?$/i.test(fgName);
+    const claude = !a.address.includes("/") && (kind.includes("claude") || /^claude(\.exe)?$/i.test(fgName));
     const nameRow = this.editing
       ? h_flex().flex_none().h(30).gap(4).items_center()
           .child(div().flex_1().min_w(0).h(26).px(6).flex().items_center().rounded(5).border_1().border_color(t.accent)
@@ -195,6 +207,10 @@ export default class AgentMenu extends View {
       .child(divider())
       .child(this.row(t, "agm-sleep", "Sleep agent", sleepable ? null : "Only Claude Code and OpenCode agents can be resumed after sleep", (cx) => this.sleep(a), !sleepable,
         "Close the terminal to free memory and save its session: its desk stays empty in the office and you can wake it later"))
+      .child(this.row(t, "agm-fork", "Fork conversation…", claude ? null : "Only Claude Code conversations can be forked", () => this.fork(a), !claude,
+        "Open a copy of this conversation in another tab to try another path; the original stays"))
+      .child(this.row(t, "agm-map", "Who works with whom…", null, () => this.map(a), false,
+        "A live map of this space's agents, their sub-agents and messages"))
       .child(this.row(t, "agm-resources", "Resources…", null, () => this.resources(a)))
       .child(divider())
       .child(this.row(t, "agm-focus", "Focus agent", null, () => this.focus(a)))
