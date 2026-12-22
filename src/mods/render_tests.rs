@@ -1844,3 +1844,54 @@ fn status_bar_counts_agents_in_the_singular_and_the_plural(cx: &mut TestAppConte
     assert!(tree.contains("2 agents"), "two agents are plural: {tree}");
     assert!(tree.contains("2 need you") && !tree.contains("2 needs you"), "two blocked agents need you: {tree}");
 }
+
+/// NERDLAB: the window that counts down to an update draws, and its "Later"
+/// works without the press reaching what is behind the button.
+#[gpui::test]
+fn the_update_restart_window_draws_and_can_be_put_off(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, VisualTestContext, point, px, size};
+
+    cx.update(nerdlab_shell::init);
+    let staged = Staged::new();
+    std::fs::write(staged.0.join("main.js"), r#"
+import Updater from "./mods/nerdlab-updater/main.js";
+import { div } from "gpui-kit";
+import { setShared } from "nerdlab";
+export default class Behind extends Updater {
+  renderRestart() {
+    return div().id("behind").size_full().on_mouse_down("left", () => setShared("test.behind", true)).child(super.renderRestart());
+  }
+}
+"#).unwrap();
+    let calls = Rc::new(RefCell::new(Calls::default()));
+    calls.borrow_mut().shared.insert("nerdlab.updater".into(), json!({"ready":{"version":"9.9.9"}}));
+    let values = fixture(false, json!({"restart":true,"overlay":"o1"}), updates("current", "current"));
+    nerdlab_shell::policy::set_default(Policy::new()
+        .with_capabilities(Capabilities::new().read_roots([staged.0.clone()]))
+        .with_host_module(module(values, calls.clone())).unwrap());
+    let runtime = ShellRuntime::new_isolated().unwrap();
+    let window = cx.add_window(|window, cx| RootedView(runtime.try_load(&staged.0, window, cx).unwrap()));
+    let mut context = VisualTestContext::from_window(window.into(), cx);
+    context.simulate_resize(size(px(380.), px(190.)));
+    context.run_until_parked();
+    context.update(|window, cx| window.draw(cx).clear(cx));
+    let view: gpui::Entity<nerdlab_shell::ScriptView> = window
+        .root(&mut context)
+        .unwrap()
+        .read_with(&context, |root, cx| root.0.read(cx).content().clone().downcast().unwrap());
+    let tree = context.update(|_, cx| view.read(cx).snapshot().map(nerdlab_shell::RenderSnapshot::debug_tree).unwrap_or_default());
+    assert!(tree.contains("NerdLab v9.9.9 is ready") && tree.contains("Restart now") && tree.contains("Later"), "{tree}");
+
+    // "Later" is the leftmost button: the first press that closes the window is on it.
+    let mut behind = false;
+    let put_off = (0..24).flat_map(|row| (0..48).map(move |column| point(px(column as f32 * 8.), px(row as f32 * 8.)))).any(|at| {
+        behind |= calls.borrow_mut().shared.remove("test.behind").is_some();
+        context.simulate_click(at, Modifiers::default());
+        context.run_until_parked();
+        calls.borrow().effects.iter().any(|(name, _)| name == "closeOverlay")
+    });
+    assert!(put_off, "no button closed the window: {:?}", calls.borrow().effects);
+    assert!(behind, "a press beside the buttons should reach what is behind");
+    assert!(!calls.borrow().shared.contains_key("test.behind"), "the press on the button went through it");
+    assert!(calls.borrow().unexpected.is_empty(), "{:?}", calls.borrow().unexpected);
+}

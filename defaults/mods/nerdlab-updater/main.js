@@ -318,7 +318,7 @@ export default class Updater extends View {
     return h_flex().id(id).h(28).px(12).items_center().rounded(7).text_size(12).cursor_pointer()
       .bg(primary ? t.solid : t.raised).text_color(primary ? t.solid_foreground : t.foreground)
       .hover((h) => h.opacity(0.88))
-      .on_mouse_down((_e, cx) => cx.stopPropagation())
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click((_e, cx) => action(cx)).child(label);
   }
 
