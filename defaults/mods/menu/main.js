@@ -56,6 +56,9 @@ function items(p, git) {
           : []),
         // NERDLAB: fork this pane's Claude conversation (a reason instead of a command: shown disabled).
         ...(term
+          ? [["Who works with whom…", "nerdlab.overlay", { mod: "nerdlab-flow", kind: "window", key: "nerdlab-flow", width: 880, height: 580, props: { terminal: tg.terminal } }]]
+          : []),
+        ...(term
           ? [["Fork conversation…", "nerdlab.overlay", { mod: "nerdlab-fork", kind: "dialog", width: 480, height: 330, props: { terminal: tg.terminal } }, claudeOnly(term)]]
           : []),
         ...(term
@@ -108,7 +111,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : args?.mod === "nerdlab-fork" ? "git-branch" : command === "nerdlab-watch.resume" ? "clock" : command === "nerdlab.overlay" && args?.mod === "nerdlab-compose" ? "square-pen" : command === "nerdlab.overlay" && args?.mod === "nerdlab-explain" ? "search" : command === "nerdlab.overlay" && args?.mod === "nerdlab-automations" ? "clock" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : args?.mod === "nerdlab-fork" ? "git-branch" : args?.mod === "nerdlab-flow" ? "git-branch" : command === "nerdlab-watch.resume" ? "clock" : command === "nerdlab.overlay" && args?.mod === "nerdlab-compose" ? "square-pen" : command === "nerdlab.overlay" && args?.mod === "nerdlab-explain" ? "search" : command === "nerdlab.overlay" && args?.mod === "nerdlab-automations" ? "clock" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 

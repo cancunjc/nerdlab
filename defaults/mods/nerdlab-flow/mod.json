@@ -1,0 +1,4 @@
+{ "place": "none", "title": "Agent map",
+  "overlay": { "kind": "window", "width": 880, "height": 580 },
+  "palette": [{ "title": "Agent map: who works with whom", "command": "mod.open", "args": { "name": "nerdlab-flow" },
+    "words": "agent map flow diagram subagents tree quien trabaja con quien diagrama subagentes mapa" }] }

@@ -104,6 +104,11 @@ export default class AgentMenu extends View {
     openOverlay({ mod: "nerdlab-fork", kind: "dialog", width: 480, height: 330, props: { terminal: a.address } });
   }
 
+  map(a) {
+    this.close();
+    openOverlay({ mod: "nerdlab-flow", kind: "window", key: "nerdlab-flow", width: 880, height: 580, props: { terminal: a.address } });
+  }
+
   focus(a) {
     this.close();
     if (a.pane) run("pane.focus", { pane: a.pane });
@@ -204,6 +209,8 @@ export default class AgentMenu extends View {
         "Close the terminal to free memory and save its session: its desk stays empty in the office and you can wake it later"))
       .child(this.row(t, "agm-fork", "Fork conversation…", claude ? null : "Only Claude Code conversations can be forked", () => this.fork(a), !claude,
         "Open a copy of this conversation in another tab to try another path; the original stays"))
+      .child(this.row(t, "agm-map", "Who works with whom…", null, () => this.map(a), false,
+        "A live map of this space's agents, their sub-agents and messages"))
       .child(this.row(t, "agm-resources", "Resources…", null, () => this.resources(a)))
       .child(divider())
       .child(this.row(t, "agm-focus", "Focus agent", null, () => this.focus(a)))

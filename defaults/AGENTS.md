@@ -224,7 +224,10 @@ changed files and commands; a click shows that message in the terminal (not one
 from before a compaction, and not with a draft typed or a dialog open). Fork
 conversation (`nerdlab-fork`; right-click an agent's desk or its pane, also its
 header): a copy with `claude --resume <session> --fork-session` in a new tab, or
-in a new git worktree; the original goes on.
+in a new git worktree; the original goes on. Who works with whom
+(`nerdlab-flow`, same menus): a live tree of the space's agents, what each
+started (`hc run`) and its sub-agents, models, tasks and messages; a dashed or
+"guess" link is inferred.
 
 The same tools have buttons in the window: Resources, Recent spaces and
 Automations (and Claude accounts in Nerds) beside the Spaces heading. Spaces
