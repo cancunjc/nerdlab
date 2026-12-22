@@ -659,6 +659,10 @@ export default class Settings extends View {
         this.row(t, "Dark", null, this.themePicker(t, false)),
         this.row(t, "Light", null, this.themePicker(t, true)),
       ], "For the layout you're in: each layout keeps its own light and dark theme."))
+      .child(this.group(t, "Energy", [
+        this.row(t, "Energy saver", "Animations slow down while NerdLab is behind another window or on battery.",
+          this.toggle(t, "st-energy_saver", p.energy_saver ?? true, (_e, cx) => this.change((q) => (q.energy_saver = !(q.energy_saver ?? true)), cx))),
+      ]))
       .child(this.group(t, "Size and fonts", typography));
   }
 

@@ -704,6 +704,7 @@ impl AppWindow {
         // A hidden window draws no frames, so publish here rather than in render:
         // a mod's timer can see it and stop work nobody can see.
         w._visibility = Some(cx.observe_window_visibility(window, |this, _, window, cx| {
+            this.update_pace(window); // NERDLAB: energy saver
             if mods::publish_window(this.window_json(window)) {
                 this.refresh_snapshot_mods(cx);
             }
@@ -3866,6 +3867,17 @@ impl AppWindow {
         json!({ "spaces": spaces, "recent": m.recent })
     }
 
+    /// NERDLAB: energy saver: sets how fast animations run (focus, battery, visibility).
+    fn update_pace(&mut self, window: &mut Window) {
+        use nerdlab_shell::Pace;
+        use crate::nerdlab::power;
+        let pace = power::pace(settings::get().energy_saver, window.is_visible(), window.is_window_active(), power::on_battery());
+        // A stopped animation starts again only by being drawn.
+        if nerdlab_shell::set_pace(pace) == Pace::Off && pace != Pace::Off {
+            window.refresh();
+        }
+    }
+
     // ---- mods on disk ----------------------------------------------------
 
     fn poll(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -3892,6 +3904,7 @@ impl AppWindow {
         for id in expired {
             self.close_overlay(&id, window, cx);
         }
+        self.update_pace(window); // NERDLAB: energy saver
         let active = window.is_window_active();
         if active != self.window_active {
             self.window_active = active;

@@ -3409,6 +3409,37 @@ impl Loop {
 const TICK_MS: f64 = 1000.0 / 12.0;
 /// The longest a loop that isn't visibly changing sleeps, in ticks.
 const QUIET_TICKS: u32 = 12;
+/// Slowed down, animations keep one tick in this many (3 fps).
+const SLOW_TICKS: i64 = 4;
+
+/// NERDLAB: how fast animations run. The app sets it (its energy saver).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pace {
+    #[default]
+    Full,
+    Slow,
+    /// Nothing is drawn again: the window can't be seen.
+    Off,
+}
+
+thread_local! {
+    static PACE: std::cell::Cell<Pace> = const { std::cell::Cell::new(Pace::Full) };
+}
+
+pub fn pace() -> Pace {
+    PACE.with(|p| p.get())
+}
+
+/// Sets the pace and returns the one before. Coming out of [`Pace::Off`] the
+/// window must be drawn again: that starts the animations.
+pub fn set_pace(pace: Pace) -> Pace {
+    PACE.with(|p| p.replace(pace))
+}
+
+/// The tick something due on `tick` waits for at the current pace.
+fn paced(tick: i64) -> i64 {
+    if pace() == Pace::Full { tick } else { (tick + SLOW_TICKS - 1) / SLOW_TICKS * SLOW_TICKS }
+}
 
 /// The first tick after `now`.
 fn tick_after(now: f64) -> f64 {
@@ -3458,7 +3489,7 @@ fn timer_tick(delay: Duration, now: f64) -> Option<i64> {
 /// Waits out `delay` for a repeating timer. One as fast as the animations
 /// keeps their ticks, so what it redraws shares their window frame.
 pub(crate) async fn timer_wait(delay: Duration, cx: &mut gpui::AsyncApp) {
-    let Some(tick) = timer_tick(delay, loop_clock_ms()) else {
+    let Some(tick) = timer_tick(delay, loop_clock_ms()).map(paced) else {
         cx.background_executor().timer(delay).await;
         return;
     };
@@ -3477,10 +3508,10 @@ pub(crate) async fn timer_wait(delay: Duration, cx: &mut gpui::AsyncApp) {
 
 /// Draws the view being rendered again at `at`, a tick of the shared clock.
 fn wake_view_at(at: f64, window: &Window, cx: &mut App) {
-    if checking() {
+    if checking() || pace() == Pace::Off {
         return;
     }
-    let (view, tick, now) = (window.current_view(), (at / TICK_MS).round() as i64, (loop_clock_ms() / TICK_MS) as i64);
+    let (view, tick, now) = (window.current_view(), paced((at / TICK_MS).round() as i64), (loop_clock_ms() / TICK_MS) as i64);
     let first = TICKS.with(|ticks| {
         let mut ticks = ticks.borrow_mut();
         // An earlier tick draws it, and it asks again then.
@@ -3868,8 +3899,20 @@ fn animate_length(
     *target = Some(sampled.into());
 }
 
+/// NERDLAB: a transition this long is scenery (a walk, a drifting cloud), not
+/// the answer to a click: it steps with the loops on the shared clock instead
+/// of redrawing the window at the display's full rate.
+const SCENERY: Duration = Duration::from_secs(1);
+
+fn next_tick(window: &mut Window, cx: &mut App) {
+    wake_view_at(tick_after(loop_clock_ms()), window, cx);
+}
+
 fn transition_policy(duration: Duration, delay: Duration, easing: &str) -> Transition {
-    let policy = Transition::new(duration).delay(delay);
+    let mut policy = Transition::new(duration).delay(delay);
+    if duration >= SCENERY {
+        policy = policy.next_frame(next_tick);
+    }
     match easing {
         "linear" => policy.ease(|value| value),
         "ease-in" => policy.ease(ease_in_cubic),
@@ -4792,6 +4835,14 @@ mod loop_tests {
         near(swing("left", 0.0, 9.0, 20_000.0).next_change(1.0), tick(7.0));
         // Beyond fully clear nothing shows; it only sleeps so long.
         near(swing("opacity", -60.0, -1.0, 1000.0).next_change(1.0), tick(f64::from(QUIET_TICKS)));
+    }
+
+    #[test]
+    fn a_slow_pace_keeps_one_tick_in_four() {
+        assert_eq!([paced(1), paced(4), paced(5)], [1, 4, 5]);
+        assert_eq!(set_pace(Pace::Slow), Pace::Full);
+        assert_eq!([paced(1), paced(4), paced(5)], [4, 4, 8]);
+        set_pace(Pace::Full);
     }
 
     #[test]

@@ -1082,6 +1082,9 @@ What's about the user, never a look:
   `p` writes Linux primary selection. `s` is ignored; cut buffers `0`–`7`
   are treated as the system clipboard.
   Clipboard reads (`?`) are never allowed.
+- `energy_saver`: animations slow down while the window is behind another or
+  the computer runs on battery (default `true`; battery is read on Windows
+  only). Minimized or hidden, they stop either way. Alerts are not delayed.
 - `copy_on_select`: copy a mouse selection to the clipboard on release (default
   `true`). Set `false` to leave the clipboard untouched while keeping the selection
   visible; `terminal.copy` (Cmd+C/Ctrl+Shift+C) still copies it. Where Linux
@@ -1337,7 +1340,9 @@ Rules:
   1500 })` (passes `[time 0..1, value]` keys one way, then starts over;
   `easing: "step"` jumps key to key, a flip-book), and
   `.transition(...)` for changes: they run without your script and stop
-  when not shown. Timers are for data (a clock, a fetch), and only as often
+  when not shown. Loops, sequences and transitions of 1 s or more (scenery:
+  a walk, a drifting cloud) step 12 times a second; shorter transitions use
+  every display frame. Timers are for data (a clock, a fetch), and only as often
   as what they show changes. Mod timers keep running while the window is
   hidden. To pause a stream or poll, check `window()?.visible` in the timer
   and stop when it turns false. Read it in `render` and restart when true.

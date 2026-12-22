@@ -10,6 +10,7 @@ pub mod mcp;
 pub mod migrate;
 pub mod notify;
 pub mod open;
+pub mod power;
 pub mod selfupdate;
 pub mod window_icon;
 

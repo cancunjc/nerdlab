@@ -124,11 +124,14 @@ pub struct Transition {
     delay: SignedDuration,
     easing: Easing,
     reduced_motion: ReducedMotion,
+    /// NERDLAB: who asks for the next frame, in place of every display frame.
+    next_frame: Option<fn(&mut Window, &mut App)>,
 }
 
 impl Transition {
     pub fn new(duration: Duration) -> Self {
         Self {
+            next_frame: None,
             duration,
             delay: SignedDuration::ZERO,
             easing: Easing::Custom(Rc::new(ease_out_cubic)),
@@ -149,6 +152,13 @@ impl Transition {
 
     pub fn delay(mut self, delay: impl Into<SignedDuration>) -> Self {
         self.delay = delay.into();
+        self
+    }
+
+    /// NERDLAB: [`transition`] calls this while running instead of asking for
+    /// the next display frame.
+    pub fn next_frame(mut self, ask: fn(&mut Window, &mut App)) -> Self {
+        self.next_frame = Some(ask);
         self
     }
 
@@ -402,6 +412,7 @@ where
 
     let snapshot = state.read(cx).clone();
     let reduced = cx.reduce_motion();
+    let next_frame = policy.next_frame;
     let sampled = sample_transition(&snapshot, target, policy, now, reduced, |update| {
         state.update(cx, |state, _| update(state));
     });
@@ -409,7 +420,10 @@ where
         sampled.status,
         MotionStatus::Delayed | MotionStatus::Running
     ) {
-        window.request_animation_frame();
+        match next_frame {
+            Some(ask) => ask(window, cx),
+            None => window.request_animation_frame(),
+        }
     }
     sampled
 }
