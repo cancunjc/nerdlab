@@ -3,7 +3,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextView } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, settings, openOverlay, closeOverlay, props, window, layout, appHome, home, exec, readTextFile, writeTextFile, nextCommand, hc, knownAgents, checking, layoutOptions } from "nerdlab";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, settings, openOverlay, closeOverlay, props, window, layout, appHome, home, exec, readTextFile, writeTextFile, watchFolder, nextCommand, hc, knownAgents, checking, layoutOptions } from "nerdlab";
 import { figureFor } from "./figures.js";
 import { agentOf, speciesOf, duckWidth, duckMood, mood, IDLE_SNOOZE, IDLE_URGE, DUCK_CENTER } from "./duck.js";
 import { castSpecies, loadCast, assignCast, castFurniture } from "./cutout.js"; // Nerds: cut-out cast
@@ -11,6 +11,8 @@ import { scene, sceneLayout, yHorizon, phaseOf } from "./scene.js";
 import { Visitors, CAT_W, CAT_H } from "./visitors.js"; // NERDLAB: birds, a plane, a UFO, the lady with the water and the kitten
 // NERDLAB: a break walks to the cooler and back (ms each way); neighbours cheer a finished desk this long; tired after this much work.
 const BREAK_WALK = 2400, CHEER_MS = 7000, TIRED_MS = 2 * 3600000;
+// NERDLAB: git is asked again after this long even if no file change was seen: a watched repo, any other folder.
+const RESCAN_WATCHED = 5 * 60000, RESCAN = 60000, SCAN_PAUSE = 3000;
 import AgentMenu from "./agent-menu.js"; // NERDLAB: right-click menu for one agent
 import { nerdlabContext } from "./nerdlab.js"; // NERDLAB: context used
 import { snapshot, clashes, hire, agentTaskArgv } from "./crew.js";
@@ -35,7 +37,9 @@ const wakeSleeper = (id) => {
   run("nerdlab-sleep.wakeRequested");
 };
 const openSleepMenu = (sleepId) => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 270, height: 170, props: { agentMenu: true, sleepId } });
-// NERDLAB: the desk tooltip (variant A: taped paper card) with live Resources RAM/CPU.
+// NERDLAB: the desk tooltip (variant A: taped paper card) with live Resources RAM/CPU. nerdlab-resources samples (a
+// PowerShell each time) only while asked.
+const askResources = () => setShared("nerdlab.resources.asked", Date.now());
 const TIP_STATES = {
   working: { paper: "#fdf3dc", ink: "#2a1a14", get accent() { return th().ansi4; }, label: "WORKING" },
   blocked: { paper: "#f6b3c2", ink: "#2a0f16", accent: "#e5484d", label: "NEEDS YOU" },
@@ -550,14 +554,18 @@ export default class Agents extends View {
     this.repoInput = InputState.new({ placeholder: "Repo folder" });
     this.ticketInput.on("submit", (_e, cx) => this.doHire(cx));
     this.repoInput.on("submit", (_e, cx) => this.doHire(cx));
-    // Who is about to step on whom: every few seconds, ask git what each desk has changed.
+    // Who is about to step on whom: ask git what each desk has changed, again only when its files change (NERDLAB).
     this.clash = new Map();
     this.clashSig = "";
     this.scanning = false;
+    this.repos = new Map(); // folder -> what git said there
+    this.touched = new Set(); // folders with a file change since
+    this.repoWatches = new Map(); // watched folder -> the desks' folders it speaks for
     this.scan(cx);
     cx.timer.every(6000, (cx) => this.scan(cx));
     // Codex & Antigravity do not report context via OSC, but write session/transcript files: read them for each desk.
     this.ctxRead = new Map();
+    this.ctxStatus = new Map(); // NERDLAB: the agent's state at its last read
     this.scanCodex(cx);
     cx.timer.every(8000, (cx) => this.scanCodex(cx));
     // Nerds: load who is who, then give every new agent its character (random among the free ones).
@@ -601,6 +609,7 @@ export default class Agents extends View {
     this.nudged = new Map();
     cx.timer.every(1000, (cx) => {
       const now = Date.now();
+      if (this.tipAddr) askResources(); // NERDLAB: its tooltip shows RAM and CPU
       if (this.hint && now > this.hint.until) { this.hint = null; cx.notify(); }
       if (this.nudged.size) {
         for (const [addr, until] of this.nudged) if (now > until) this.nudged.delete(addr);
@@ -1036,13 +1045,49 @@ export default class Agents extends View {
       const remote = new Set(spaces().filter((x) => x.machine).map((x) => x.id));
       const paneBy = new Map(panes().map((p) => [p.pane, p]));
       const ags = agents().filter((a) => !remote.has(a.space));
-      const snap = await snapshot(exec, ags.map((a) => ({ address: a.address, cwd: paneBy.get(a.pane)?.cwd })).filter((i) => i.cwd));
+      const items = ags.map((a) => ({ address: a.address, cwd: paneBy.get(a.pane)?.cwd })).filter((i) => i.cwd);
+      // NERDLAB: each look at git is several processes; only new, changed or long-unseen folders get one.
+      const now = Date.now();
+      const stale = [...new Set(items.map((i) => i.cwd))].filter((cwd) => {
+        const seen = this.repos.get(cwd);
+        return !seen || this.touched.has(cwd) || now - seen.at >= (this.repoWatches.has(seen.top) ? RESCAN_WATCHED : RESCAN);
+      });
+      if (stale.length) {
+        for (const cwd of stale) this.touched.delete(cwd);
+        const found = await snapshot(exec, stale.map((cwd) => ({ address: cwd, cwd })));
+        for (const [cwd, repo] of found) {
+          this.repos.set(cwd, { ...repo, at: now });
+          if (!repo.top) continue;
+          this.watchRepo(repo.top, cwd, cx);
+          // A linked worktree's commits land in the main repo's .git.
+          if (!repo.common.startsWith(`${repo.top}/`) && /[\\/]/.test(repo.common)) this.watchRepo(repo.common, cwd, cx);
+        }
+      }
+      const snap = new Map(items.map((i) => [i.address, this.repos.get(i.cwd)]));
       const status = new Map(ags.map((a) => [a.address, a.status]));
       const next = clashes(snap, (addr) => status.get(addr) === "working");
       const sig = JSON.stringify([...next].map(([k, v]) => [k, v.kind, v.others, v.files]));
       if (sig !== this.clashSig) { this.clashSig = sig; this.clash = next; cx.notify(); }
     } catch { /* git missing or a folder vanished: keep the last answer */ }
     this.scanning = false;
+  }
+
+  // NERDLAB: marks `cwd` to be asked again when a file changes under `dir`.
+  watchRepo(dir, cwd, cx) {
+    const known = this.repoWatches.get(dir);
+    if (known) { known.add(cwd); return; }
+    const folders = new Set([cwd]);
+    this.repoWatches.set(dir, folders);
+    cx.spawn(async (cx) => {
+      try {
+        for (;;) {
+          if (!(await watchFolder(dir)).length) break;
+          for (const f of folders) this.touched.add(f);
+          await cx.sleep(SCAN_PAUSE); // what changes meanwhile comes in one batch
+        }
+      } catch { /* too many folders watched, or it's gone: the timed rescan covers it */ }
+      this.repoWatches.delete(dir);
+    });
   }
 
   async scanCodex(cx) {
@@ -1059,10 +1104,17 @@ export default class Agents extends View {
       }
       const next = new Map();
       const cleanAddr = (addr) => (typeof addr === "string" && addr.includes("/") ? addr.split("/").pop() : addr);
+      // NERDLAB: a session file only grows while its agent works: else keep what was read.
+      const unchanged = (addr, state) => {
+        if (state === "working" || !this.ctxStatus.has(addr) || this.ctxStatus.get(addr) !== state) { this.ctxStatus.set(addr, state); return false; }
+        for (const key of [addr, cleanAddr(addr)]) if (this.ctxRead.has(key)) next.set(key, this.ctxRead.get(key));
+        return true;
+      };
       for (const addr of codexTargets) {
         try {
           const a = agents().find((x) => x.address === addr);
           const t = termMap.get(addr);
+          if (unchanged(addr, String(a?.status ?? t?.status?.state ?? t?.status ?? ""))) continue;
           const spaceId = a?.space ?? t?.labels?.["herdr.space"];
           const sp = spaces().find((s) => s.id === spaceId || (spaceId && s.id.endsWith("/" + spaceId)));
           const machine = (typeof addr === "string" && addr.includes("/")) ? addr.split("/")[0] : (sp?.machine || undefined);
@@ -1103,6 +1155,7 @@ export default class Agents extends View {
       }
       for (const a of agents().filter((x) => progOf(x) === "antigravity")) {
         try {
+          if (unchanged(a.address, a.status)) continue;
           const sp = spaces().find((s) => s.id === a.space || (a.space && s.id.endsWith("/" + a.space)));
           const machine = (typeof a.address === "string" && a.address.includes("/")) ? a.address.split("/")[0] : sp?.machine;
           const cwd = paneBy.get(a.pane)?.cwd;
@@ -2485,7 +2538,7 @@ export default class Agents extends View {
         .w(petW)
         .items_center()
         .cursor_pointer()
-        .on_hover((on, cx) => { if (on) this.tipAddr = a.address; else if (this.tipAddr === a.address) this.tipAddr = null; cx.notify(); })
+        .on_hover((on, cx) => { if (on) { this.tipAddr = a.address; askResources(); } else if (this.tipAddr === a.address) this.tipAddr = null; cx.notify(); })
         .on_mouse_down("left", (e, cx) => {
           cx.stop_propagation();
           this.tipAddr = null;
