@@ -22,8 +22,9 @@ SAME = [
     ["nerds-toast/desk.js", "nerdlab-compose/desk.js", "nerdlab-watch/desk.js"],
     ["nerdlab-worktree/worktree-setup.js", "nerdlab-merge/worktree-setup.js", "nerds-agents/worktree-setup.js"],
     ["nerdlab-git/sh.js", "sheet-tabs/sh.js"],
+    ["nerdlab-fork/session.js", "nerdlab-timeline/session.js"],
     ["nerds-agents/agy-quota.py", "nerdlab-usage/agy-quota.py"],
-    ["nerdlab-accounts/argv.js", "nerdlab-sleep/argv.js"],
+    ["nerdlab-accounts/argv.js", "nerdlab-sleep/argv.js", "nerdlab-fork/argv.js"],
 ]
 
 

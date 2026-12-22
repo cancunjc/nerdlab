@@ -169,6 +169,11 @@ export default class CompanyPane extends View {
       .text_size(12)
       .on_hover((hovered, cx) => { this.hovered = hovered; cx.notify(); })
       .on_click(() => run("pane.focus", { pane }))
+      // NERDLAB: right-click on the header: the pane's menu.
+      .on_mouse_down("right", (_e, cx) => {
+        cx.stop_propagation();
+        openOverlay({ mod: "menu", kind: "popup", width: 220, height: 460, props: { tab: "pane", target: { pane, terminal: p.terminal } } });
+      })
       .child(avatar)
       .child(h_flex().flex_none().gap(7).items_center()
         .child(edit("name", div().id(`pn-${pane}`).truncate().max_w(220).px(3).font_family(MONO).font_bold().text_size(12).text_color(t.foreground).child(title), 170))

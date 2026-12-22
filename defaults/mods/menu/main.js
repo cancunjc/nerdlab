@@ -7,6 +7,14 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { run, props, closeOverlay, openOverlay, theme, keys, window, terminals, spaces, panes, exec } from "nerdlab";
 
+// NERDLAB: null when a terminal has a local Claude Code conversation, else why its items are off.
+function claudeOnly(term) {
+  const fg = term.foreground;
+  const claude = `${term.program?.key ?? ""} ${fg?.name ?? ""}`.toLowerCase().includes("claude") || Boolean(term.labels?.["nerdlab.claude"])
+    || (fg?.argv ?? []).some((a) => /[\\/]@anthropic-ai[\\/]claude-code[\\/]/i.test(a));
+  return claude && !term.address.includes("/") ? null : "Only for local Claude Code conversations";
+}
+
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
@@ -45,6 +53,10 @@ function items(p, git) {
               ["Compose prompt...", "nerdlab.overlay", { mod: "nerdlab-compose", kind: "dialog", width: 640, props: { terminal: tg.terminal } }], // NERDLAB: compose for this pane
               ["Why did it fail?", "nerdlab.overlay", { mod: "nerdlab-explain", kind: "dialog", width: 640, height: 480, props: { terminal: tg.terminal } }], // NERDLAB: explain this pane
             ]
+          : []),
+        // NERDLAB: fork this pane's Claude conversation (a reason instead of a command: shown disabled).
+        ...(term
+          ? [["Fork conversation…", "nerdlab.overlay", { mod: "nerdlab-fork", kind: "dialog", width: 480, height: 330, props: { terminal: tg.terminal } }, claudeOnly(term)]]
           : []),
         ...(term
           ? [
@@ -96,7 +108,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : command === "nerdlab-watch.resume" ? "clock" : command === "nerdlab.overlay" && args?.mod === "nerdlab-compose" ? "square-pen" : command === "nerdlab.overlay" && args?.mod === "nerdlab-explain" ? "search" : command === "nerdlab.overlay" && args?.mod === "nerdlab-automations" ? "clock" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : args?.mod === "nerdlab-fork" ? "git-branch" : command === "nerdlab-watch.resume" ? "clock" : command === "nerdlab.overlay" && args?.mod === "nerdlab-compose" ? "square-pen" : command === "nerdlab.overlay" && args?.mod === "nerdlab-explain" ? "search" : command === "nerdlab.overlay" && args?.mod === "nerdlab-automations" ? "clock" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 
@@ -173,7 +185,7 @@ export default class Menu extends View {
 
   choose(i, cx) {
     const it = items(props(), this.git)[i];
-    if (!it) return;
+    if (!it || it[3]) return; // NERDLAB: it[3] says why an item is off
     closeOverlay(props()?.overlay);
     if (it[1] === "nerdlab.overlay") return void openOverlay(it[2]); // NERDLAB: items that open a NerdLab dialog or popup
     if (it[1] === "worktree") openOverlay({ mod: "nerdlab-worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] }); // NERDLAB: worktree bootstrap
@@ -211,8 +223,9 @@ export default class Menu extends View {
             .rounded(7)
             .items_center()
             .justify_between()
-            .text_color(t.foreground)
+            .text_color(it[3] ? t.dim : t.foreground) // NERDLAB: off items say why
             .when(i === this.at, (el) => el.bg(t.selected))
+            .when(Boolean(it[3]), (el) => el.tooltip(it[3]))
             .hover((s) => s.bg(t.hover))
             .on_click((_e, cx) => this.choose(i, cx))
             .child(svg(menuIcon(it[1], it[2])).size(14).flex_none().text_color(t.muted))
