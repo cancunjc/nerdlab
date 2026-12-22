@@ -99,6 +99,11 @@ impl Staged {
                 std::fs::write(path, bytes).unwrap();
             }
         }
+        for (name, _, deflated) in crate::mods::PACKED_MODS {
+            let path = staged.0.join("mods").join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, crate::mods::unpack(deflated).unwrap()).unwrap();
+        }
         staged
     }
     fn entries(&self) -> Vec<String> {
