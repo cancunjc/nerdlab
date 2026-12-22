@@ -226,7 +226,8 @@ export default class WorkspaceStatus extends View {
             this.bars = bars;
             if (bars.some((v) => Number(v) > 2)) this.lastSoundAt = Date.now();
             // With a track on, the chip shows its title instead of the bars: nothing to draw.
-            if (first || !this.liveSpotify()) cx.notify();
+            // NERDLAB: reduced motion keeps the first picture of the bars.
+            if (first || (!this.liveSpotify() && settings().motion === "full")) cx.notify();
           }
         }
       } finally {

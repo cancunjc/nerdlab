@@ -181,9 +181,9 @@ export function duck(status, height, waited = 0) {
 
 // One mood; `still` draws it without any motion.
 // `pace` (1 to 2) speeds the typing up when more is going on at the desk (sub-agents, shell jobs).
-export function duckMood(m, height, { still = false, species = "crab", pace = 1 } = {}) {
+export function duckMood(m, height, { still = false, species = "crab", pace = 1, key } = {}) {
   // Nerds: the cut-out cast replaces the pets.
-  if (isCast(species)) return castFigure(m, height, { species, still, pace, width: duckWidth(height), center: DUCK_CENTER });
+  if (isCast(species)) return castFigure(m, height, { species, still, pace, key, width: duckWidth(height), center: DUCK_CENTER });
   const fast = (ms) => Math.round(ms / Math.max(1, Math.min(2, pace)));
   const sp = SPECIES[species] ?? SPECIES.crab;
   const BODY = sp.body, SHADE = sp.shade, EYE = sp.eye, BADGE = sp.badge;

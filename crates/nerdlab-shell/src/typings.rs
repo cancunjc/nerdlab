@@ -2126,6 +2126,12 @@ const SHELL_TYPES: &str = r#"  /** A path coordinate in pixels or as a percentag
     period?: number;
     /** Between keys; default linear. `step` holds each key's value until the next. */
     easing?: MotionEasing | "step";
+    /**
+     * A `Date.now()` time: the keys play once from then on and the last one
+     * holds, drawn at the display's rate. For a change of state: it runs in
+     * calm motion and jumps to its end in still.
+     */
+    since?: number;
     /** `rotate` and scales only: the point they turn or scale about, as fractions of the box; default [0.5, 0.5]. */
     pivot?: [number, number];
   }

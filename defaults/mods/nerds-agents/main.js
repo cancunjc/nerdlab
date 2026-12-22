@@ -607,6 +607,11 @@ export default class Agents extends View {
         cx.notify();
       }
       this.flushPending(cx);
+      // NERDLAB: reduced motion: nobody takes a break on their own.
+      if (settings().motion !== "full") {
+        if (this.out) { this.out = null; cx.notify(); }
+        return;
+      }
       if (this.out) {
         // NERDLAB: a break is a walk to the cooler (BREAK_WALK), a sip until `until`, and the walk back.
         const phase = now < this.out.at + BREAK_WALK ? 0 : now < this.out.until ? 1 : now < this.out.until + BREAK_WALK ? 2 : 3;
@@ -656,6 +661,11 @@ export default class Agents extends View {
     cx.timer.every(250, (cx) => {
       const now = Date.now();
       if (this.cheerEnd && now > this.cheerEnd) { this.cheerEnd = 0; cx.notify(); }
+      // NERDLAB: reduced motion: no visitors.
+      if (settings().motion !== "full") {
+        if (this.visitors.list.length) { this.visitors.list = []; cx.notify(); }
+        return;
+      }
       if (this.visitors.tick(now, () => (this.size ? sceneLayout(this.size.width, this.size.height) : null), () => this.sleepyDesk ?? null)) cx.notify();
     });
     try { this.seen = JSON.parse(localStorage.getItem("seen") ?? "{}"); } catch { this.seen = {}; }
@@ -990,7 +1000,7 @@ export default class Agents extends View {
       cx.stop_propagation();
       openAgentMenu(k.address);
     })
-      .child(figureFor(space, status, height, waited, castSpecies(k, speciesOf(progOf(k)))));
+      .child(figureFor(space, status, height, waited, castSpecies(k, speciesOf(progOf(k))), 1, `row:${k.address}`));
   }
 
   subRow(t, s, shown, compact, space) {
@@ -2402,7 +2412,7 @@ export default class Agents extends View {
           .left(wx).top(wy)
           // Glide out and back, but not while it is being dragged, so it follows the pointer exactly.
           .when(this.drag?.addr !== a.address, (el) => el.transition("left", wms).transition("top", wms))
-          .child(figureFor(a.space_name, out ? "idle" : isNudged ? "done" : a.status, PET, unseen, `${castSpecies(a, speciesOf(progOf(a)))}:${flags.join(":")}`, pace)))
+          .child(figureFor(a.space_name, out ? "idle" : isNudged ? "done" : a.status, PET, unseen, `${castSpecies(a, speciesOf(progOf(a)))}:${flags.join(":")}`, pace, `desk:${a.address}`)))
         // Shipped: pixel confetti rains over the desk until someone looks at it.
         .when(a.status === "done", (el) => el.children([[th().ansi3, 0.10, 900], [th().ansi1, 0.22, 1300], [th().ansi2, 0.34, 1000], [th().ansi4, 0.46, 1500], ["#cba6f7", 0.58, 1100], ["#fab387", 0.70, 1400], [th().ansi6, 0.82, 950]]
           .map(([c, fx0, p], j) => div().absolute().left(petW * fx0).top(-20).w(4).h(4).bg(c).loop("top", { from: -22 - (j % 3) * 6, to: PET * 0.55, period: p, easing: "linear" }))))

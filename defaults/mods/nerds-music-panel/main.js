@@ -190,7 +190,8 @@ export default class MusicBoxSidebar extends View {
       this.syncHeight();
     }
     // Drawn on the tick after they're read, in the same frame as the animations.
-    if (this.barsFresh) { this.barsFresh = false; cx.notify(); }
+    // NERDLAB: reduced motion holds the bars still.
+    if (this.barsFresh) { this.barsFresh = false; if (settings().motion === "full") cx.notify(); }
     if (!this.readingBars) {
       this.readingBars = true;
       cx.spawn(async (cx) => {

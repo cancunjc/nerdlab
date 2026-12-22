@@ -1050,6 +1050,10 @@ What's about the user, never a look:
   precedence as fonts.
 - `appearance`: `"light"` or `"dark"` always; absent, the system's. A layout
   with a light and a dark theme shows the matching one.
+- `motion`: how much moves: `"full"`, `"calm"` (only changes of state:
+  transitions run; loops, sequences, frames and spinners hold still) or
+  `"still"` (nothing). Absent, the system's animation setting decides between
+  full and still. `settings().motion` is the level in force.
 - Updates: NerdLab updates itself with the `nerdlab-updater` mod (Settings →
   Updates → Check for NerdLab updates, or `nerdlab-updater.check`); the app
   itself never downloads anything. Settings → Updates also has What's new
@@ -1337,12 +1341,20 @@ Rules:
   1500 })` (passes `[time 0..1, value]` keys one way, then starts over;
   `easing: "step"` jumps key to key, a flip-book), and
   `.transition(...)` for changes: they run without your script and stop
-  when not shown. Timers are for data (a clock, a fetch), and only as often
+  when not shown. For a change that happens once (a new pose, a little
+  jump), give `.sequence` `since: Date.now()` of the moment it happened:
+  it plays one time from then and stays on its last key, keeps running
+  when `motion` is `"calm"` and jumps to the end when it is `"still"`. Timers are for data (a clock, a fetch), and only as often
   as what they show changes. Mod timers keep running while the window is
   hidden. To pause a stream or poll, check `window()?.visible` in the timer
   and stop when it turns false. Read it in `render` and restart when true.
   `window()` is null when there is no window (`nerdlab check`), so use `?.`.
   See `nerdlab.d.ts` for what each platform reports.
+  The app holds native animations still when `settings().motion` isn't
+  `"full"`; what you move from a timer (a wandering sprite, a visualizer)
+  must check it and stop too. A held loop shows `from`, except an opacity
+  pulse between two visible levels (shows `to`) and `rotate`/`scale` (the
+  middle).
 
 ### UI
 

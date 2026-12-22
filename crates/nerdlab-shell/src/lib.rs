@@ -270,6 +270,8 @@ pub fn set_development_mode(enabled: bool) {
     engine::set_development_mode(enabled);
 }
 
+pub use materialize::set_resting; // NERDLAB: reduced motion
+
 /// Initializes the base layer and style reflection table.
 ///
 /// Must be called once at application startup, before any script runs. This is

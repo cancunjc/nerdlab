@@ -8,6 +8,7 @@ pub mod hotkey;
 pub mod keys;
 pub mod mcp;
 pub mod migrate;
+pub mod motion;
 pub mod notify;
 pub mod open;
 pub mod selfupdate;

@@ -6197,7 +6197,11 @@ globalThis.__gpui = (() => {
     const period = loopPeriod(policy, "sequence");
     const easing = loopEasing(policy, "sequence", true);
     const pivot = loopPivot(policy, "sequence");
-    __apply(this.__id, "sequence", [property, period, easing, pivot[0], pivot[1], ...keys.flat()]);
+    const since = policy.since ?? 0;
+    if (!Number.isFinite(since)) {
+      throw new TypeError("sequence since must be a Date.now() time");
+    }
+    __apply(this.__id, "sequence", [property, period, easing, pivot[0], pivot[1], since, ...keys.flat()]);
     return this;
   };
 

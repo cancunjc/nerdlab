@@ -395,7 +395,8 @@ export function presentUpdateNotes(versions: string[]): null;
 
 /** What the app runs with: the shown layout's look (theme name, fonts, sizes, terminal
  *  padding and opacity, terminal_line_height, terminal_cell_width and terminal_scroll_speed) with the
- *  person's zoom and sounds. terminal_line_height and terminal_cell_width: number, default 1, clamped
+ *  person's zoom and sounds, and `motion`: "full", "calm" (only changes of state move) or "still",
+ *  the person's choice or the system's animation setting. terminal_line_height and terminal_cell_width: number, default 1, clamped
  *  to 0.8..2; terminal_scroll_speed: number, default 1, clamped to 0.1..5. Layout values override
  *  settings.json.
  *  On Windows, `wsl` is the active WSL distribution name when

@@ -16,6 +16,7 @@ export function slotOf(status, waited = 0) {
 }
 
 // What an agent in this state looks like, `height` px tall. The space no longer matters: every floor moves the same.
-export function figureFor(_spaceName, status, height, waited = 0, species = "crab", pace = 1) {
-  return duckMood(MOODS[slotOf(status, waited)], height, { species, pace });
+// `key` names the spot on screen: its changes of state are then animated.
+export function figureFor(_spaceName, status, height, waited = 0, species = "crab", pace = 1, key) {
+  return duckMood(MOODS[slotOf(status, waited)], height, { species, pace, key });
 }

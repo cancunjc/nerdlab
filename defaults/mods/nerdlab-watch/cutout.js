@@ -186,7 +186,31 @@ export function castFurniture(height, width, { color, label, lamp = false, lapto
 // on the way), "tired" (hours of work: bags under the eyes, slower blinks, a stretch now and then), "night" (the open
 // laptop's screen lights the face), "look-l"/"look-r" (the head turned to a neighbour) and "clap" (it claps for that
 // neighbour, who just finished: whatever it was doing, it closes the laptop and claps, smiling).
-export function castFigure(m, height, { species, still = false, pace = 1, width, center }) {
+// With `key` (who this is on screen: an agent, a pane), a change of state cross-fades from the old pose with a small hop.
+export function castFigure(m, height, opts) {
+  const { key, species, still, width } = opts;
+  if (!key || still) return drawFigure(m, height, opts);
+  const flags = String(species).split(":").slice(3);
+  const pose = flags.includes("clap") && !flags.includes("away") ? "joy" : POSE_OF[m] ?? "rest";
+  const last = drawn.get(key), changed = Boolean(last) && last.pose !== pose;
+  const now = { pose, m, species, was: changed ? { m: last.m, species: last.species } : last?.was, at: changed ? Date.now() : last?.at };
+  drawn.set(key, now);
+  if (!now.at || Date.now() - now.at >= CHANGE_MS) return drawFigure(m, height, opts);
+  // One-shots: they stop by themselves, and jump to the end when nothing may move.
+  const once = (el, prop, keys) => el.sequence(prop, { keys, period: CHANGE_MS, since: now.at });
+  const sheet = (child) => div().absolute().left(0).top(0).child(child);
+  const hop = Math.max(2, Math.round(height * 0.08));
+  return div().relative().flex_none().w(width).h(height).child(once(div().absolute().left(0).top(0).w(width).h(height), "top", [[0, 0], [0.5, -hop], [1, 0]])
+    // The new pose is solid before the old one lets go, so the character never turns see-through.
+    .child(once(sheet(drawFigure(now.was.m, height, { ...opts, species: now.was.species, still: true })), "opacity", [[0, 1], [0.4, 1], [1, 0]]))
+    .child(once(sheet(drawFigure(m, height, opts)), "opacity", [[0, 0], [0.6, 1]])));
+}
+
+const CHANGE_MS = 200;
+const POSE_OF = { stab: "typing", angry: "asking", scowl: "asking", happy: "joy", snooze: "asleep", urge: "asleep" };
+const drawn = new Map(); // key -> what was last drawn there, and the pose before its last change
+
+function drawFigure(m, height, { species, still = false, pace = 1, width, center }) {
   const [, id0, prog, ...flagList] = String(species).split(":");
   const flags = new Set(flagList);
   const id = CAST_IDS.includes(id0) ? id0 : CAST_IDS[0];

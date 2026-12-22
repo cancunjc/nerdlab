@@ -20,6 +20,12 @@ const APPEARANCES = [
   ["light", "Light"],
   ["dark", "Dark"],
 ];
+const MOTIONS = [
+  [null, "System"],
+  ["full", "Full"],
+  ["calm", "Calm"],
+  ["still", "Still"],
+];
 
 // What the app uses when settings.json names no font (settings.rs).
 const DEFAULT_FONT = "JetBrains Mono";
@@ -465,6 +471,15 @@ export default class Settings extends View {
     );
   }
 
+  motionPicker(t) {
+    return this.segmented(t, "st-motion", MOTIONS, this.person.motion ?? null, (value, cx) =>
+      this.change((p) => {
+        if (value === null) delete p.motion;
+        else p.motion = value;
+      }, cx),
+    );
+  }
+
   themePicker(t, light) {
     const s = settings();
     const current = light ? s.theme_light : s.theme_dark;
@@ -654,6 +669,9 @@ export default class Settings extends View {
       .w_full()
       .gap(26)
       .child(this.layoutPicker(t, cx))
+      .child(this.group(t, "Motion", [
+        this.row(t, "Animations", "Calm: only changes of state move. Still: nothing does. System follows your computer's animation setting.", this.motionPicker(t)),
+      ]))
       .child(this.group(t, "Theme", [
         this.row(t, "Appearance", "Light or dark, or as your system is now.", this.appearancePicker(t)),
         this.row(t, "Dark", null, this.themePicker(t, false)),

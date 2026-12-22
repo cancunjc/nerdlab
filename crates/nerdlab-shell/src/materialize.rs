@@ -1788,10 +1788,12 @@ fn materialize_media_component(
             image.style().refine(&refinement);
             image.style().text.color = Some(inherited);
             if let Some(ms) = behavior.spin {
-                let turn = (loop_clock_ms() % ms) / ms;
+                let turn = if resting() { 0.0 } else { (loop_clock_ms() % ms) / ms };
                 image = image.with_transformation(gpui::Transformation::rotate(gpui::radians((turn * std::f64::consts::TAU) as f32)));
                 // Each step redraws its whole view.
-                wake_view_at(tick_after(loop_clock_ms()), window, cx);
+                if !resting() {
+                    wake_view_at(tick_after(loop_clock_ms()), window, cx);
+                }
             } else if let Some(pose) = loop_pose(&behavior) {
                 // NERDLAB: GPUI scales then turns an svg about its centre; the shift moves that to the pivots.
                 let size = (px_length(refinement.size.width), px_length(refinement.size.height));
@@ -3170,7 +3172,7 @@ pub(in crate::materialize) fn resolve_ops(
             }
             // NERDLAB: `sequence(property, policy)`: keys played one way, then again.
             SpecOp::Method("sequence", args) => {
-                if let [Bridged::Str(property), Bridged::Number(period), Bridged::Str(easing), Bridged::Number(px), Bridged::Number(py), keys @ ..] =
+                if let [Bridged::Str(property), Bridged::Number(period), Bridged::Str(easing), Bridged::Number(px), Bridged::Number(py), Bridged::Number(since), keys @ ..] =
                     args.as_slice()
                     && let Some(property) = LoopProperty::parse(property, &[Bridged::Number(*px), Bridged::Number(*py)])
                 {
@@ -3185,7 +3187,7 @@ pub(in crate::materialize) fn resolve_ops(
                         behavior.loops.retain(|l| !l.property.same_slot(property));
                         behavior.loops.push(Loop {
                             property,
-                            shape: LoopShape::Keys(keys),
+                            shape: if *since > 0.0 { LoopShape::Once { keys, since: clock_time_of(*since) } } else { LoopShape::Keys(keys) },
                             period: period.max(100.0),
                             easing: easing.clone(),
                         });
@@ -3365,6 +3367,9 @@ impl LoopProperty {
 enum LoopShape {
     Swing { from: f32, to: f32 },
     Keys(Vec<(f64, f32)>),
+    /// NERDLAB: a `sequence` with `since` (the shared clock's time): played
+    /// once from then, its last key held. A change of state, not scenery.
+    Once { keys: Vec<(f64, f32)>, since: f64 },
 }
 
 impl Loop {
@@ -3377,7 +3382,35 @@ impl Loop {
                 from + (to - from) * ease(&self.easing, x)
             }
             LoopShape::Keys(keys) => key_value(keys, phase, &self.easing),
+            LoopShape::Once { keys, since } => {
+                let phase = if holding_all() { 1.0 } else { ((now - since) / self.period).clamp(0.0, 1.0) };
+                key_value(keys, phase, &self.easing)
+            }
         }
+    }
+
+    /// NERDLAB: whether it is a one-shot that still has something to show.
+    fn playing(&self, now: f64) -> bool {
+        matches!(self.shape, LoopShape::Once { since, .. } if now < since + self.period && !holding_all())
+    }
+
+    /// NERDLAB: what a loop shows while motion is reduced: where it starts,
+    /// except a fade that pulses between two visible levels (its full side, so
+    /// a "needs you" chip isn't left faint) and a turn or a scale (the middle
+    /// of the swing).
+    fn rest(&self) -> f32 {
+        match (&self.shape, self.property) {
+            (LoopShape::Keys(keys), _) => key_value(keys, 0.0, &self.easing),
+            (LoopShape::Once { keys, .. }, _) => key_value(keys, 1.0, &self.easing),
+            (LoopShape::Swing { from, to }, LoopProperty::Motion(MotionProperty::Opacity)) if *from >= 0.0 && from < to => *to,
+            (LoopShape::Swing { from, to }, LoopProperty::Rotate { .. } | LoopProperty::Scale { .. }) => (from + to) / 2.0,
+            (LoopShape::Swing { from, .. }, _) => *from,
+        }
+    }
+
+    /// NERDLAB: the value drawn at `now`.
+    fn shown(&self, now: f64) -> f32 {
+        if resting() && !matches!(self.shape, LoopShape::Once { .. }) { self.rest() } else { self.value(now) }
     }
 
     /// NERDLAB: when it next looks different from how it does at `now`: the
@@ -3536,11 +3569,11 @@ fn loop_pose(behavior: &Behavior) -> Option<crate::turn::Pose> {
     for l in &behavior.loops {
         match l.property {
             LoopProperty::Rotate { pivot } => {
-                pose.degrees = l.value(now);
+                pose.degrees = l.shown(now);
                 pose.turn_pivot = pivot;
             }
             LoopProperty::Scale { axes, pivot } => {
-                let value = l.value(now).max(0.0);
+                let value = l.shown(now).max(0.0);
                 if axes != ScaleAxes::Y {
                     pose.scale.0 *= value;
                 }
@@ -3565,6 +3598,33 @@ fn px_length(length: Option<gpui::Length>) -> Option<f32> {
         gpui::Length::Definite(gpui::DefiniteLength::Absolute(gpui::AbsoluteLength::Pixels(px))) => Some(f32::from(px)),
         _ => None,
     }
+}
+
+thread_local! {
+    static RESTING: Cell<(bool, bool)> = const { Cell::new((false, false)) };
+}
+
+/// NERDLAB: whether loops, sequences, frames and spinners hold a still picture.
+pub(crate) fn resting() -> bool {
+    RESTING.with(Cell::get).0
+}
+
+/// NERDLAB: whether one-shot changes jump to their end too.
+fn holding_all() -> bool {
+    RESTING.with(Cell::get).1
+}
+
+/// NERDLAB: the app sets it from its motion setting and the system's: `loops`
+/// holds what repeats, `all` what happens once too. The windows must be drawn
+/// again for a change to show.
+pub fn set_resting(loops: bool, all: bool) {
+    RESTING.with(|r| r.set((loops || all, all)));
+}
+
+/// NERDLAB: a script's `Date.now()` on the shared clock.
+fn clock_time_of(epoch_ms: f64) -> f64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0);
+    loop_clock_ms() - (now - epoch_ms)
 }
 
 /// One clock for every view, so spinners in different mods turn together.
@@ -3697,8 +3757,9 @@ pub(crate) fn spin_layer(view: gpui::EntityId) -> AnyElement {
                 return;
             }
             let scale = window.scale_factor();
+            let rest = resting(); // NERDLAB: reduced motion
             for s in spins {
-                let turn = (loop_clock_ms() % s.ms) / s.ms;
+                let turn = if rest { 0.0 } else { (loop_clock_ms() % s.ms) / s.ms };
                 let center = s.bounds.center();
                 let matrix = gpui::TransformationMatrix::unit()
                     .translate(center.scale(scale))
@@ -3708,7 +3769,9 @@ pub(crate) fn spin_layer(view: gpui::EntityId) -> AnyElement {
                     let _ = window.paint_svg(s.bounds, s.path, None, matrix, s.color, cx);
                 });
             }
-            wake_view_at(tick_after(loop_clock_ms()), window, cx);
+            if !rest {
+                wake_view_at(tick_after(loop_clock_ms()), window, cx);
+            }
         },
     )
     .absolute()
@@ -3758,19 +3821,25 @@ fn apply_loops<'a>(behavior: &'a Behavior, refinement: &mut StyleRefinement, win
         return None;
     }
     let now = loop_clock_ms();
+    let rest = resting(); // NERDLAB: reduced motion
     let mut next = f64::INFINITY;
     let text = behavior.frames.as_ref().map(|(ms, list)| {
-        let step = (now / ms).floor();
+        let step = if rest { 0.0 } else { (now / ms).floor() };
         next = next.min(tick_after((step + 1.0) * ms - 0.001));
         ((step as usize) % list.len(), list.as_slice())
     });
+    let mut playing = false; // NERDLAB: one-shots, at the display's rate
     for l in &behavior.loops {
-        next = next.min(l.next_change(now));
+        if matches!(l.shape, LoopShape::Once { .. }) {
+            playing |= l.playing(now);
+        } else {
+            next = next.min(l.next_change(now));
+        }
         // The pose is drawn by the image or svg itself (see `loop_pose`).
         let LoopProperty::Motion(property) = l.property else {
             continue;
         };
-        let value = l.value(now);
+        let value = l.shown(now);
         match property {
             MotionProperty::Opacity => refinement.opacity = Some(value.clamp(0.0, 1.0)),
             MotionProperty::Width => refinement.size.width = Some(gpui::px(value).into()),
@@ -3779,7 +3848,12 @@ fn apply_loops<'a>(behavior: &'a Behavior, refinement: &mut StyleRefinement, win
             MotionProperty::Top => refinement.inset.top = Some(gpui::px(value).into()),
         }
     }
-    wake_view_at(next, window, cx);
+    if playing && !checking() {
+        window.request_animation_frame();
+    }
+    if !rest && next.is_finite() {
+        wake_view_at(next, window, cx);
+    }
     text
 }
 
@@ -4768,6 +4842,41 @@ mod loop_tests {
         assert_eq!(late.value(900.0), 30.0);
         let book = keys("step", &[(0.0, 1.0), (0.5, 2.0), (0.75, 3.0)]);
         assert_eq!([book.value(0.0), book.value(499.0), book.value(500.0), book.value(800.0)], [1.0, 1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_resting_loop_holds_a_picture_that_still_says_what_it_said() {
+        let swing = |property: &str, from, to| Loop {
+            property: LoopProperty::parse(property, &[]).unwrap(), shape: LoopShape::Swing { from, to }, period: 1000.0, easing: "linear".into(),
+        };
+        assert_eq!(swing("opacity", 0.4, 1.0).rest(), 1.0, "a pulsing chip shows in full");
+        assert_eq!(swing("opacity", -38.0, 2.0).rest(), -38.0, "a blink's overlay stays hidden");
+        assert_eq!(swing("opacity", 2.0, -1.0).rest(), 2.0, "one of two swapped pictures stays shown");
+        assert_eq!(swing("top", 0.0, -5.0).rest(), 0.0);
+        assert_eq!(swing("rotate", -28.0, 28.0).rest(), 0.0);
+        set_resting(true, false);
+        assert_eq!(swing("left", 3.0, 9.0).shown(250.0), 3.0);
+        set_resting(false, false);
+        assert_eq!(swing("left", 3.0, 9.0).shown(250.0), 6.0);
+    }
+
+    #[test]
+    fn a_change_plays_once_and_only_stillness_skips_it() {
+        let once = Loop {
+            property: LoopProperty::parse("opacity", &[]).unwrap(),
+            shape: LoopShape::Once { keys: vec![(0.0, 0.0), (1.0, 1.0)], since: 1000.0 },
+            period: 200.0,
+            easing: "linear".into(),
+        };
+        assert_eq!([once.shown(900.0), once.shown(1100.0), once.shown(5000.0)], [0.0, 0.5, 1.0]);
+        assert!(once.playing(1100.0) && !once.playing(1200.0));
+        // Calm holds what repeats, not this.
+        set_resting(true, false);
+        assert_eq!(once.shown(1100.0), 0.5);
+        set_resting(true, true);
+        assert_eq!(once.shown(1100.0), 1.0);
+        assert!(!once.playing(1100.0));
+        set_resting(false, false);
     }
 
     #[test]

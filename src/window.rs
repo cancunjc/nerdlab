@@ -1066,7 +1066,8 @@ impl AppWindow {
         if settings::load_home_fonts(cx) {
             mods::note_fonts(cx);
         }
-        let s = settings::Settings::compose(&self.person, &self.shown_chrome().look, self.system_dark);
+        let mut s = settings::Settings::compose(&self.person, &self.shown_chrome().look, self.system_dark);
+        s.motion = crate::nerdlab::motion::apply(self.person.motion, cx); // NERDLAB: reduced motion
         let problems = s.problems();
         if !problems.is_empty() {
             self.report_layout(&problems.join("; "));
@@ -3910,6 +3911,10 @@ impl AppWindow {
         let dark = is_dark(window.appearance());
         if dark != self.system_dark {
             self.system_dark = dark;
+            self.apply_look(window, cx);
+        }
+        // NERDLAB: the system's "Animation effects" switch, flipped while we run.
+        if crate::nerdlab::motion::apply(self.person.motion, cx) != settings::get().motion {
             self.apply_look(window, cx);
         }
     }
