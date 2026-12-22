@@ -68,7 +68,8 @@ jobs:
           $env:NERDLAB_HOME = Join-Path $env:RUNNER_TEMP 'nerdlab-check-home'
           $bad = 0
           foreach ($mod in Get-ChildItem defaults/mods -Directory | Where-Object { $_.Name -like 'nerdlab-*' -or $_.Name -like 'nerds-*' }) {
-            .\target\debug\nerdlab.exe check $mod.FullName
+            # nerdlab.exe is a windowed app: only a pipe makes PowerShell wait for it and set $LASTEXITCODE.
+            .\target\debug\nerdlab.exe check $mod.FullName | Out-Host
             if ($LASTEXITCODE -ne 0) { Write-Host "::error::$($mod.Name) failed its check"; $bad++ }
           }
           if ($bad) { throw "$bad mod(s) failed their check" }
