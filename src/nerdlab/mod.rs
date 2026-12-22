@@ -12,6 +12,8 @@ pub mod motion;
 pub mod notify;
 pub mod open;
 pub mod selfupdate;
+#[cfg(windows)]
+pub mod taskbar;
 pub mod window_icon;
 
 use std::path::PathBuf;

@@ -1529,9 +1529,10 @@ All of it is in `nerdlab.d.ts`. In short:
 - Window title: `setWindowTitle(title)` sets the OS window's title, which window switchers,
   taskbars and time trackers read. The last call wins; `null` restores `Herdr`. Call it when the
   title changes, not on every render.
-- App icon badge: `setBadge(text)` puts `text` on the app's Dock icon (macOS; other platforms
-  ignore it), e.g. `setBadge(blocked ? String(blocked) : null)`. The last call wins; `null` or `""`
-  clears it.
+- App icon badge: `setBadge(text)` puts `text` on the app's Dock icon (macOS) or taskbar button
+  (Windows; Linux ignores it), e.g. `setBadge(blocked ? String(blocked) : null)`. The last call
+  wins; `null` or `""` clears it. On Windows the app already shows there how many agents need the
+  person (a number up to 9, then 9+), with any layout: don't add it from a mod.
 - `notify({ ..., action: { name, args } })`: the toast runs the command when clicked.
 - This copy: `props()`, `shared(key)` / `setShared(key, value)` (every mod
   sees it; setting re-renders all), `nextCommand()` (key commands for this

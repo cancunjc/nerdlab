@@ -350,10 +350,14 @@ export function window(): {
  *  again when your mod starts. Call it when the title changes, not on every render. */
 export function setWindowTitle(title: string | null): null;
 
-/** Sets the badge on the app's icon: the red label on the macOS Dock icon, e.g. how many agents
- *  need you. The last call wins, whichever mod made it; null or "" clears it. Other platforms
- *  ignore it for now. It doesn't outlive the app, so set it again when your mod starts. Call it
- *  when the text changes, not on every render. */
+/** Sets the badge on the app's icon: the red label on the macOS Dock icon, or the red dot over the
+ *  Windows taskbar button. The last call wins, whichever mod made it; null or "" clears it. Linux
+ *  ignores it for now. It doesn't outlive the app, so set it again when your mod starts. Call it
+ *  when the text changes, not on every render.
+ *
+ *  On Windows NerdLab itself puts the number of agents that need you there whenever that number
+ *  changes, with any layout, so no mod has to. The dot is tiny: it shows a number up to 9, then
+ *  "9+"; other text leaves the plain dot. */
 export function setBadge(text: string | null): null;
 
 /** For a floating mod: where it sits now. `vertical` on the left/right edges, horizontal on

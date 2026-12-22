@@ -505,6 +505,8 @@ pub struct AppWindow {
     bounds: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
     hidden_fit: pane_size::HiddenFit,
     slide: Option<slide::Slide>, // NERDLAB
+    /// NERDLAB: how many agents needing the person the taskbar icon says.
+    badged: usize,
     drag: Option<Drag>,
     written_layout: String,
     /// The shown layout as its file has it; `chrome` is this plus the clicks
@@ -639,6 +641,7 @@ impl AppWindow {
             bounds: Default::default(),
             hidden_fit: Default::default(),
             slide: None,
+            badged: 0,
             drag: None,
             written_layout: String::new(),
             file_chrome: default_layout("main"),
@@ -3773,7 +3776,7 @@ impl AppWindow {
             Request::OpenOverlay { id, spec } => self.open_overlay(id, spec, window, cx),
             Request::CloseOverlay { id } => self.close_overlay(&id, window, cx),
             Request::SetWindowTitle(title) => window.set_window_title(title.as_deref().unwrap_or("NerdLab")), // NERDLAB: window title
-            Request::SetBadge(text) => crate::badge::set(text.as_deref()),
+            Request::SetBadge(text) => crate::badge::set(text.as_deref(), window),
             Request::Refresh => self.refresh_mods(cx),
             Request::Control { cmd, reply } => {
                 let _ = reply.send(self.control(cmd, window, cx));
@@ -3919,6 +3922,17 @@ impl AppWindow {
         // NERDLAB: the system's "Animation effects" switch, flipped while we run.
         if crate::nerdlab::motion::apply(self.person.motion, cx) != settings::get().motion {
             self.apply_look(window, cx);
+        }
+        // NERDLAB: the taskbar icon counts the agents that need the person, with any layout and also while minimized
+        // (macOS leaves its Dock badge to nerds-status).
+        if cfg!(windows) {
+            let waiting = self.model.spaces.iter().flat_map(|s| &s.tabs).flat_map(|t| model::addresses(&t.root))
+                .filter(|a| self.model.status(a) == Some("blocked"))
+                .count();
+            if waiting != self.badged {
+                self.badged = waiting;
+                crate::badge::set((waiting > 0).then(|| waiting.to_string()).as_deref(), window);
+            }
         }
     }
 
