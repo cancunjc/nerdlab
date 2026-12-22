@@ -1,5 +1,6 @@
 """The installer's pictures, from the app's own logo and mascot:
 nerdlab/icon/nerdlab.png + defaults/icons/nerdlab-mascot.png -> nerdlab/installer/images/*.bmp.
+The logo is the mascot itself, so no picture shows both.
 
 side-*.bmp is the tall picture of the first and last pages; logo-*.bmp the small one on the others.
 One file per display scale (100, 150 and 200 %); Inno Setup picks the closest. Run it again if the logo or
@@ -18,8 +19,8 @@ OUT = HERE / "images"
 LOGO = Image.open(ROOT / "nerdlab/icon/nerdlab.png").convert("RGBA")
 MASCOT = Image.open(ROOT / "defaults/icons/nerdlab-mascot.png").convert("RGBA")
 FONT = Path(os.environ["WINDIR"]) / "Fonts" / "segoeuib.ttf"
-# The logo tile's gradient and orange (nerdlab/icon/nerdlab.svg).
-TOP, BOTTOM, ORANGE = (0x2A, 0x2F, 0x3A), (0x17, 0x1A, 0x21), (0xE8, 0x6A, 0x24)
+# The logo tile's navy (nerdlab/icon/generate.py), a little lighter at the top, and the orange.
+TOP, BOTTOM, ORANGE = (0x1B, 0x2A, 0x4A), (0x11, 0x1B, 0x32), (0xE8, 0x6A, 0x24)
 SIDE = {100: (164, 314), 150: (246, 459), 200: (328, 604)}
 SMALL = {100: 55, 150: 83, 200: 110}
 
@@ -40,10 +41,8 @@ def side(w, h):
     img.paste(ORANGE, (0, 0), glow.filter(ImageFilter.GaussianBlur(w * 0.14)))
     mascot = fit(MASCOT, round(w * 0.86))
     img.paste(mascot, ((w - mascot.width) // 2, h - mascot.height - round(h * 0.03)), mascot)
-    logo = fit(LOGO, round(w * 0.42))
-    img.paste(logo, ((w - logo.width) // 2, round(h * 0.03)), logo)
     font = ImageFont.truetype(str(FONT), round(w * 0.15))
-    left, y = (w - draw.textlength("NerdLab", font)) / 2, h * 0.255
+    left, y = (w - draw.textlength("NerdLab", font)) / 2, h * 0.14
     draw.text((left, y), "Nerd", font=font, fill="white")
     draw.text((left + draw.textlength("Nerd", font), y), "Lab", font=font, fill=ORANGE)
     return img

@@ -1,71 +1,84 @@
-"""NerdLab's app icon: nerdlab.svg -> assets/icons/nerdlab.ico.
+"""NerdLab's app icon: the mascot on a navy tile, from defaults/icons/nerdlab-mascot.png.
 
-The .ico is what build.rs embeds in the exe (window, taskbar, Start menu and the
-Explorer's "Open with NerdLab"). It replaces upstream's file; if a merge
-conflicts on it, keep ours (git checkout --ours) or run this again.
+Writes assets/icons/nerdlab.ico (embedded by build.rs: window, taskbar, Start menu, the Explorer's "Open with NerdLab"
+and the installer) and every other copy of the logo. Sizes of 64 px and up show the whole mascot; 48 px and below, where
+the figure turns into a blur, a close-up of its head.
 
-Needs Microsoft Edge (renders the SVG) and Pillow (packs the .ico).
-Usage: python nerdlab/icon/generate.py
+The Kawaii pets layout has a pink twin (build.rs embeds it as icon 2; the app swaps the window's icon to it): the same
+drawings on a light pink tile, with the mascot's orange turned hot pink and its navy plum.
+
+Needs Pillow. Usage: python nerdlab/icon/generate.py
+The installer's pictures are made from these: run nerdlab/installer/generate-images.py afterwards.
 """
 
-import os
-import subprocess
-import tempfile
+import colorsys
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-SVG = HERE / "nerdlab.svg"
-# A simpler drawing for the small sizes (taskbar, title bar), where the full scene turns into a blur.
-SMALL_SVG = HERE / "nerdlab-small.svg"
-SMALL_MAX = 48
-ICO = ROOT / "assets" / "icons" / "nerdlab.ico"
-# The pink twin the Kawaii pets layout shows (build.rs embeds it as icon 2; the app swaps the window's icon to it, and the
-# sidebar's logo is the 136 px PNG): the same drawings on a light pink tile, in hot pink and plum.
-KAWAII_ICO = ROOT / "assets" / "icons" / "nerdlab-kawaii.ico"
-KAWAII_LOGO = ROOT / "defaults" / "mods" / "nerds-brand" / "nerdlab-logo-kawaii.png"
-KAWAII_COLORS = {"#2A2F3A": "#FFEAF3", "#171A21": "#FFC3DA", "#E86A24": "#E8588F", "#F2E6DA": "#5B4372"}
+MASCOT = ROOT / "defaults" / "icons" / "nerdlab-mascot.png"
+ICONS = ROOT / "assets" / "icons"
+BRAND = ROOT / "defaults" / "mods" / "nerds-brand"
+WELCOME = ROOT / "defaults" / "frame" / "welcome" / "nerdlab.png"
 SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
+SMALL_MAX = 48
+# The head in the mascot's drawing: pompom to collar, without the raised hand and the coffee's steam.
+HEAD = (52, 8, 344, 345)
+# (top, bottom) of each tile.
+NAVY = ((0x11, 0x1B, 0x32), (0x11, 0x1B, 0x32))
+PINK = ((0xFF, 0xEA, 0xF3), (0xFF, 0xC3, 0xDA))
+CANVAS = 1024
 
 
-def edge():
-    for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
-        if base and (path := Path(base) / "Microsoft/Edge/Application/msedge.exe").is_file():
-            return path
-    raise SystemExit("Microsoft Edge is needed to render the SVG")
-
-
-def render(png, svg=SVG):
-    with tempfile.TemporaryDirectory() as profile:
-        subprocess.run([
-            str(edge()), "--headless", "--disable-gpu", "--no-first-run", "--hide-scrollbars",
-            f"--user-data-dir={profile}", "--force-device-scale-factor=1", "--window-size=1024,1024",
-            "--default-background-color=00000000", f"--screenshot={png}", svg.as_uri(),
-        ], check=True, timeout=60)
-
-
-def padded(svg, tmp):
-    png = Path(tmp) / f"{svg.stem}.png"
-    render(png, svg)
-    big = Image.open(png).convert("RGBA")
-    if big.size != (1024, 1024):
-        raise SystemExit(f"unexpected render size {big.size}")
-    # The margin upstream's icon has (24 of 256 px), so it sits like other taskbar icons.
-    tile = big.crop((64, 64, 960, 960)).resize((832, 832), Image.LANCZOS)
-    icon = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
-    icon.paste(tile, (96, 96))
+def tile(art, colors, margin, fill):
+    """A rounded tile `margin` px inside the canvas, with `art` centred at `fill` of its height (or width)."""
+    side = CANVAS - 2 * margin
+    top, bottom = colors
+    ground = Image.new("RGBA", (side, side))
+    draw = ImageDraw.Draw(ground)
+    for y in range(side):
+        k = y / (side - 1)
+        draw.line([(0, y), (side, y)], fill=tuple(round(a + (b - a) * k) for a, b in zip(top, bottom)) + (255,))
+    scale = fill * side / max(art.size)
+    art = art.resize((round(art.width * scale), round(art.height * scale)), Image.LANCZOS)
+    ground.alpha_composite(art, ((side - art.width) // 2, (side - art.height) // 2))
+    mask = Image.new("L", (side * 4, side * 4), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, side * 4 - 1, side * 4 - 1], radius=side * 4 * 0.22, fill=255)
+    ground.putalpha(mask.resize((side, side), Image.LANCZOS))
+    icon = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    icon.paste(ground, (margin, margin))
     return icon
 
 
-def recolored(svg, tmp):
-    text = svg.read_text(encoding="utf-8")
-    for old, new in KAWAII_COLORS.items():
-        text = text.replace(old, new)
-    path = Path(tmp) / f"{svg.stem}-kawaii.svg"
-    path.write_text(text, encoding="utf-8")
-    return path
+def pink(mascot):
+    """The mascot with its orange turned hot pink and its navy plum; skin, coffee and ink stay."""
+    out = mascot.copy()
+    pixels = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = pixels[x, y]
+            if not a:
+                continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if 4 <= h * 360 <= 35 and s > 0.6 and v > 0.45:
+                h, s = 338 / 360, s * 0.72
+            elif 195 <= h * 360 <= 255 and s > 0.15 and v < 0.5:
+                h, v = 265 / 360, v * 1.35
+            else:
+                continue
+            r, g, b = colorsys.hsv_to_rgb(h, s, min(v, 1))
+            pixels[x, y] = (round(r * 255), round(g * 255), round(b * 255), a)
+    return out
+
+
+def drawings(mascot, colors):
+    """(the whole mascot for the large sizes, the head for the small ones)."""
+    # 96 of 1024 is the margin upstream's icon has, so it sits like other taskbar icons; small sizes need the room.
+    big = tile(mascot.crop(mascot.getbbox()), colors, 96, 0.9)
+    small = tile(mascot.crop(HEAD), colors, 32, 0.94)
+    return big, small
 
 
 def pack(ico, big, small):
@@ -75,17 +88,23 @@ def pack(ico, big, small):
     print(f"wrote {ico.relative_to(ROOT)} ({', '.join(map(str, SIZES))} px)")
 
 
+def save(image, size, path):
+    image.resize((size, size), Image.LANCZOS).save(path)
+    print(f"wrote {path.relative_to(ROOT)} ({size} px)")
+
+
 def main():
-    with tempfile.TemporaryDirectory() as tmp:
-        icon = padded(SVG, tmp)
-        small = padded(SMALL_SVG, tmp) if SMALL_SVG.is_file() else icon
-        pack(ICO, icon, small)
-        icon.resize((256, 256), Image.LANCZOS).save(HERE / "nerdlab.png")
-        pink = padded(recolored(SVG, tmp), tmp)
-        pink_small = padded(recolored(SMALL_SVG, tmp), tmp) if SMALL_SVG.is_file() else pink
-        pack(KAWAII_ICO, pink, pink_small)
-        pink.resize((136, 136), Image.LANCZOS).save(KAWAII_LOGO)
-        pink.resize((256, 256), Image.LANCZOS).save(HERE / "nerdlab-kawaii.png")
+    mascot = Image.open(MASCOT).convert("RGBA")
+    big, small = drawings(mascot, NAVY)
+    pack(ICONS / "nerdlab.ico", big, small)
+    save(big, 256, HERE / "nerdlab.png")
+    # The sidebar and the welcome screens draw it at 24 to 34 px: the head.
+    save(small, 136, BRAND / "nerdlab-logo.png")
+    save(small, 136, WELCOME)
+    big, small = drawings(pink(mascot), PINK)
+    pack(ICONS / "nerdlab-kawaii.ico", big, small)
+    save(big, 256, HERE / "nerdlab-kawaii.png")
+    save(small, 136, BRAND / "nerdlab-logo-kawaii.png")
 
 
 if __name__ == "__main__":
