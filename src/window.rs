@@ -14,6 +14,7 @@ mod floats;
 mod movable;
 mod pane_drag;
 mod pane_size;
+mod slide; // NERDLAB: the side panel slides
 mod titlebar;
 
 use crate::layout::{Axis, Background as Paint, Content, Divider, Fit, HeaderContent, Kind, Line, Node, PaneFrame, Size as Span};
@@ -503,6 +504,7 @@ pub struct AppWindow {
     seen: BTreeSet<String>,
     bounds: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
     hidden_fit: pane_size::HiddenFit,
+    slide: Option<slide::Slide>, // NERDLAB
     drag: Option<Drag>,
     written_layout: String,
     /// The shown layout as its file has it; `chrome` is this plus the clicks
@@ -636,6 +638,7 @@ impl AppWindow {
             seen,
             bounds: Default::default(),
             hidden_fit: Default::default(),
+            slide: None,
             drag: None,
             written_layout: String::new(),
             file_chrome: default_layout("main"),
@@ -4355,15 +4358,21 @@ impl AppWindow {
             Kind::Row { children } | Kind::Column { children } => {
                 let axis = n.axis().unwrap();
                 el = if axis == Axis::Row { el.flex_row() } else { el.flex_col() };
-                let shown: Vec<&Node> = children.iter().filter(|c| !c.hidden).collect();
+                // NERDLAB: a sliding panel floats at its place instead of taking room in the split.
+                let mut moving = self.slide.and_then(|_| children.iter().enumerate().find_map(|(at, c)| Some((at, c, slide::width(axis, c)?))));
+                let shown: Vec<(usize, &Node)> = children.iter().enumerate().filter(|(at, c)| !c.hidden && moving.is_none_or(|(m, ..)| m != *at)).collect();
                 let gap = pane_size::gap(n, frame.map(|f| f.style));
                 // Weights are shares of what the fixed-size siblings leave, so they always fill it.
                 let total: f32 = shown
                     .iter()
-                    .map(|c| pane_size::weight(c))
+                    .map(|(_, c)| pane_size::weight(c))
                     .sum::<f32>()
                     .max(f32::EPSILON);
-                for (i, child) in shown.iter().enumerate() {
+                for (i, &(at, child)) in shown.iter().enumerate() {
+                    if let Some((m, panel, width)) = moving.take_if(|(m, ..)| *m < at) {
+                        let body = self.render_node(panel, focused, frame, scope, rendered_dividers, cx);
+                        el = el.child(self.sliding_panel(body, width, m == 0, cx));
+                    }
                     if i > 0 {
                         el = el.child(self.separator(n, axis, gap, i - 1, rendered_dividers, cx));
                     }
@@ -4371,6 +4380,10 @@ impl AppWindow {
                     let mut slot = div().relative().flex().min_w_0().min_h_0();
                     slot = sized(slot, child, axis, total);
                     el = el.child(slot.child(self.render_node(child, focused, frame, scope, rendered_dividers, cx)));
+                }
+                if let Some((m, panel, width)) = moving {
+                    let body = self.render_node(panel, focused, frame, scope, rendered_dividers, cx);
+                    el = el.child(self.sliding_panel(body, width, m == 0, cx));
                 }
                 el
             }
@@ -5426,6 +5439,12 @@ impl Render for AppWindow {
         crate::bench::frame_start();
         crate::terminal::next_frame();
         window.set_rem_size(px(settings::ui_font_size()));
+        // NERDLAB: a sliding panel is drawn every frame until it gets there.
+        let now = cx.background_executor().now();
+        self.slide = self.slide.filter(|slide| !slide.done(now));
+        if self.slide.is_some() {
+            window.request_animation_frame();
+        }
         // A terminal the person clicked into becomes the focused pane.
         let clicked = self
             .terms

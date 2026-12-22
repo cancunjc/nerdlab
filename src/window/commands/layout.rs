@@ -92,11 +92,18 @@ impl AppWindow {
                     return self.fail(format!("{id:?} visibility is set by a layout option in Settings → Look"));
                 }
                 let Some(n) = self.chrome_mut().find_mut(id) else { return self.fail(format!("no node {id:?} in the shown layout")) };
+                let was = n.hidden;
                 n.hidden = match name {
                     "layout.toggle" => !n.hidden,
                     "layout.show" => false,
                     _ => true,
                 };
+                // NERDLAB: the side panel slides.
+                if let Some(opening) = (was != n.hidden).then_some(!n.hidden)
+                    && id == slide::PANEL
+                {
+                    self.slide_panel(opening, cx);
+                }
             }
             "layout.resize" => {
                 let id = Self::arg(a, "id").unwrap_or_default();

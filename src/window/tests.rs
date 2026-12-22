@@ -658,6 +658,72 @@
         (view, cx)
     }
 
+    // NERDLAB: the side panel slides (src/window/slide.rs).
+    #[test]
+    fn the_panel_slides_and_the_split_beside_it_changes_once() {
+        in_own_process("panel_slide");
+    }
+
+    #[gpui::test]
+    fn panel_slide(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        use std::time::Duration;
+        if !running_alone("panel_slide") { return; }
+        let layout = json!({"id":"test","type":"row","children":[
+            {"id":"main","type":"block","content":{"mod":"probe"}},
+            {"id":"panel","type":"column","size":{"px":200},"hidden":true,"children":[]}]});
+        let probe = "import { View, div } from 'gpui-kit'; export default class P extends View { render() { return div().size_full(); } }";
+        let (view, cx) = open_window(cx, "probe", probe, layout);
+        // `count` frames 16 ms apart: the width of the block beside the panel in each, repeats left out.
+        let frames = |count: usize, cx: &mut gpui::VisualTestContext| {
+            let mut widths: Vec<f32> = vec![];
+            for _ in 0..count {
+                view.update(cx, |_, cx| cx.notify());
+                cx.update(|window, cx| window.draw(cx).clear(cx));
+                let width = view.read_with(cx, |this, _| f32::from(this.bounds.borrow()["main"].size.width));
+                if widths.last() != Some(&width) {
+                    widths.push(width);
+                }
+                cx.background_executor.advance_clock(Duration::from_millis(16));
+            }
+            widths
+        };
+        let run = |command: &str, cx: &mut gpui::VisualTestContext| {
+            view.update_in(cx, |this, window, cx| {
+                let reply = this.run_as(command, json!({"id":"panel"}), true, window, cx);
+                assert!(reply["error"].is_null(), "{reply}");
+            });
+        };
+        let shut = frames(2, cx)[0];
+        let open = shut - 200.0;
+
+        run("layout.show", cx);
+        assert!(view.read_with(cx, |this, _| this.slide.is_some()));
+        assert_eq!(frames(20, cx), [shut, open], "opening: full width while it slides, then once narrower");
+        assert!(view.read_with(cx, |this, _| this.slide.is_none()));
+
+        run("layout.hide", cx);
+        assert_eq!(frames(20, cx), [shut], "closing: once wider, at the start");
+
+        // Turned back halfway and back again: it ends where the last command says, never halfway.
+        for command in ["layout.toggle", "layout.toggle", "layout.toggle"] {
+            run(command, cx);
+            frames(3, cx);
+        }
+        assert_eq!(frames(20, cx).last(), Some(&open));
+        assert!(view.read_with(cx, |this, _| this.slide.is_none()));
+
+        // With everything still it only appears and goes.
+        std::fs::write(crate::settings::path(), r#"{"motion":"still"}"#).unwrap();
+        view.update_in(cx, |this, window, cx| {
+            this.watched.settings = None;
+            this.reload_config(window, cx);
+        });
+        run("layout.hide", cx);
+        assert!(view.read_with(cx, |this, _| this.slide.is_none()));
+        assert_eq!(frames(3, cx), [shut]);
+    }
+
     #[test]
     fn initial_options_preserve_saved_clicks() {
         in_own_process("saved_clicks_with_options");
