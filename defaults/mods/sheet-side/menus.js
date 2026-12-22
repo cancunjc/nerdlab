@@ -130,6 +130,7 @@ export class SidebarMenu {
       ...(this.git ? [{ label: "Worktree scripts…", icon: "square-pen", action: () => { closeOverlay(props().overlay); openOverlay({ mod: "nerdlab-worktree", kind: "dialog", width: 760, height: 640, props: { scripts: true, space: id } }); } }] : []), // NERDLAB: worktree setup/teardown scripts
       ...(this.git === "linked" ? [worktree("Remove worktree", "remove")] : []),
       ...(this.git === "linked" ? [{ label: "Merge worktree", icon: "git-branch", action: () => { closeOverlay(props().overlay); openOverlay({ mod: "nerdlab-merge", kind: "dialog", width: 460, height: 260, props: { space: id } }); } }] : []), // NERDLAB: merge worktree
+      ...(this.git ? [{ label: "Agent Combat…", icon: "git-branch", action: () => { closeOverlay(props().overlay); openOverlay({ mod: "nerdlab-combat", kind: "dialog", width: 760, height: 640, modal: true, props: { space: id } }); } }] : []), // NERDLAB: one task, several agents
       { label: "Color", icon: "circle-check", action: () => { this.colors = !this.colors; this.colorAt = -1; } },
       { ...command("Close", "x", "space.close"), separated: true },
     ];

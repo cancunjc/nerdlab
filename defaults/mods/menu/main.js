@@ -96,6 +96,8 @@ function items(p, git) {
         ...(git ? [["Worktree scripts…", "nerdlab.overlay", { mod: "nerdlab-worktree", kind: "dialog", width: 760, height: 640, props: { scripts: true, space: tg.id } }]] : []), // NERDLAB: worktree setup/teardown scripts
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
         ...(git === "linked" ? [["Merge worktree", "nerdlab.overlay", { mod: "nerdlab-merge", kind: "dialog", width: 460, height: 260, props: { space: tg.id } }]] : []), // NERDLAB: merge worktree
+        // NERDLAB: one task, several agents, each in its own worktree. Git only: shown off otherwise.
+        ["Agent Combat…", "nerdlab.overlay", { mod: "nerdlab-combat", kind: "dialog", width: 760, height: 640, modal: true, props: { space: tg.id } }, git ? null : "Needs a Git repository"],
         ["Close", "space.close", { id: tg.id }],
       ];
     default:
@@ -111,7 +113,7 @@ function items(p, git) {
 }
 
 function menuIcon(command, args) {
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : args?.mod === "nerdlab-fork" ? "git-branch" : args?.mod === "nerdlab-flow" ? "git-branch" : command === "nerdlab-watch.resume" ? "clock" : command === "nerdlab.overlay" && args?.mod === "nerdlab-compose" ? "square-pen" : command === "nerdlab.overlay" && args?.mod === "nerdlab-explain" ? "search" : command === "nerdlab.overlay" && args?.mod === "nerdlab-automations" ? "clock" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : args?.mod === "nerdlab-fork" ? "git-branch" : args?.mod === "nerdlab-flow" ? "git-branch" : args?.mod === "nerdlab-combat" ? "git-branch" : command === "nerdlab-watch.resume" ? "clock" : command === "nerdlab.overlay" && args?.mod === "nerdlab-compose" ? "square-pen" : command === "nerdlab.overlay" && args?.mod === "nerdlab-explain" ? "search" : command === "nerdlab.overlay" && args?.mod === "nerdlab-automations" ? "clock" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 

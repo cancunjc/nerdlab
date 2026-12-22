@@ -20,7 +20,7 @@ SAME = [
     ["nerds-agents/cutout.js", "nerdlab-compose/cutout.js", "nerdlab-watch/cutout.js",
      "nerds-pane/cutout.js", "nerds-spaces/cutout.js", "nerds-toast/cutout.js"],
     ["nerds-toast/desk.js", "nerdlab-compose/desk.js", "nerdlab-watch/desk.js"],
-    ["nerdlab-worktree/worktree-setup.js", "nerdlab-merge/worktree-setup.js", "nerds-agents/worktree-setup.js"],
+    ["nerdlab-worktree/worktree-setup.js", "nerdlab-merge/worktree-setup.js", "nerds-agents/worktree-setup.js", "nerdlab-combat/worktree-setup.js"],
     ["nerdlab-git/sh.js", "sheet-tabs/sh.js"],
     ["nerdlab-fork/session.js", "nerdlab-timeline/session.js", "nerdlab-flow/session.js"],
     ["nerdlab-timeline/follow.js", "nerdlab-flow/follow.js"],

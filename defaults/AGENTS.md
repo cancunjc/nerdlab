@@ -227,7 +227,12 @@ header): a copy with `claude --resume <session> --fork-session` in a new tab, or
 in a new git worktree; the original goes on. Who works with whom
 (`nerdlab-flow`, same menus): a live tree of the space's agents, what each
 started (`hc run`) and its sub-agents, models, tasks and messages; a dashed or
-"guess" link is inferred.
+"guess" link is inferred. Agent Combat (`nerdlab-combat`; right-click a space, or
+the palette): one task for up to five agents, each in its own git worktree at
+the last commit (uncommitted changes don't go); compare their changes, merge the
+one kept or have another agent combine them. Nothing of the others is deleted
+unless the person confirms it. It spends as much usage as agents run: start one
+only when asked.
 
 The same tools have buttons in the window: Resources, Recent spaces and
 Automations (and Claude accounts in Nerds) beside the Spaces heading. Spaces

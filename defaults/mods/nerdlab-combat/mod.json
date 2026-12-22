@@ -1,0 +1,4 @@
+{ "place": "none", "title": "Agent Combat",
+  "overlay": { "kind": "dialog", "width": 760, "height": 640 },
+  "palette": [{ "title": "Agent Combat: one task, several agents", "command": "mod.open", "args": { "name": "nerdlab-combat" },
+    "words": "agent combat arena compete several agents compare worktree combate competir varios agentes comparar" }] }
