@@ -6,10 +6,10 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
-import { props, closeOverlay, theme, focused, panes, hc, exec, home, writeTextFile, checking } from "nerdlab";
+import { props, closeOverlay, theme, focused, panes, hc, exec, home, appHome, writeTextFile, checking, window } from "nerdlab";
 
 const LINES = "200";
-const ASK = "On stdin is the end of a terminal on Windows: the commands someone ran and what they printed. "
+const ask = () => `On stdin is the end of a terminal on ${{ windows: "Windows", macos: "macOS" }[window()?.platform] ?? "Linux"}: the commands someone ran and what they printed. `
   + "Explain why the last command failed (or what the last error means) and how to fix it; if nothing failed, say briefly what the output says. "
   + "Be brief and concrete: the cause first, then the fix, with the exact command when there is one. "
   + "You may read files in the current folder, but do not change or run anything.";
@@ -17,6 +17,8 @@ const ASK = "On stdin is the end of a terminal on Windows: the commands someone 
 // display language, in Markdown.
 const LANGUAGE = "' Answer in ' + $(try { [Globalization.CultureInfo]::GetCultureInfo((Get-WinUserLanguageList)[0].LanguageTag).EnglishName } "
   + "catch { (Get-UICulture).EnglishName }) + ', in Markdown.'";
+// Linux and macOS: the same through sh, in the language of the system's locale.
+const SH = 'trap \'rm -f "$1"\' EXIT; claude -p --model sonnet "$2 Answer in the language of the locale ${LC_ALL:-${LANG:-en_US}}, in Markdown." < "$1"';
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const message = (e) => String(e?.message ?? e).trim().split(/\r?\n/).pop();
 
@@ -43,12 +45,14 @@ export default class Explain extends View {
         const read = await hc(["read", this.terminal, "--lines", LINES]);
         if (read.code !== 0) throw new Error(read.stderr || read.stdout || "hc read failed");
         if (!read.stdout.trim()) throw new Error("The terminal shows nothing.");
-        const file = `${home()}/AppData/Local/Temp/nerdlab-explain-${Date.now()}.txt`;
+        const windows = window()?.platform === "windows";
+        const file = `${windows ? `${home()}/AppData/Local/Temp` : appHome()}/nerdlab-explain-${Date.now()}.txt`;
         await writeTextFile(file, read.stdout, null);
         const ps = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [System.Text.UTF8Encoding]::new($false); "
-          + `$f = ${quote(file)}; try { Get-Content -Raw -Encoding UTF8 -LiteralPath $f | claude -p --model sonnet (${quote(ASK)} + ${LANGUAGE}) } `
+          + `$f = ${quote(file)}; try { Get-Content -Raw -Encoding UTF8 -LiteralPath $f | claude -p --model sonnet (${quote(ask())} + ${LANGUAGE}) } `
           + "finally { Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue }";
-        const r = await exec("powershell", ["-NoProfile", "-NonInteractive", "-Command", ps], { cwd: this.cwd ?? undefined, timeout: 240000 });
+        const [program, args] = windows ? ["powershell", ["-NoProfile", "-NonInteractive", "-Command", ps]] : ["sh", ["-c", SH, "sh", file, ask()]];
+        const r = await exec(program, args, { cwd: this.cwd ?? undefined, timeout: 240000 });
         if (r.code !== 0 || !r.stdout.trim()) throw new Error(r.stderr || r.stdout || "claude -p gave no answer");
         this.answer = r.stdout.trim();
       } catch (e) {

@@ -1,0 +1,112 @@
+name: nerdlab-unix
+
+# Linux and macOS packages: builds them, installs each one as a person would,
+# opens the app (nerdlab/installer/smoke.sh) and keeps the files as artifacts.
+# nerdlab-release.yml calls it and adds the files to the release.
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [unix-packages]
+
+permissions:
+  contents: read
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  ZIG_VERSION: "0.16.0"
+
+jobs:
+  linux:
+    # The oldest Ubuntu available: its glibc sets which distros can run the app.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-linux-${{ env.RUST_TOOLCHAIN }}-zig${{ env.ZIG_VERSION }}
+      - name: Build dependencies
+        timeout-minutes: 10
+        run: |
+          scripts/ci-apt pkg-config clang libclang-dev dpkg-dev \
+            libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libvulkan-dev mesa-vulkan-drivers libfontconfig-dev libfreetype-dev xvfb
+      - run: cargo build --release --locked
+      - run: bash nerdlab/installer/build-linux.sh
+      - name: Install the .deb and open it
+        timeout-minutes: 10
+        run: |
+          sudo apt-get install -y ./dist/NerdLab-linux-x86_64.deb
+          xvfb-run -a -s "-screen 0 1600x1000x24" bash nerdlab/installer/smoke.sh /usr/bin/nerdlab smoke
+      - name: Install and uninstall from the .tar.gz
+        run: |
+          mkdir -p t && tar -xzf dist/NerdLab-linux-x86_64.tar.gz -C t
+          t/nerdlab/install.sh
+          "$HOME/.local/bin/nerdlab" --version
+          desktop-file-validate "$HOME/.local/share/applications/nerdlab.desktop" || true
+          t/nerdlab/install.sh --uninstall
+          test ! -e "$HOME/.local/bin/nerdlab"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-linux
+          path: smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unix-linux-x86_64
+          path: dist/NerdLab-linux-*
+          if-no-files-found: error
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, arch: arm64 }
+          # Cross-built on Apple Silicon and opened under Rosetta.
+          - { target: x86_64-apple-darwin, arch: x86_64 }
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: ${{ matrix.target }}
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: ${{ env.ZIG_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}-${{ env.RUST_TOOLCHAIN }}-zig${{ env.ZIG_VERSION }}
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: bash nerdlab/installer/build-macos.sh ${{ matrix.target }}
+      - name: Install from the .dmg and open it
+        timeout-minutes: 10
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/nerdlab-dmg dist/NerdLab-macos-${{ matrix.arch }}.dmg
+          cp -R /tmp/nerdlab-dmg/NerdLab.app /Applications/
+          hdiutil detach /tmp/nerdlab-dmg
+          bash nerdlab/installer/smoke.sh /Applications/NerdLab.app/Contents/MacOS/NerdLab smoke open -W /Applications/NerdLab.app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-macos-${{ matrix.arch }}
+          path: smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unix-macos-${{ matrix.arch }}
+          path: dist/NerdLab-macos-*
+          if-no-files-found: error

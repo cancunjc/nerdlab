@@ -19,6 +19,9 @@
 // installs the next time NerdLab starts (src/nerdlab/selfupdate.rs). After an
 // update, the new version shows its release notes once.
 //
+// Linux and macOS: only looks. A newer release is announced once and the dialog
+// opens the download page; installing it is up to the person.
+//
 // Privacy: the dialog's "Auto-check" switch turns the automatic checks off
 // (shared "nerdlab.privacy".autoUpdates = false); then the update server is
 // only asked when the person opens the dialog or clicks Check now, and nothing
@@ -27,7 +30,7 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { props, closeOverlay, openOverlay, theme, appHome, readTextFile, writeTextFile, exec,
-  run, shared, setShared, checking, nextCommand, agents } from "nerdlab";
+  run, shared, setShared, checking, nextCommand, agents, notify, window } from "nerdlab";
 
 const SELF = "nerdlab-updater";
 const STATE = "nerdlab.updater";
@@ -37,6 +40,8 @@ const PUBLIC_KEY = { x: "15KO3lGLE1Fu++d48ESYAsPQkiABSY5bCdc65wjZzHg=", y: "IjQZ
 const autoChecks = () => (shared(PRIVACY) ?? {}).autoUpdates !== false;
 const setAutoChecks = (on) => setShared(PRIVACY, { ...(shared(PRIVACY) ?? {}), autoUpdates: on });
 const DEFAULT_API = "https://api.github.com/repos/cancunjc/nerdlab/releases";
+const DOWNLOADS = "https://cancunjc.github.io/nerdlab/download.html";
+const installs = () => window()?.platform === "windows";
 const CHECK_EVERY = 10 * 60 * 1000;
 // How long the restart window counts down, and how often a staged update looks for a quiet moment.
 const COUNTDOWN = 10;
@@ -65,7 +70,7 @@ const modFile = (name) => `${appHome()}/mods/${SELF}/${name}`;
 const busy = () => agents().some((a) => a.status === "working" || a.status === "blocked");
 // Shared by the copies in this VM: the restart window, whether the helper is
 // already being started, and a version the person put off with "Later".
-const bus = globalThis[Symbol.for("nerdlab.updater")] ??= { popup: null, applying: false, later: null, check: null };
+const bus = globalThis[Symbol.for("nerdlab.updater")] ??= { popup: null, applying: false, later: null, check: null, told: null };
 
 function setState(cx, patch) {
   setShared(STATE, { ...(shared(STATE) ?? {}), ...patch });
@@ -188,6 +193,14 @@ async function lookForUpdate(cx) {
     const ready = staged && newer(staged.version, info.version) && !newer(latest.version, staged.version) ? staged : null;
     if (!newer(latest.version, info.version)) {
       setState(cx, { checking: false, current: info.version, latest: null, ready, upToDate: true, checkedAt: Date.now() });
+      return;
+    }
+    if (!installs()) {
+      setState(cx, { checking: false, current: info.version, latest, ready: null, upToDate: false, checkedAt: Date.now() });
+      if (bus.told !== latest.version) {
+        bus.told = latest.version;
+        notify({ title: `NerdLab v${latest.version} is available`, body: "Get it from “Check for NerdLab updates…” in the palette.", timeout: 8000 });
+      }
       return;
     }
     setState(cx, { checking: false, downloading: !ready, current: info.version, latest, ready,
@@ -382,6 +395,7 @@ export default class Updater extends View {
             (cx) => { setAutoChecks(!autoChecks()); cx.notify(); }))
           .child(toolbar("nu-check", s.checking || s.downloading ? "Checking…" : "Check now", false,
             (cx) => { cx.spawn(async (cx) => { await checkForUpdate(cx); }); }, s.checking || s.downloading))
+          .when(!installs() && Boolean(s.latest), (el) => el.child(toolbar("nu-page", "Open download page", true, (cx) => cx.open_url(DOWNLOADS))))
           .when(Boolean(s.ready), (el) => el.child(toolbar("nu-apply", "Restart to update", true,
             (cx) => { cx.spawn(async () => { await applyUpdate(cx); }); }))))
         .child(toolbar("nu-close", "Close", false, () => closeOverlay(props().overlay))));

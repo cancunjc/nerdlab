@@ -95,7 +95,7 @@ fn use_bundled_core() {
     unsafe { std::env::set_var("PATH", joined) };
 }
 
-/// Writes `%APPDATA%\\nerdlab\\nerdlab-version.json` for the updater mod
+/// Writes `nerdlab-version.json` in the app home for the updater mod
 /// (current NerdLab version, this process's PID and exe, and
 /// whether NerdLab-setup.exe installed it: then updates go through the installer).
 fn write_version() {
@@ -103,7 +103,7 @@ fn write_version() {
     if cfg!(test) || std::env::var_os("NERDLAB_HOME").is_some() {
         return;
     }
-    let Some(home) = home() else { return };
+    let home = crate::mods::app_dir();
     let text = serde_json::json!({
         "version": VERSION,
         "pid": std::process::id(),

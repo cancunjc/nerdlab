@@ -4,7 +4,7 @@ use std::io;
 use std::path::Path;
 
 fn herdr_bundle(exe: &Path) -> bool {
-    exe.is_absolute() && exe.ends_with("Herdr.app/Contents/MacOS/Herdr")
+    exe.is_absolute() && exe.ends_with("NerdLab.app/Contents/MacOS/NerdLab")
 }
 
 fn installed_bundle(exe: &Path) -> bool {
@@ -17,7 +17,7 @@ pub(super) fn ensure(home: &Path, exe: &Path) -> io::Result<()> {
     if !installed_bundle(exe) {
         return Ok(());
     }
-    let link = home.join(".local/bin/herdr-app");
+    let link = home.join(".local/bin/nerdlab");
     match std::fs::symlink_metadata(&link) {
         Ok(meta) if meta.file_type().is_symlink() => {
             let target = std::fs::read_link(&link)?;
@@ -48,8 +48,8 @@ mod tests {
         let home = std::env::temp_dir().join(format!("herdr-cli-link-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         std::fs::create_dir_all(&home).unwrap();
-        let exe = home.join("Applications/Herdr.app/Contents/MacOS/Herdr");
-        let link = home.join(".local/bin/herdr-app");
+        let exe = home.join("Applications/NerdLab.app/Contents/MacOS/NerdLab");
+        let link = home.join(".local/bin/nerdlab");
         ensure(&home, &exe).unwrap();
         assert_eq!(std::fs::read_link(&link).unwrap(), exe);
         // Running it again leaves the same link alone.
@@ -57,17 +57,17 @@ mod tests {
         assert_eq!(std::fs::read_link(&link).unwrap(), exe);
 
         for old in [
-            home.join("old/Herdr.app/Contents/MacOS/Herdr"),
-            "../../Applications/Herdr.app/Contents/MacOS/Herdr".into(),
-            "/Volumes/Herdr/Herdr.app/Contents/MacOS/Herdr".into(),
-            "/private/var/folders/AppTranslocation/old/d/Herdr.app/Contents/MacOS/Herdr".into(),
+            home.join("old/NerdLab.app/Contents/MacOS/NerdLab"),
+            "../../Applications/NerdLab.app/Contents/MacOS/NerdLab".into(),
+            "/Volumes/Herdr/NerdLab.app/Contents/MacOS/NerdLab".into(),
+            "/private/var/folders/AppTranslocation/old/d/NerdLab.app/Contents/MacOS/NerdLab".into(),
         ] {
             std::fs::remove_file(&link).unwrap();
             symlink(old, &link).unwrap();
             ensure(&home, &exe).unwrap();
             assert_eq!(std::fs::read_link(&link).unwrap(), exe);
         }
-        let old = home.join("previous/Herdr.app/Contents/MacOS/Herdr");
+        let old = home.join("previous/NerdLab.app/Contents/MacOS/NerdLab");
         std::fs::create_dir_all(old.parent().unwrap()).unwrap();
         std::fs::write(&old, "previous executable").unwrap();
         std::fs::remove_file(&link).unwrap();
@@ -88,10 +88,10 @@ mod tests {
         std::fs::remove_file(&link).unwrap();
 
         for skipped in [
-            "/Volumes/Herdr/Herdr.app/Contents/MacOS/Herdr",
-            "/private/var/folders/AppTranslocation/random/d/Herdr.app/Contents/MacOS/Herdr",
-            "/work/target/debug/Herdr.app/Contents/MacOS/Herdr",
-            "/work/target/debug/herdr-app",
+            "/Volumes/Herdr/NerdLab.app/Contents/MacOS/NerdLab",
+            "/private/var/folders/AppTranslocation/random/d/NerdLab.app/Contents/MacOS/NerdLab",
+            "/work/target/debug/NerdLab.app/Contents/MacOS/NerdLab",
+            "/work/target/debug/nerdlab",
             "/Applications/Other.app/Contents/MacOS/Herdr",
         ] {
             ensure(&home, Path::new(skipped)).unwrap();

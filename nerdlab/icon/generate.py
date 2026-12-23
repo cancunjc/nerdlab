@@ -1,6 +1,6 @@
 """NerdLab's app icon: the mascot on a navy tile, from defaults/icons/nerdlab-mascot.png.
 
-Writes assets/icons/nerdlab.ico (embedded by build.rs: window, taskbar, Start menu, the Explorer's "Open with NerdLab"
+Writes assets/icons/nerdlab.icns (macOS) and nerdlab.ico (embedded by build.rs: window, taskbar, Start menu, the Explorer's "Open with NerdLab"
 and the installer) and every other copy of the logo. Sizes of 64 px and up show the whole mascot; 48 px and below, where
 the figure turns into a blur, a close-up of its head.
 
@@ -97,7 +97,9 @@ def main():
     mascot = Image.open(MASCOT).convert("RGBA")
     big, small = drawings(mascot, NAVY)
     pack(ICONS / "nerdlab.ico", big, small)
+    big.save(ICONS / "nerdlab.icns")  # the macOS app's icon
     save(big, 256, HERE / "nerdlab.png")
+    save(big, 512, HERE / "nerdlab-512.png")  # Linux launchers
     # The sidebar and the welcome screens draw it at 24 to 34 px: the head.
     save(small, 136, BRAND / "nerdlab-logo.png")
     save(small, 136, WELCOME)
