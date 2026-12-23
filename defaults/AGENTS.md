@@ -183,7 +183,9 @@ the highlighted line shows where it will land.
 
 Each file is one whole window. `layout.switch` (`ctrl-shift-l`) cycles
 through them, `layout.switch {name}` picks one; `shared("layout")` is the
-shown one's name. The default is `main` ("Herdr"). Its active tab joins
+shown one's name. `main` ("NerdLab") is the one the app falls back to (a
+reset, or a layout whose mods are gone); like `win98` it isn't in the cycle
+or in Settings, only `layout.switch {"name":"main"}` picks it. Its active tab joins
 the terminal surface, with Files and Changes beside the panes when open.
 `sheet-side` groups spaces by machine and shows agents and their helpers.
 `sheet-tabs` shows tabs, opens the new-tab menu and remembers the Files or

@@ -215,9 +215,10 @@ pub(crate) fn layout_names() -> Vec<String> {
         .flatten()
         .filter_map(|e| e.file_name().to_str()?.strip_suffix(".json").map(str::to_owned))
         .filter(|n| missing_mods(n).is_empty())
-        .filter(|n| n != "win98") // NERDLAB: Herdr 98 stays in the build but isn't offered
+        // NERDLAB: these stay in the build but aren't offered: Herdr 98, and `main`, which the app falls back to.
+        .filter(|n| n != "win98" && n != "main")
         .collect();
-    names.sort_by_key(|n| (n != "main", n.clone()));
+    names.sort();
     names
 }
 
