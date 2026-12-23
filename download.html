@@ -3,140 +3,136 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download NerdLab for Windows</title>
-<meta name="description" content="Download NerdLab, a Windows desktop app for terminals and AI coding agents. Installer with bundled herdr-core and SHA-256 checksum.">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#14161c">
+<title>Download NerdLab for Windows, Linux and macOS</title>
+<meta name="description" content="Installers of NerdLab for Windows, Linux (.deb and .tar.gz) and macOS (Apple silicon and Intel), with SHA-256 checksums and instructions.">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<meta property="og:title" content="Download NerdLab for Windows, Linux and macOS">
+<meta property="og:description" content="Installers of NerdLab for Windows, Linux (.deb and .tar.gz) and macOS (Apple silicon and Intel), with SHA-256 checksums and instructions.">
+<meta property="og:image" content="https://cancunjc.github.io/nerdlab/assets/shots/app-paper.webp">
+<meta name="theme-color" content="#8fd0f2">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
-<nav>
+<header class="top">
   <div class="wrap">
-    <a class="brand" href="./"><img src="assets/nerdlab.png" alt="">NerdLab</a>
-    <div class="links">
-      <a href="./#features" class="hide-sm">Features</a>
-      <a href="download.html">Download</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="https://github.com/cancunjc/nerdlab">GitHub</a>
-    </div>
-  </div>
-</nav>
-
-<header class="page-head">
-  <div class="wrap">
-    <h1>Download NerdLab</h1>
-    <p>
-      NerdLab is a free, open source (Apache-2.0) desktop app for Windows that runs your terminals and
-      AI coding agents (Claude Code, Codex, OpenCode, Gemini) side by side in spaces, tabs and panes,
-      with a file editor, Git and SVN panels, agent usage limits, sleeping agents, scheduled prompts and a pixel office layout.
-      It is an unofficial fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a>.
-    </p>
+    <a class="brand" href="./"><img src="assets/nerdlab.png" alt="" width="42" height="42">NerdLab</a>
+    <a class="opt" href="./#new">What's new</a>
+    <a class="opt" href="./#styles">Styles</a>
+    <a href="download.html">Download</a>
+    <a href="https://github.com/cancunjc/nerdlab">GitHub</a>
   </div>
 </header>
 
-<main class="doc">
+<main>
+<div class="page-head"><div class="wrap">
+  <h1>Download NerdLab</h1>
+  <p class="lead">Always the latest version. What changed is in the <a href="https://github.com/cancunjc/nerdlab/releases/latest">release notes</a>; older versions are on <a href="https://github.com/cancunjc/nerdlab/releases">GitHub</a>.</p>
+</div></div>
+
+<section class="band floor" style="padding-top:clamp(20px,3vw,40px)">
   <div class="wrap">
-
-    <div class="downloads">
-      <article class="card">
-        <h3>Installer (recommended)</h3>
-        <p>Installs NerdLab and the <code>herdr-core</code> it needs, adds a Start menu shortcut and
-          an Explorer menu entry to open folders in NerdLab, and can start NerdLab when you sign in.
-          Uninstall it from Windows Settings → Apps.</p>
-        <a class="btn primary" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
-          NerdLab-setup.exe
-        </a>
-        <p class="small-links" style="margin-top:12px">
-          <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe.sha256">SHA-256 checksum</a>
-        </p>
-      </article>
-      <article class="card">
-        <h3>nerdlab.exe <span class="pill">advanced</span></h3>
-        <p>Just the app, without an installer and <b>without <code>herdr-core</code></b>. Use it if you already have
-          NerdLab installed or your own <code>herdr-core</code>; otherwise pick the installer.</p>
-        <a class="btn" href="https://github.com/cancunjc/nerdlab/releases/latest/download/nerdlab.exe">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
-          nerdlab.exe
-        </a>
-        <p class="small-links" style="margin-top:12px">
-          <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/nerdlab.exe.sha256">SHA-256 checksum</a>
-        </p>
-      </article>
+    <div class="desks">
+      <article class="desk"><h2>Windows</h2><p>Windows 10 or 11, x64. Installs for your user, without administrator rights.</p>
+        <div class="gets"><a class="get" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe">Installer <small>.exe</small></a>
+        <p class="sum"><a href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe.sha256">SHA-256</a>. Already have it? <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/nerdlab.exe">nerdlab.exe</a> is just the app, without herdr-core (<a href="https://github.com/cancunjc/nerdlab/releases/latest/download/nerdlab.exe.sha256">SHA-256</a>).</p></div></article>
+      <article class="desk"><h2>Linux</h2><p>x64, with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36) and a Vulkan driver.</p>
+        <div class="gets"><a class="get" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-linux-x86_64.deb">Ubuntu, Debian <small>.deb</small></a>
+        <a class="get alt" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-linux-x86_64.tar.gz">Other distros <small>.tar.gz</small></a>
+        <p class="sum">.deb <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-linux-x86_64.deb.sha256">SHA-256</a> · .tar.gz <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-linux-x86_64.tar.gz.sha256">SHA-256</a></p></div></article>
+      <article class="desk"><h2>macOS</h2><p>For M1 and newer, pick Apple silicon. For older Macs, Intel.</p>
+        <div class="gets"><a class="get" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-macos-arm64.dmg">Apple silicon <small>.dmg</small></a>
+        <a class="get alt" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-macos-x86_64.dmg">Intel <small>.dmg</small></a>
+        <p class="sum">Apple silicon <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-macos-arm64.dmg.sha256">SHA-256</a> · Intel <a href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-macos-x86_64.dmg.sha256">SHA-256</a></p></div></article>
     </div>
-    <p class="small-links">
-      Release notes and older versions: <a href="https://github.com/cancunjc/nerdlab/releases">GitHub Releases</a>.
-      Source code: <a href="https://github.com/cancunjc/nerdlab">github.com/cancunjc/nerdlab</a>.
-    </p>
-
-    <div class="prose">
-      <h2>Requirements</h2>
-      <ul>
-        <li>Windows 10 or Windows 11, 64-bit (x64).</li>
-        <li>No administrator rights needed: it installs for your user in <code>%LOCALAPPDATA%\Programs\nerdlab</code>.</li>
-        <li>Your data lives in <code>%APPDATA%\nerdlab</code>. NerdLab doesn't change an installed official Herdr app.</li>
-        <li>The installer already includes <code>herdr-core</code>, so no separate core install is needed.</li>
-      </ul>
-
-      <h2>Automatic updates</h2>
-      <p>NerdLab checks its releases on GitHub when it starts and every 10 minutes. It only installs a release whose update
-        manifest is <b>signed with NerdLab's own key</b> and whose files match the SHA-256 listed in it; anything else is
-        ignored.</p>
-      <ul>
-        <li>If you installed with <code>NerdLab-setup.exe</code>, the update runs the installer silently, so the bundled
-          <code>herdr-core</code> stays current too. Each core version goes in its own folder, so the core keeping your terminals
-          alive is never overwritten. Any other copy only replaces <code>nerdlab.exe</code>.</li>
-        <li>After downloading, a small window counts down 10 seconds <b>only while no agent is working or waiting on you</b>, and
-          it doesn't take your keyboard. Then NerdLab installs the update and restarts; your terminals keep running in
-          <code>herdr-core</code>. Choose <b>Later</b> to install it the next time NerdLab starts.</li>
-        <li>The first start of a new version shows its release notes once.</li>
-        <li>Check by hand from the command palette (<b>“Check for NerdLab updates…”</b>), or turn automatic checks off with
-          <b>Auto-check</b>.</li>
-      </ul>
-
-      <h2>Windows SmartScreen</h2>
-      <p>Current builds are <b>not code-signed</b>, so Windows may warn about an unknown publisher when you run
-        <code>NerdLab-setup.exe</code>. Verify the file below first, then choose <b>More info → Run anyway</b>.</p>
-
-      <h2 id="verify">Verify your download</h2>
-      <p>Compare the file's hash with the matching <code>.sha256</code> file from the release; they must be identical:</p>
-<pre>Get-FileHash .\NerdLab-setup.exe -Algorithm SHA256
-Get-Content .\NerdLab-setup.exe.sha256</pre>
-      <p>This confirms the file wasn't corrupted or swapped after publishing. It is not a publisher signature, because the
-        builds have none.</p>
-
-      <h2>Uninstall</h2>
-      <ul>
-        <li><b>Installer:</b> Windows Settings → Apps → Installed apps → NerdLab → Uninstall. This removes the
-          program, its shortcuts and the Explorer menu entry. Your settings in <code>%APPDATA%\nerdlab</code> are kept;
-          delete that folder too if you want them gone.</li>
-      </ul>
-
-      <h2 id="code-signing-policy">Code signing</h2>
-      <div class="policy">
-        <p><b>Current NerdLab builds are not code-signed.</b> Windows SmartScreen may warn about an unknown publisher;
-          choose <b>More info → Run anyway</b> after verifying the SHA-256 checksum.</p>
-        <p>NerdLab is not affiliated with SignPath.io or the SignPath Foundation. If the project is accepted into a free
-          code signing program for open source projects in the future, release builds will be signed and this page will be
-          updated.</p>
-        <p><b>Privacy:</b> see the <a href="privacy.html">NerdLab privacy policy</a>.</p>
-      </div>
-    </div>
-
   </div>
+</section>
+
+<section class="band"><div class="wrap"><div class="prose">
+
+  <h2 id="windows">Install on Windows</h2>
+  <ol>
+    <li>Run <code>NerdLab-setup.exe</code>. If SmartScreen warns about an unknown publisher, <a href="#verify">check the file</a> and choose <b>More info → Run anyway</b>.</li>
+    <li>It installs NerdLab and <code>herdr-core</code>, the engine that runs your terminals, with a Start menu shortcut and “Open with NerdLab” for folders.</li>
+  </ol>
+  <p>To remove it: Windows Settings → Apps → NerdLab → Uninstall. Your settings stay in <code>%APPDATA%\nerdlab</code>.</p>
+
+  <h2 id="linux">Install on Linux</h2>
+  <p>On Ubuntu, Debian and relatives:</p>
+<pre>sudo apt install ./NerdLab-linux-x86_64.deb</pre>
+  <p>On any other distro, for your user and without root:</p>
+<pre>tar -xzf NerdLab-linux-x86_64.tar.gz
+./nerdlab/install.sh</pre>
+  <p>Then open NerdLab from your app launcher. The first time, it offers to download <code>herdr-core</code>.</p>
+  <p>To remove it: <code>sudo apt remove nerdlab</code>, or <code>./nerdlab/install.sh --uninstall</code>. Your settings stay in <code>~/.config/nerdlab</code>.</p>
+
+  <h2 id="macos">Install on macOS</h2>
+  <ol>
+    <li>Open the .dmg and drag NerdLab to Applications.</li>
+    <li>Open it. macOS blocks it the first time, because Apple hasn't notarized it.</li>
+    <li>Go to <b>System Settings → Privacy &amp; Security</b> and press <b>Open Anyway</b>. macOS only asks once per version.</li>
+    <li>NerdLab offers to download <code>herdr-core</code>, the engine that runs your terminals.</li>
+  </ol>
+  <p>To remove it, drag NerdLab to the Trash. Your settings stay in <code>~/.config/nerdlab</code>.</p>
+
+  <h2 id="differences">What differs on Linux and macOS</h2>
+  <p>These are the first versions for both systems. Spaces, terminals, agents, the office, Changes, Git, Agent Combat and timelines work. For now, these are for Windows only:</p>
+  <ul>
+    <li>Automatic updates. On Linux and macOS, NerdLab tells you about a new version and opens this page.</li>
+    <li>Token usage per project and Codex's quota.</li>
+    <li>In the Files panel: creating, renaming and deleting files, saving edits, searching inside files, and page previews.</li>
+    <li>MusicBox, the list of processes, and pasting an image into the prompt composer.</li>
+    <li>The Ctrl+Alt+Space key, the count on the taskbar icon, and slowing animations on battery.</li>
+  </ul>
+
+  <h2 id="updates">Updates on Windows</h2>
+  <p>NerdLab looks for a new release when it starts and every 10 minutes. It only installs one whose list of files is <b>signed with NerdLab's own key</b> and matches its SHA-256.</p>
+  <ul>
+    <li>It restarts only while no agent is working or waiting for you, after a 10-second countdown. <b>Later</b> leaves it for the next start.</li>
+    <li>Your terminals keep running during the update.</li>
+    <li>To look by hand or turn automatic checks off, open <b>Check for NerdLab updates…</b> from the command palette.</li>
+  </ul>
+
+  <h2 id="verify">Check your download</h2>
+  <p>The result must match the file's <code>.sha256</code>:</p>
+<pre><span># Windows (PowerShell)</span>
+Get-FileHash .\NerdLab-setup.exe -Algorithm SHA256
+<span># Linux, with the .sha256 file next to it</span>
+sha256sum -c NerdLab-linux-x86_64.deb.sha256
+<span># macOS, with the .sha256 file next to it</span>
+shasum -a 256 -c NerdLab-macos-arm64.dmg.sha256</pre>
+  <p>This tells you the file arrived whole and is the one on the release. It isn't a publisher's signature.</p>
+
+  <h2 id="code-signing-policy">Code signing</h2>
+  <div class="warn">
+    <p><b>Current NerdLab builds are not code-signed.</b> Windows may warn about an unknown publisher, and macOS asks you to allow the app, which isn't notarized by Apple.</p>
+    <p>NerdLab is not affiliated with SignPath.io or the SignPath Foundation. If the project is accepted into a free code signing program for open source projects in the future, release builds will be signed and this page will be updated.</p>
+  </div>
+  <p>See also the <a href="privacy.html">privacy policy</a>.</p>
+
+  <h2 id="source">Build it yourself</h2>
+  <p>You need Rust, Zig 0.16 and libclang. On Windows, follow the <a href="https://github.com/cancunjc/nerdlab/blob/main/nerdlab/SETUP-WINDOWS.md">step-by-step guide</a>.</p>
+<pre>git clone --recursive https://github.com/cancunjc/nerdlab.git
+cd nerdlab
+<span># Windows</span>
+.\nerdlab\build.ps1 -Release
+<span># Linux and macOS</span>
+cargo build --release --locked</pre>
+</div></div></section>
 </main>
 
 <footer>
   <div class="wrap">
-    <nav class="foot">
+    <nav aria-label="Footer">
       <a href="./">Home</a>
       <a href="download.html">Download</a>
       <a href="download.html#code-signing-policy">Code signing</a>
       <a href="privacy.html">Privacy policy</a>
+      <a href="https://github.com/cancunjc/nerdlab/releases">Releases</a>
       <a href="https://github.com/cancunjc/nerdlab">GitHub</a>
     </nav>
-    <p>NerdLab is an independent, unofficial fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a>, not affiliated with or endorsed by the Herdr project. Licensed under <a href="https://github.com/cancunjc/nerdlab/blob/main/LICENSE">Apache-2.0</a>.</p>
+    <p>NerdLab is an independent, unofficial fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a>, not affiliated with or endorsed by the Herdr project.</p>
+    <p>Licensed under <a href="https://github.com/cancunjc/nerdlab/blob/main/LICENSE">Apache-2.0</a>. It includes code from <a href="https://github.com/stefanoginella/herdr-powertools">herdr-powertools</a> and other projects: see the <a href="https://github.com/cancunjc/nerdlab/blob/main/THIRD-PARTY-NOTICES">third-party notices</a>.</p>
   </div>
 </footer>
 

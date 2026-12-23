@@ -3,292 +3,184 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NerdLab — a Windows-first home for your terminals and AI agents</title>
-<meta name="description" content="NerdLab is an unofficial, Windows-focused fork of the Herdr desktop app: terminals and AI coding agents side by side, with a built-in file editor, Git and SVN panels, usage limits, agents that sleep when idle, scheduled prompts and a pixel office with its own mascot.">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<meta property="og:title" content="NerdLab">
-<meta property="og:description" content="A Windows-first desktop home for your terminals and AI coding agents. Unofficial fork of Herdr.">
-<meta property="og:image" content="https://cancunjc.github.io/nerdlab/assets/nerdlab.png">
-<meta name="theme-color" content="#14161c">
+<title>NerdLab: your terminals and AI agents in one office</title>
+<meta name="description" content="A free, open source desktop app for Windows, Linux and macOS. Run Claude Code, Codex, OpenCode and Gemini side by side, review their work, and see every agent at its own desk.">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<meta property="og:title" content="NerdLab: your terminals and AI agents in one office">
+<meta property="og:description" content="A free, open source desktop app for Windows, Linux and macOS. Run Claude Code, Codex, OpenCode and Gemini side by side, review their work, and see every agent at its own desk.">
+<meta property="og:image" content="https://cancunjc.github.io/nerdlab/assets/shots/app-paper.webp">
+<meta name="theme-color" content="#8fd0f2">
 <link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 
-<nav>
+<header class="top">
   <div class="wrap">
-    <a class="brand" href="#top"><img src="assets/nerdlab.png" alt="">NerdLab</a>
-    <div class="links">
-      <a href="#features">Features</a>
-      <a href="#shortcuts" class="hide-sm">Shortcuts</a>
-      <a href="download.html">Download</a>
-      <a href="privacy.html" class="hide-sm">Privacy</a>
-      <a href="https://github.com/cancunjc/nerdlab">GitHub</a>
-    </div>
-  </div>
-</nav>
-
-<header class="hero" id="top">
-  <div class="wrap">
-    <div>
-      <span class="eyebrow">Unofficial fork of Herdr · Windows 10/11</span>
-      <h1>Your terminals and AI agents, <span class="grad">in one lab</span>.</h1>
-      <p class="lead">
-        NerdLab is a Windows-first desktop app for running Claude Code, Codex, OpenCode and Gemini
-        side by side, with a real file editor, Git and SVN panels, usage limits at a glance, and a
-        little pixel office where every agent gets its own desk. Agents that nobody is watching can sleep to free memory, and prompts can run on a schedule.
-      </p>
-      <div class="cta">
-        <a class="btn primary" href="download.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
-          Download for Windows
-        </a>
-        <a class="btn" href="https://github.com/cancunjc/nerdlab">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
-          Source on GitHub
-        </a>
-      </div>
-      <p class="hero-note">Free and open source (Apache-2.0). The installer includes everything it needs. Builds are not code-signed yet: <a href="download.html#code-signing-policy">what that means</a>.</p>
-    </div>
-    <div class="hero-art">
-      <img src="assets/mascot.png" alt="The NerdLab mascot: a nerd in an orange beanie and hoodie, waving with a cup of coffee" width="394" height="512">
-    </div>
+    <a class="brand" href="#top"><img src="assets/nerdlab.png" alt="" width="42" height="42">NerdLab</a>
+    <a class="opt" href="./#new">What's new</a>
+    <a class="opt" href="./#styles">Styles</a>
+    <a href="download.html">Download</a>
+    <a href="https://github.com/cancunjc/nerdlab">GitHub</a>
   </div>
 </header>
 
-<div class="strip">
+<main id="top">
+
+<section class="hero">
+  <svg class="city" viewBox="0 0 1600 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="1010" cy="70" r="44" fill="#ffc93c"/><circle cx="1010" cy="70" r="60" fill="none" stroke="#ffc93c" stroke-width="7" stroke-dasharray="4 27"/><path fill="#fff" transform="translate(1110 60) scale(0.9)" d="M0 40a20 20 0 0 1 8-38 30 30 0 0 1 54-6 24 24 0 0 1 36 18 15 15 0 0 1 2 26z"/><path fill="#a9d8f0" d="M-10 400V107h98V400z"/><path fill="#a9d8f0" d="M114 400V120h98V400z"/><path fill="#a9d8f0" d="M212 400V119h81V400z"/><path fill="#a9d8f0" d="M319 400V203h110V400z"/><path fill="#a9d8f0" d="M429 400V173h98V400z"/><path fill="#a9d8f0" d="M527 400V113h75V400z"/><path fill="#a9d8f0" d="M602 400V149h108V400z"/><path fill="#a9d8f0" d="M736 400V210h111V400z"/><path fill="#a9d8f0" d="M847 400V234h103V400z"/><path fill="#a9d8f0" d="M950 400V202h72V400z"/><path fill="#a9d8f0" d="M1022 400V243h108V400z"/><path fill="#a9d8f0" d="M1156 400V138h90V400z"/><path fill="#a9d8f0" d="M1246 400V191h103V400z"/><path fill="#a9d8f0" d="M1363 400V249h101V400z"/><path fill="#a9d8f0" d="M1464 400V179h99V400z"/><path fill="#a9d8f0" d="M1589 400V229h105V400z"/><path fill="#7fb2dc" d="M-10 400V252h80V400z"/><path fill="#a9d3ee" d="M2 266h9v12h-9zM2 290h9v12h-9zM2 314h9v12h-9zM2 338h9v12h-9zM2 362h9v12h-9zM22 266h9v12h-9zM22 290h9v12h-9zM22 314h9v12h-9zM22 362h9v12h-9zM42 290h9v12h-9zM42 314h9v12h-9zM42 362h9v12h-9z"/><path fill="#7fb2dc" d="M70 400V241h109V400z"/><path fill="#a9d3ee" d="M82 255h9v12h-9zM82 279h9v12h-9zM82 303h9v12h-9zM82 327h9v12h-9zM102 255h9v12h-9zM102 303h9v12h-9zM102 327h9v12h-9zM102 351h9v12h-9zM122 279h9v12h-9zM122 303h9v12h-9zM142 255h9v12h-9zM142 279h9v12h-9zM142 303h9v12h-9zM142 351h9v12h-9z"/><path fill="#7fb2dc" d="M193 400V257h61V400z"/><path fill="#a9d3ee" d="M205 271h9v12h-9zM205 319h9v12h-9zM205 343h9v12h-9zM205 367h9v12h-9zM225 271h9v12h-9zM225 295h9v12h-9zM225 319h9v12h-9zM225 343h9v12h-9z"/><path fill="#7fb2dc" d="M280 400V291h64V400z"/><path fill="#a9d3ee" d="M292 305h9v12h-9zM292 329h9v12h-9zM292 353h9v12h-9zM312 305h9v12h-9zM312 329h9v12h-9zM312 353h9v12h-9z"/><path fill="#7fb2dc" d="M370 400V276h96V400z"/><path fill="#a9d3ee" d="M382 314h9v12h-9zM382 338h9v12h-9zM402 314h9v12h-9zM402 338h9v12h-9zM422 314h9v12h-9zM442 290h9v12h-9zM442 314h9v12h-9zM442 338h9v12h-9zM442 362h9v12h-9z"/><path fill="#7fb2dc" d="M480 400V210h75V400z"/><path fill="#a9d3ee" d="M492 224h9v12h-9zM492 272h9v12h-9zM492 296h9v12h-9zM492 320h9v12h-9zM492 368h9v12h-9zM512 224h9v12h-9zM512 248h9v12h-9zM512 296h9v12h-9zM512 320h9v12h-9zM512 368h9v12h-9z"/><path fill="#7fb2dc" d="M555 400V242h64V400z"/><path fill="#a9d3ee" d="M567 256h9v12h-9zM567 280h9v12h-9zM567 304h9v12h-9zM567 328h9v12h-9zM567 352h9v12h-9zM587 280h9v12h-9zM587 304h9v12h-9zM587 328h9v12h-9zM587 352h9v12h-9z"/><path fill="#7fb2dc" d="M619 400V302h97V400z"/><path fill="#a9d3ee" d="M631 340h9v12h-9zM631 364h9v12h-9zM651 316h9v12h-9zM651 340h9v12h-9zM651 364h9v12h-9zM671 316h9v12h-9zM671 340h9v12h-9zM671 364h9v12h-9zM691 316h9v12h-9zM691 340h9v12h-9zM691 364h9v12h-9z"/><path fill="#7fb2dc" d="M730 400V299h107V400z"/><path fill="#a9d3ee" d="M762 361h9v12h-9zM802 313h9v12h-9z"/><path fill="#7fb2dc" d="M837 400V213h99V400z"/><path fill="#a9d3ee" d="M849 227h9v12h-9zM849 251h9v12h-9zM849 275h9v12h-9zM849 299h9v12h-9zM849 323h9v12h-9zM849 347h9v12h-9zM869 227h9v12h-9zM869 251h9v12h-9zM869 323h9v12h-9zM869 347h9v12h-9zM889 227h9v12h-9zM889 251h9v12h-9zM889 275h9v12h-9zM889 299h9v12h-9zM889 323h9v12h-9zM889 347h9v12h-9zM909 251h9v12h-9zM909 323h9v12h-9z"/><path fill="#7fb2dc" d="M950 400V274h79V400z"/><path fill="#a9d3ee" d="M962 312h9v12h-9zM962 336h9v12h-9zM982 312h9v12h-9zM982 360h9v12h-9zM1002 312h9v12h-9zM1002 336h9v12h-9z"/><path fill="#7fb2dc" d="M1029 400V212h73V400z"/><path fill="#a9d3ee" d="M1041 226h9v12h-9zM1041 274h9v12h-9zM1041 298h9v12h-9zM1041 322h9v12h-9zM1041 370h9v12h-9zM1061 226h9v12h-9zM1061 298h9v12h-9zM1061 322h9v12h-9z"/><path fill="#7fb2dc" d="M1128 400V184h100V400z"/><path fill="#a9d3ee" d="M1140 294h9v12h-9zM1140 342h9v12h-9zM1140 366h9v12h-9zM1160 222h9v12h-9zM1160 246h9v12h-9zM1160 294h9v12h-9zM1160 342h9v12h-9zM1160 366h9v12h-9zM1180 222h9v12h-9zM1180 318h9v12h-9zM1180 342h9v12h-9zM1180 366h9v12h-9zM1200 222h9v12h-9zM1200 246h9v12h-9zM1200 270h9v12h-9zM1200 318h9v12h-9z"/><path fill="#7fb2dc" d="M1228 400V253h71V400z"/><path fill="#a9d3ee" d="M1240 267h9v12h-9zM1240 291h9v12h-9zM1240 339h9v12h-9zM1240 363h9v12h-9zM1260 291h9v12h-9zM1260 363h9v12h-9z"/><path fill="#7fb2dc" d="M1325 400V195h68V400z"/><path fill="#a9d3ee" d="M1337 209h9v12h-9zM1337 281h9v12h-9zM1337 305h9v12h-9zM1357 233h9v12h-9zM1357 281h9v12h-9z"/><path fill="#7fb2dc" d="M1393 400V248h73V400z"/><path fill="#a9d3ee" d="M1405 334h9v12h-9zM1425 262h9v12h-9zM1425 334h9v12h-9zM1425 358h9v12h-9z"/><path fill="#7fb2dc" d="M1492 400V203h81V400z"/><path fill="#a9d3ee" d="M1504 241h9v12h-9zM1504 265h9v12h-9zM1504 313h9v12h-9zM1504 361h9v12h-9zM1524 217h9v12h-9zM1524 265h9v12h-9zM1524 289h9v12h-9zM1524 313h9v12h-9zM1544 265h9v12h-9zM1544 313h9v12h-9zM1544 337h9v12h-9zM1544 361h9v12h-9z"/><path fill="#7fb2dc" d="M1587 400V268h106V400z"/><path fill="#a9d3ee" d="M1599 282h9v12h-9zM1599 330h9v12h-9zM1599 354h9v12h-9zM1619 282h9v12h-9zM1619 354h9v12h-9zM1639 330h9v12h-9zM1639 354h9v12h-9zM1659 282h9v12h-9zM1659 306h9v12h-9zM1659 330h9v12h-9zM1659 354h9v12h-9z"/><path fill="#5a7fb8" d="M-10 400V355h104V400z"/><path fill="#ffd873" d="M2 369h9v12h-9zM22 369h9v12h-9zM62 369h9v12h-9z"/><path fill="#5a7fb8" d="M120 400V272h75V400z"/><path fill="#ffd873" d="M132 286h9v12h-9zM132 334h9v12h-9zM152 310h9v12h-9zM152 334h9v12h-9zM152 358h9v12h-9z"/><path fill="#5a7fb8" d="M209 400V300h97V400z"/><path fill="#ffd873" d="M221 314h9v12h-9zM221 338h9v12h-9zM221 362h9v12h-9zM241 314h9v12h-9zM241 338h9v12h-9zM261 338h9v12h-9zM261 362h9v12h-9zM281 314h9v12h-9zM281 338h9v12h-9z"/><path fill="#5a7fb8" d="M306 400V297h109V400z"/><path fill="#ffd873" d="M318 311h9v12h-9zM318 359h9v12h-9zM338 311h9v12h-9zM338 335h9v12h-9zM338 359h9v12h-9zM358 311h9v12h-9zM358 335h9v12h-9zM358 359h9v12h-9zM378 311h9v12h-9zM378 335h9v12h-9zM378 359h9v12h-9z"/><path fill="#5a7fb8" d="M415 400V280h125V400z"/><path fill="#ffd873" d="M427 294h9v12h-9zM427 318h9v12h-9zM427 342h9v12h-9zM427 366h9v12h-9zM447 294h9v12h-9zM447 318h9v12h-9zM467 294h9v12h-9zM467 318h9v12h-9zM467 342h9v12h-9zM487 294h9v12h-9zM487 342h9v12h-9zM487 366h9v12h-9zM507 318h9v12h-9zM507 342h9v12h-9zM507 366h9v12h-9z"/><path fill="#5a7fb8" d="M566 400V307h123V400z"/><path fill="#ffd873" d="M578 321h9v12h-9zM578 369h9v12h-9zM598 369h9v12h-9zM618 321h9v12h-9zM618 345h9v12h-9zM638 321h9v12h-9zM658 321h9v12h-9z"/><path fill="#5a7fb8" d="M689 400V347h100V400z"/><path fill="#ffd873" d="M701 361h9v12h-9zM741 361h9v12h-9z"/><path fill="#5a7fb8" d="M815 400V336h79V400z"/><path fill="#ffd873" d="M827 350h9v12h-9zM847 350h9v12h-9z"/><path fill="#5a7fb8" d="M908 400V274h129V400z"/><path fill="#ffd873" d="M920 288h9v12h-9zM920 312h9v12h-9zM920 360h9v12h-9zM940 312h9v12h-9zM940 336h9v12h-9zM940 360h9v12h-9zM960 288h9v12h-9zM960 312h9v12h-9zM960 336h9v12h-9zM980 312h9v12h-9zM980 336h9v12h-9zM1000 288h9v12h-9zM1000 312h9v12h-9zM1000 336h9v12h-9zM1000 360h9v12h-9z"/><path fill="#5a7fb8" d="M1037 400V350h90V400z"/><path fill="#5a7fb8" d="M1153 400V284h106V400z"/><path fill="#ffd873" d="M1165 298h9v12h-9zM1165 322h9v12h-9zM1165 346h9v12h-9zM1185 298h9v12h-9zM1185 322h9v12h-9zM1185 370h9v12h-9zM1205 322h9v12h-9zM1205 346h9v12h-9zM1205 370h9v12h-9zM1225 298h9v12h-9zM1225 322h9v12h-9zM1225 346h9v12h-9zM1225 370h9v12h-9z"/><path fill="#5a7fb8" d="M1259 400V317h74V400z"/><path fill="#ffd873" d="M1271 331h9v12h-9zM1271 355h9v12h-9z"/><path fill="#5a7fb8" d="M1333 400V326h84V400z"/><path fill="#ffd873" d="M1365 340h9v12h-9zM1385 340h9v12h-9zM1385 364h9v12h-9z"/><path fill="#5a7fb8" d="M1443 400V297h102V400z"/><path fill="#ffd873" d="M1475 335h9v12h-9zM1475 359h9v12h-9zM1495 335h9v12h-9zM1495 359h9v12h-9zM1515 311h9v12h-9zM1515 335h9v12h-9zM1515 359h9v12h-9z"/><path fill="#5a7fb8" d="M1545 400V328h86V400z"/><path fill="#ffd873" d="M1557 342h9v12h-9zM1557 366h9v12h-9zM1577 342h9v12h-9zM1577 366h9v12h-9zM1597 342h9v12h-9z"/></svg>
   <div class="wrap">
-    <span>Built on <b>Herdr</b> + <b>herdr-core</b></span>
-    <span>Native <b>Rust + GPUI</b> app</span>
-    <span>Terminals that <b>survive closing the window</b></span>
-    <span><b>Signed updates</b>, no telemetry</span>
-  </div>
-</div>
-
-<main>
-
-<section id="features">
-  <div class="wrap">
-    <h2>Everything around your agents</h2>
-    <p class="sub">
-      Herdr already keeps your terminals and agents organized in spaces, tabs and panes.
-      NerdLab adds the tools you keep switching windows for.
-    </p>
-
-    <div class="grid">
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
-        <h3>A file panel that edits</h3>
-        <p>Browse, edit and save files next to the agent that's changing them.</p>
-        <ul>
-          <li>Edit and save (<kbd>Ctrl</kbd>+<kbd>S</kbd>), search in files, find and replace</li>
-          <li>Previews for Markdown (with Mermaid), images, PDF, HTML, Word, PowerPoint, Excel, ODS and CSV</li>
-          <li>Git status colors, change markers in the gutter and file-type icons</li>
-          <li>Go to file with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd>; <kbd>Ctrl</kbd>+click a path in the terminal to open it</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7M18 11.5c0 4-6 3-10.5 5.5"/></svg></div>
-        <h3>Review what agents changed</h3>
-        <p>Go through an agent's work file by file, then ship it.</p>
-        <ul>
-          <li>Accept (<code>git add</code>) or revert each changed file, with side-by-side diffs</li>
-          <li>Push, open a pull request, and write the commit message with Claude Code</li>
-          <li>Git panel: commit graph, branches, tags, remotes, stashes, stage by hunk</li>
-          <li>SVN panel for Subversion working copies</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></div>
-        <h3>Talk to agents without hunting for them</h3>
-        <p>Know when an agent finishes or needs you, and answer from wherever you are.</p>
-        <ul>
-          <li>Prompt composer with <code>@file</code> picks, plus a queue that waits until the agent is free</li>
-          <li>Answer an agent's questions from a floating window</li>
-          <li>Windows notifications with the agent's little character, and a summary of the files each turn changed</li>
-          <li>"Why did it fail?" explains the last terminal output, in your Windows language</li>
-          <li>Resume Claude Code sessions after a restart</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 18 0"/><path d="M12 12l4-4"/><path d="M3 16h18"/></svg></div>
-        <h3>Usage and limits at a glance</h3>
-        <p>See how much of your plan is left before you hit the wall.</p>
-        <ul>
-          <li>Claude Code 5-hour and weekly limits with a pace forecast</li>
-          <li>Codex and Antigravity quotas in the same panel</li>
-          <li>Usage per project and alerts as you cross thresholds</li>
-          <li><b>Claude accounts:</b> pick which Claude account new terminals use, each with its own login</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a8 8 0 0 0 16 0 8 8 0 0 1-8-8 8 8 0 0 0-8 8z"/><path d="M15 3h4l-4 4h4"/></svg></div>
-        <h3>Sleep and wake agents</h3>
-        <p>Free memory without losing the conversation.</p>
-        <ul>
-          <li>Put a Claude Code or OpenCode agent, a tab or a whole space to sleep; its panel and desk stay in place</li>
-          <li>"Wake now" resumes the same session</li>
-          <li>Optional <b>auto-sleep</b> for agents nobody looked at for a while (off by default)</li>
-          <li><b>Resources:</b> RAM and CPU for each space and terminal, also in a tooltip on every desk</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
-        <h3>Automations</h3>
-        <p>Scheduled prompts for Claude Code or Codex.</p>
-        <ul>
-          <li>Hourly, daily, weekdays, weekly or cron, with an optional pre-check</li>
-          <li>"Run now" and a history of every run</li>
-          <li>Created off; they run only while NerdLab is open</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="4" rx="1"/><path d="M5 15v5M19 15v5M8 11V7h8v4"/><circle cx="12" cy="4" r="1.5"/></svg></div>
-        <h3>The Nerds office</h3>
-        <p>An optional layout where every agent works at its own paper-cutout desk, in the logo's orange.</p>
-        <ul>
-          <li>Desks show each agent's model, effort, context and whether it needs you; right-click an agent for rename, character and sleep</li>
-          <li>Desks grouped by space; visitors, a sky that follows the real sunrise and sunset, weather and seasons</li>
-          <li><b>MusicBox</b> (on from the start): Spotify and any Windows media session, with controls in the sidebar and status bar</li>
-          <li>Buttons next to Spaces for Resources, Recent sessions, Automations and Claude accounts</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 15h10"/></svg></div>
-        <h3>Small things that add up</h3>
-        <p>The everyday rough edges, smoothed out.</p>
-        <ul>
-          <li><b>Recent sessions:</b> reopen a recently closed space with its name and folder</li>
-          <li>Undo closing a pane, tab or space for one minute (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>)</li>
-          <li>Back and forward between tabs and panes, like a browser</li>
-          <li>Paste a screenshot straight into Claude Code or Codex</li>
-          <li>Worktree setup scripts, space icons and saved commands</li>
-          <li><b>MCP server</b> so Claude can drive the window and <b>read and type into terminals</b>: <code>nerdlab mcp</code></li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
-        <h3>Updates you can trust</h3>
-        <p>Calm, verified and never mid-task.</p>
-        <ul>
-          <li>Only releases whose update manifest is <b>signed with NerdLab's key</b> are installed</li>
-          <li>The installer updates <code>herdr-core</code> too, in its own folder, so the core keeping your terminals alive is never overwritten</li>
-          <li>A small countdown appears only while no agent is working or waiting on you; <b>Later</b> installs on the next start</li>
-          <li>Release notes show once after each update</li>
-        </ul>
-      </article>
+    <div class="say">
+      <h1>Your terminals and AI agents, at work in one office</h1>
+      <p class="lead">Run Claude Code, Codex, OpenCode and Gemini side by side, review what they change, and see at a glance who is working and who needs you.</p>
+      <div class="plates">
+        <a class="plate" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe"><b>Windows</b><span>Installer, x64</span></a>
+        <a class="plate" href="download.html#linux"><b>Linux</b><span>.deb and .tar.gz, x64</span></a>
+        <a class="plate" href="download.html#macos"><b>macOS</b><span>Apple silicon and Intel</span></a>
+      </div>
+      <small>Free and open source. No accounts, no telemetry. Builds aren't code-signed yet: <a href="download.html#code-signing-policy">what that means</a>.</small>
     </div>
+    <img class="who" src="assets/mascot.png" width="394" height="512" alt="NerdLab's mascot: a nerd in an orange beanie and hoodie, waving with a cup of coffee">
+  </div>
+  <div class="desk-edge"></div>
+</section>
+
+<section class="app">
+  <div class="wrap">
+    <figure><img src="assets/shots/app-paper.webp" width="1600" height="1020" alt="NerdLab: the list of spaces, an office with three agents at their desks, one raising its hand, and the terminal of the focused agent"></figure>
+    <figcaption>Each agent gets a desk. The one raising its hand is waiting for your answer. Terminals run in a background engine, so they keep going when you close the window.</figcaption>
   </div>
 </section>
 
-<section id="screenshots">
+<section class="band" id="new">
   <div class="wrap">
-    <h2>See it</h2>
-    <p class="sub">The office, the agents and everything they touch.</p>
-    <div class="shots">
-      <figure class="shot wide"><img src="assets/shots/nerds.png" width="1600" height="1020" loading="lazy" alt="NerdLab with the Nerds layout: spaces, the office with one desk per agent, an agent at work and the Files panel"><figcaption>The Nerds layout: spaces, an office with one desk per agent, the agent at work and the Files panel.</figcaption></figure>
-      <figure class="shot"><img src="assets/shots/team.png" width="1600" height="1020" loading="lazy" alt="The office in the team view, with three agents at their desks and one that needs you"><figcaption>The team view: every agent at its desk, and a sign when one needs you.</figcaption></figure>
-      <figure class="shot"><img src="assets/shots/changes.png" width="1600" height="1020" loading="lazy" alt="The Changes panel with a diff and the commit box"><figcaption>Changes per file: accept or revert each one, then commit and push.</figcaption></figure>
-      <figure class="shot"><img src="assets/shots/recent-sessions.png" width="880" height="470" loading="lazy" alt="The Recent sessions popup listing closed spaces with name and folder"><figcaption>Recent sessions: reopen a closed space in one click.</figcaption></figure>
-      <figure class="shot"><img src="assets/shots/splash.png" width="512" height="599" loading="lazy" alt="The start splash with the mascot" style="max-height:330px;width:auto;margin:0 auto"><img src="assets/shots/notices.png" width="440" height="305" loading="lazy" alt="Notices with the mascot" style="width:auto;margin:8px auto 0"><figcaption>The mascot on the start splash and on NerdLab's notices.</figcaption></figure>
-    </div>
-  </div>
-</section>
+    <h2>New in 1.2</h2>
+    <p class="lead">NerdLab leaves Windows for the first time, and gets better at running several agents at once.</p>
 
-<section id="herdr">
-  <div class="wrap two">
-    <div>
-      <h2>Herdr inside, NerdLab on top</h2>
-      <p class="sub" style="margin-bottom:0">
-        NerdLab started as a fork of the Herdr app and is now developed on its own: it no longer follows Herdr's releases.
-        It runs alongside the official app instead of replacing it.
-      </p>
+    <div class="show">
+      <div>
+        <h3>Agent Combat: one task, several agents</h3>
+        <p>Give the same task to up to five agents. Each one works in its own Git worktree and branch, so they never step on each other.</p>
+        <p>Compare what they changed, keep the best one, or ask another agent to combine them.</p>
+      </div>
+      <div class="frame"><img src="assets/shots/combat.webp" width="950" height="482" loading="lazy" alt="The Agent Combat window with three agents on the same task: two finished and one still working"></div>
     </div>
-    <ul class="checks">
-      <li><b>Same engine.</b> Your terminals run in <code>herdr-core</code> and keep going when you close the window.</li>
-      <li><b>Familiar.</b> Layouts, mods, themes and <code>keys.json</code> work the way they do in Herdr. Mods import <code>"nerdlab"</code> instead of <code>"herdr"</code>.</li>
-      <li><b>Separate.</b> NerdLab keeps its own data folder (<code>%APPDATA%\nerdlab</code>) and its own core session, so it never touches your official Herdr.</li>
-      <li><b>Private.</b> No telemetry, and no update checks against Herdr's servers. <a href="privacy.html">Details</a>.</li>
+
+    <div class="show flip">
+      <div>
+        <h3>The timeline of a conversation</h3>
+        <p>Every message you sent to Claude Code, how long it took, the files it changed and the commands it ran. Click one to jump to that point in the terminal.</p>
+        <h3 style="margin-top:32px">Fork it and try another path</h3>
+        <p>Open a copy of a Claude conversation in a new tab, or in its own worktree. The original stays as it was.</p>
+      </div>
+      <div class="frame"><img src="assets/shots/timeline.webp" width="536" height="750" loading="lazy" alt="The timeline window listing messages with their time, changed files and commands"></div>
+    </div>
+
+    <ul class="news">
+      <li><h3>Linux and macOS</h3>A .deb and a .tar.gz for Linux, and a .dmg for each kind of Mac.</li>
+      <li><h3>Recent spaces</h3>Closed spaces save themselves and come back with their splits and Claude conversations.</li>
+      <li><h3>Agent map</h3>A live picture of who works with whom, down to the sub-agents.</li>
+      <li><h3>A count on the taskbar</h3>The Windows icon shows how many agents need you.</li>
+      <li><h3>Energy saver</h3>Animations slow down on battery or behind another window, and stop when minimized.</li>
+      <li><h3>Calmer motion</h3>Choose how much moves, or let it follow your Windows setting.</li>
     </ul>
   </div>
 </section>
 
-<section id="shortcuts">
+<section class="band styles" id="styles">
   <div class="wrap">
-    <h2>Shortcuts NerdLab adds</h2>
-    <p class="sub">They're only added when the key is free in your <code>keys.json</code>, so your own bindings win. The full searchable list is in the app.</p>
-    <div class="table-box">
-      <table>
-        <thead><tr><th>Keys</th><th>What it does</th></tr></thead>
-        <tbody>
-          <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd></td><td>Bring NerdLab to the front from any app, or hide it</td></tr>
-          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd></td><td>Compose a prompt for the focused agent</td></tr>
-          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></td><td>Reopen what you just closed</td></tr>
-          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd></td><td>Why did it fail?</td></tr>
-          <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd></td><td>Agent usage panel</td></tr>
-          <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd></td><td>Go to file</td></tr>
-          <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd></td><td>Jump to agent 1 to 9</td></tr>
-          <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> / <kbd>→</kbd></td><td>Back / forward</td></tr>
-        </tbody>
-      </table>
+    <h2>Pick your office</h2>
+    <p class="lead">A style changes the room, the characters and the colors of the whole app. The windows follow the real sunrise and sunset, the weather and the season.</p>
+    <div class="rooms">
+      <figure><img src="assets/shots/office-paper.webp" width="474" height="606" loading="lazy" alt="Paper office with three characters at their desks"><figcaption><b>Paper cutouts</b>The original office, in NerdLab's orange.</figcaption></figure>
+      <figure><img src="assets/shots/office-heroes.webp" width="474" height="606" loading="lazy" alt="Comic office with masked heroes typing at their desks"><figcaption><b>Superheroes</b>Masks, capes and comic sound effects.</figcaption></figure>
+      <figure><img src="assets/shots/office-kawaii.webp" width="474" height="606" loading="lazy" alt="Pastel office with a schnauzer, a dachshund and a chihuahua at their desks"><figcaption><b>Kawaii pets</b>Dachshunds, corgis, cats and friends in pastel.</figcaption></figure>
     </div>
   </div>
 </section>
 
-<section id="install">
-  <div class="wrap two">
+<section class="band tools" id="features">
+  <div class="wrap">
+    <h2>The tools you kept switching windows for</h2>
+    <div class="cols">
+      <div><h3>Review what agents changed</h3><ul>
+        <li>Side-by-side diffs; accept or revert each file</li>
+        <li>Commit, push and open pull requests, with messages written by Claude Code</li>
+        <li>Git graph, branches, stashes and staging by hunk, plus an SVN panel</li>
+        <li>Previews of Markdown, PDF, Office files and images next to the terminal</li></ul></div>
+      <div><h3>Never miss an agent</h3><ul>
+        <li>Notices when one finishes or needs you, and answers from a floating window</li>
+        <li>A prompt composer with <code>@file</code> picks and a queue that waits its turn</li>
+        <li>“Why did it fail?” explains the last error in your terminal</li>
+        <li>Scheduled prompts for Claude Code and Codex</li></ul></div>
+      <div><h3>Keep an eye on limits and memory</h3><ul>
+        <li>Claude Code's 5-hour and weekly limits, with a pace forecast</li>
+        <li>Codex and Antigravity quotas in the same panel</li>
+        <li>Put idle agents to sleep and wake them in the same conversation</li>
+        <li>Memory and processor use of each space and terminal</li></ul></div>
+      <div><h3>Feel at home</h3><ul>
+        <li>Undo closing a pane, tab or space for one minute</li>
+        <li>Several Claude accounts, each with its own login</li>
+        <li>MusicBox: what's playing, with controls, inside the office</li>
+        <li>An MCP server, so Claude can drive the window: <code>nerdlab mcp</code></li></ul></div>
+    </div>
+    <p>A few of these work on Windows only for now. <a href="download.html#differences">See which ones</a>.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap split">
     <div>
-      <h2>Install</h2>
-      <p class="sub">Windows 10 or 11, 64-bit.</p>
-      <ol class="steps">
-        <li>Download <b>NerdLab-setup.exe</b> from the <a href="download.html">download page</a>.</li>
-        <li>Run it. It installs to <code>%LOCALAPPDATA%\Programs\nerdlab</code> with <code>herdr-core</code> bundled, a Start menu shortcut and an Explorer menu entry to open folders in NerdLab. You can also choose to start NerdLab when you sign in, so <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> works right away.</li>
-        <li>Open NerdLab and add your first space: a folder to work in, with as many agents and terminals as you like.</li>
-      </ol>
-      <div class="note">
-        NerdLab builds are <b>not code-signed</b>, so Windows SmartScreen may warn you about an unknown publisher.
-        Compare the file with its <code>.sha256</code> from the <a href="download.html#verify">download page</a>, then choose <b>More info → Run anyway</b>, or build it yourself from source.
-      </div>
+      <h2>Shortcuts to start with</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Keys</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd></td><td>Every command, searchable</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd></td><td>Write a prompt for the focused agent</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd></td><td>Reopen what you just closed</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Y</kbd></td><td>Why did it fail?</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>P</kbd></td><td>Go to file</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Space</kbd></td><td>Bring NerdLab to the front from any app (Windows)</td></tr>
+        </tbody>
+      </table></div>
     </div>
     <div>
-      <h3 class="small">Build from source</h3>
-<pre><span class="c"># needs Rust (rustup, MSVC), VS Build Tools with C++,
-# zig 0.16 and libclang (LIBCLANG_PATH)</span>
-git clone --recursive https://github.com/cancunjc/nerdlab.git
-cd nerdlab
-.\nerdlab\build.ps1 -Release
+      <h2>Built on Herdr, on its own path</h2>
+      <p>NerdLab started as a fork of the Herdr app and is now developed separately. It is a native app written in Rust, and your terminals run in <code>herdr-core</code>, Herdr's engine.</p>
+      <p>It keeps its own data and its own session, so it can live next to the official Herdr without touching it.</p>
+      <p>It sends no usage reports. The few things it connects to are listed in the <a href="privacy.html">privacy policy</a>, and automatic update checks can be turned off.</p>
+    </div>
+  </div>
+</section>
 
-<span class="c"># try it without touching your real setup</span>
-.\nerdlab\run-isolated.ps1 -Release</pre>
-      <p class="hero-note">Step-by-step guide: <a href="https://github.com/cancunjc/nerdlab/blob/main/nerdlab/SETUP-WINDOWS.md">SETUP-WINDOWS.md</a>.</p>
+<section class="band floor" id="download">
+  <div class="wrap">
+    <h2>Take a desk</h2>
+    <p class="lead">Free for Windows, Linux and macOS. Instructions and checksums are on the <a href="download.html">download page</a>.</p>
+    <div class="desks">
+      <article class="desk"><h3>Windows</h3><p>Windows 10 or 11, x64. Everything included, and it updates itself.</p>
+        <div class="gets"><a class="get" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-setup.exe">Installer <small>.exe</small></a></div></article>
+      <article class="desk"><h3>Linux</h3><p>x64, with glibc 2.35 or newer and a Vulkan driver.</p>
+        <div class="gets"><a class="get" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-linux-x86_64.deb">Ubuntu, Debian <small>.deb</small></a><a class="get alt" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-linux-x86_64.tar.gz">Other distros <small>.tar.gz</small></a></div></article>
+      <article class="desk"><h3>macOS</h3><p>Not notarized by Apple: macOS asks you to allow it once.</p>
+        <div class="gets"><a class="get" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-macos-arm64.dmg">Apple silicon <small>.dmg</small></a><a class="get alt" href="https://github.com/cancunjc/nerdlab/releases/latest/download/NerdLab-macos-x86_64.dmg">Intel <small>.dmg</small></a></div></article>
     </div>
   </div>
 </section>
 
 </main>
 
-<section id="code-signing-policy">
-  <div class="wrap"><div class="prose">
-    <h2>Code signing</h2>
-    <div class="policy">
-      <p><b>Current NerdLab builds are not code-signed.</b> Windows SmartScreen may warn about an unknown publisher; choose
-        <b>More info → Run anyway</b> and verify the SHA-256 checksum on the <a href="download.html">download page</a>.</p>
-      <p>NerdLab is not affiliated with SignPath.io or the SignPath Foundation. If the project is accepted into a free code
-        signing program for open source projects in the future, release builds will be signed and these pages will be updated.</p>
-      <p>Privacy: see the <a href="privacy.html">NerdLab privacy policy</a>.</p>
-    </div>
-  </div></div>
-</section>
-
 <footer>
   <div class="wrap">
-    <nav class="foot">
+    <nav aria-label="Footer">
+      <a href="./">Home</a>
       <a href="download.html">Download</a>
-      <a href="#code-signing-policy">Code signing</a>
+      <a href="download.html#code-signing-policy">Code signing</a>
       <a href="privacy.html">Privacy policy</a>
+      <a href="https://github.com/cancunjc/nerdlab/releases">Releases</a>
       <a href="https://github.com/cancunjc/nerdlab">GitHub</a>
     </nav>
-    <p><b style="color:var(--text)">NerdLab</b> is an independent, unofficial fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a>. It is not affiliated with or endorsed by the Herdr project.</p>
-    <p>Licensed under <a href="https://github.com/cancunjc/nerdlab/blob/main/LICENSE">Apache-2.0</a>, like Herdr. Includes code from <a href="https://github.com/stefanoginella/herdr-powertools">herdr-powertools</a> and other projects; see <a href="https://github.com/cancunjc/nerdlab/blob/main/THIRD-PARTY-NOTICES">third-party notices</a>.</p>
+    <p>NerdLab is an independent, unofficial fork of <a href="https://github.com/herdrdev/herdr-app">Herdr</a>, not affiliated with or endorsed by the Herdr project.</p>
+    <p>Licensed under <a href="https://github.com/cancunjc/nerdlab/blob/main/LICENSE">Apache-2.0</a>. It includes code from <a href="https://github.com/stefanoginella/herdr-powertools">herdr-powertools</a> and other projects: see the <a href="https://github.com/cancunjc/nerdlab/blob/main/THIRD-PARTY-NOTICES">third-party notices</a>.</p>
   </div>
 </footer>
 
