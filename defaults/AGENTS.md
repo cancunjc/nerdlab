@@ -1082,7 +1082,8 @@ What's about the user, never a look:
   transitions run; loops, sequences, frames and spinners hold still) or
   `"still"` (nothing). Absent, the system's animation setting decides between
   full and still. `settings().motion` is the level in force.
-- Updates: NerdLab updates itself with the `nerdlab-updater` mod (Settings →
+- Updates: on Windows, NerdLab updates itself (on Linux and macOS it only tells
+  you and opens the download page) with the `nerdlab-updater` mod (Settings →
   Updates → Check for NerdLab updates, or `nerdlab-updater.check`); the app
   itself never downloads anything. Settings → Updates also has What's new
   (`app.whats_new`). Rare spotlight releases open What's new after a restart,

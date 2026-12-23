@@ -125,7 +125,7 @@ const serveDir = () => `${appHome()}/data/nerdlab-usage`;
 
 // `cx`: an async cx, for its sleep (mods have no setTimeout).
 async function readCodex(cx) {
-  if (window()?.platform !== "windows") return readCodexOnce();
+  if (window()?.platform !== "windows") return { present: false };
   const ask = `${serveDir()}/codex-ask.json`, out = `${serveDir()}/codex-out.json`;
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await writeTextFile(ask, JSON.stringify({ id, until: Date.now() + SERVE_IDLE }), await readTextFile(ask).catch(() => null));
@@ -319,6 +319,8 @@ export default class Usage extends View {
 
   load(cx) {
     if (this.loading) return;
+    // The scripts that read the logs are PowerShell.
+    if (window()?.platform !== "windows") { this.error = "Token usage is only read on Windows for now."; cx.notify(); return; }
     this.loading = true; this.error = null;
     this.readLimits(cx);
     cx.notify();

@@ -5,6 +5,8 @@ name: nerdlab-release
 # bundled herdr-core, signs the update manifest (NERDLAB_UPDATE_KEY secret,
 # required: without it, the updater rejects the release) and publishes the
 # release on GitHub and (if GITLAB_TOKEN is set) on GitLab.
+# The Linux and macOS packages (nerdlab-unix.yml) build at the same time and are
+# added to that release once it exists; if they fail, the Windows release stands.
 #
 # It is named nerdlab-release.yml, not release.yml, on purpose: upstream's
 # release.yml is deleted in the fork, and a change to it on merge is a
@@ -188,3 +190,22 @@ jobs:
       - name: Note if GitLab release was skipped
         if: startsWith(github.ref_name, 'v') && steps.gitlab.outputs.enabled != 'true'
         run: 'Write-Host "GITLAB_TOKEN not set: did not publish the release copy on GitLab (auto-update uses GitHub)"'
+
+  unix:
+    uses: ./.github/workflows/nerdlab-unix.yml
+
+  unix-assets:
+    needs: [windows, unix]
+    if: startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: unix-*
+          merge-multiple: true
+          path: dist
+      - name: Add the Linux and macOS packages to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" dist/* --clobber --repo "${{ github.repository }}"

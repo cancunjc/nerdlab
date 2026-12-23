@@ -6,8 +6,6 @@ name: nerdlab-unix
 on:
   workflow_call:
   workflow_dispatch:
-  push:
-    branches: [unix-packages]
 
 permissions:
   contents: read
