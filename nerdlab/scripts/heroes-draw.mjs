@@ -182,6 +182,8 @@ const MOUTH = {
   smile: line("M54 58 Q60 61.8 66 58", 1.4) + line("M53.4 57.4 L54.4 58.6 M66.6 57.4 L65.6 58.6", 0.9),
   snore: `<ellipse cx="60" cy="59.4" rx="2.3" ry="1.9" fill="#3A1218" stroke="${INK}" stroke-width="1"/>`,
 };
+// Drawn once, before any file: the files with the grin add its clip shape themselves.
+const GRIN_DEFS = [...defs];
 
 // ---------- hair: what goes behind the face (back), over the forehead (top), and on the very top (crown) ----------
 const SHORT_BACK = "M31.5 45 C26 30 33 11 56 9.5 C79 8 94 22 88.5 45 C87.5 51 85.5 53 83 53 C84.5 44 84 34 78 28 L42 28 C36 34 35.5 44 37 53 C34.5 53 32.5 51 31.5 45Z";
@@ -374,6 +376,7 @@ function head(look, { eyes, brows: [bi, bo], mouth, blush = 0.3, tilt = 0 }) {
   out += `<ellipse cx="60.3" cy="49.4" rx="2.8" ry="1.5" fill="${s.lo}" opacity=".55"/>` + line("M57.4 48.9 Q60 51.2 62.8 48.9", 0.95) +
     `<circle cx="59.2" cy="46.9" r=".8" fill="#FFFFFF" opacity=".7"/>`;
   const dy = look.mouth ?? -3;
+  if (mouth === "grin") defs.push(...GRIN_DEFS.filter((d) => !defs.includes(d)));
   out += dy ? `<g transform="translate(0 ${dy})">${MOUTH[mouth]}</g>` : MOUTH[mouth];
   if (look.beard) out += part(STACHE, darker(look.beard, 0.25), { light: [line("M49.6 52.4 Q54 50.6 57.8 52", 1, lighter(look.beard, 0.3))], w: 1.1 });
   if (look.stache) out += rim(BIG_STACHE, tones(look.stache), { dx: -1, dy: -1, w: 1.1, lines: [line("M48 52.4 Q53 50.4 57.6 51.8", 1, "#FFFFFF")] });

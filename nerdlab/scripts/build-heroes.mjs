@@ -41,8 +41,8 @@ const write = (path, body, viewBox) => {
 
 // The body of a paper layer (without its defs and the paper's shadow filter).
 const bodyOf = (text) => {
-  const start = text.includes("</defs>") ? text.indexOf("</defs>") + 7 : text.indexOf(">", text.indexOf("<svg")) + 1;
-  return text.slice(start, text.lastIndexOf("</svg>")).replace(/\s*filter="url\(#cut\)"\s*/g, " ").replace(/\n\s*/g, "");
+  const start = text.indexOf(">", text.indexOf("<svg")) + 1;
+  return text.slice(start, text.lastIndexOf("</svg>")).replace(/<defs>[\s\S]*?<\/defs>/g, "").replace(/\s*filter="url\(#cut\)"\s*/g, " ").replace(/\n\s*/g, "");
 };
 
 // Comic linework: every filled shape big enough gets a thin ink stroke (tiny dots, see-through and already-stroked

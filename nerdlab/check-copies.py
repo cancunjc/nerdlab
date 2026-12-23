@@ -13,6 +13,7 @@ Run from anywhere: python -I nerdlab/check-copies.py
 """
 
 import importlib.util
+import re
 import sys
 import xml.parsers.expat
 from pathlib import Path
@@ -60,6 +61,10 @@ def main():
             xml.parsers.expat.ParserCreate().Parse(path.read_bytes(), True)
         except xml.parsers.expat.ExpatError as e:
             problems.append(f"{path.relative_to(ROOT)} doesn't parse: {e}")
+        svg = path.read_text(encoding="utf-8")
+        lost = set(re.findall(r"url\(#([^)]+)\)", svg)) - set(re.findall(r'\bid="([^"]+)"', svg))
+        if lost:
+            problems.append(f"{path.relative_to(ROOT)} uses shapes it doesn't have: {', '.join(sorted(lost))}")
     for path in sorted((ROOT / "defaults").rglob("*.js")):
         # opencode-status.js runs in OpenCode, not here.
         if path.name != "opencode-status.js" and b"process.env" in path.read_bytes():
