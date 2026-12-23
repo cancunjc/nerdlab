@@ -1134,11 +1134,11 @@ export default class ProFiles extends Files {
   searchKey(e, cx) {
     const s = this.search;
     if (!s) return;
-    if (e.key === "escape") { this.closeSearch(); cx.stopPropagation(); cx.notify(); }
+    if (e.key === "escape") { this.closeSearch(); cx.stop_propagation(); cx.notify(); }
     else if ((e.key === "down" || e.key === "up") && s.flat.length) {
       s.at = (s.at + (e.key === "down" ? 1 : s.flat.length - 1)) % s.flat.length;
       this.searchScroll.scroll_to_item(s.rowOf[s.at] ?? 0);
-      cx.stopPropagation();
+      cx.stop_propagation();
       cx.notify();
     }
   }

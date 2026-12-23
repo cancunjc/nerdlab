@@ -54,7 +54,7 @@ export default class Splash extends View {
       .cursor_pointer()
       .opacity(this.shown ? 1 : 0).transition("opacity", { duration: FADE_MS, easing: "ease-out" })
       .on_click((_e, cx) => this.close(cx))
-      .on_key_down((e, cx) => { if (e.key === "escape" || e.key === "enter" || e.key === "space") { this.close(cx); cx.stopPropagation(); } })
+      .on_key_down((e, cx) => { if (e.key === "escape" || e.key === "enter" || e.key === "space") { this.close(cx); cx.stop_propagation(); } })
       .child(div().relative().w(MASCOT_W).h(MASCOT_H + 8)
         .child(div().absolute().left(0).top(4).loop("top", { from: 6, to: 0, period: 1800, easing: "ease-in-out" })
           .child(image("icons/nerdlab-mascot.png").w(MASCOT_W).h(MASCOT_H))))

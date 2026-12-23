@@ -1882,9 +1882,9 @@ export default class Behind extends Updater {
     let tree = context.update(|_, cx| view.read(cx).snapshot().map(nerdlab_shell::RenderSnapshot::debug_tree).unwrap_or_default());
     assert!(tree.contains("NerdLab v9.9.9 is ready") && tree.contains("Restart now") && tree.contains("Later"), "{tree}");
 
-    // "Later" is the leftmost button: the first press that closes the window is on it.
+    // "Later" is the leftmost button of the lower half: the first press that closes the window is on it.
     let mut behind = false;
-    let put_off = (0..24).flat_map(|row| (0..48).map(move |column| point(px(column as f32 * 8.), px(row as f32 * 8.)))).any(|at| {
+    let put_off = (0..7).flat_map(|row| (0..19).map(move |column| point(px(column as f32 * 20.), px(98. + row as f32 * 14.)))).any(|at| {
         behind |= calls.borrow_mut().shared.remove("test.behind").is_some();
         context.simulate_click(at, Modifiers::default());
         context.run_until_parked();
@@ -1894,4 +1894,14 @@ export default class Behind extends Updater {
     assert!(behind, "a press beside the buttons should reach what is behind");
     assert!(!calls.borrow().shared.contains_key("test.behind"), "the press on the button went through it");
     assert!(calls.borrow().unexpected.is_empty(), "{:?}", calls.borrow().unexpected);
+}
+
+/// NERDLAB: the DOM's name for it doesn't exist here: calling it throws and leaves the handler half done.
+#[test]
+fn shipped_mods_stop_events_by_the_name_the_engine_has() {
+    let wrong: Vec<&str> = DEFAULT_MODS.iter().chain(FRAME_MODS)
+        .filter(|(name, bytes)| name.ends_with(".js") && String::from_utf8_lossy(bytes).contains("stopPropagation"))
+        .map(|(name, _)| *name)
+        .collect();
+    assert!(wrong.is_empty(), "cx.stopPropagation() is cx.stop_propagation(): {wrong:?}");
 }

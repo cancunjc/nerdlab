@@ -234,7 +234,7 @@ export default class ProChanges extends Changes {
   acceptAll(cx) { this.act("Accept all", ["add", "-A"], cx); }
   // Opens the prompt composer with the file mentioned, for the focused terminal's agent.
   askAgent(path, cx) {
-    cx.stopPropagation();
+    cx.stop_propagation();
     if (!this.root || !path) return;
     const abs = `${String(this.root).replace(/[\\/]+$/, "")}/${path}`;
     openOverlay({ mod: "nerdlab-compose", kind: "dialog", width: 640, props: { text: mentionOf(abs) } });

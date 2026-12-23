@@ -358,7 +358,7 @@ export default class Updater extends View {
     const notes = this.installed?.notes ?? s.ready?.notes ?? s.latest?.notes ?? "";
     return v_flex().id("nerdlab-updater").track_focus(this.handle).size_full().p(14).gap(10).bg(t.popover)
       .text_size(13).text_color(t.foreground)
-      .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(props().overlay); cx.stopPropagation(); } })
+      .on_key_down((e, cx) => { if (e.key === "escape") { closeOverlay(props().overlay); cx.stop_propagation(); } })
       .child(h_flex().gap(8).items_center()
         .child(div().flex_1().font_semibold().child(this.installed ? "What's new in NerdLab" : "NerdLab updates"))
         .child(div().text_size(11.5).text_color(t.dim).child(`v${current}`)))
