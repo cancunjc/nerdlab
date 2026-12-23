@@ -14,6 +14,7 @@ pub mod open;
 pub mod power;
 pub mod recent;
 pub mod selfupdate;
+pub mod start;
 #[cfg(windows)]
 pub mod taskbar;
 pub mod window_icon;
@@ -37,9 +38,9 @@ pub fn run(args: &[String]) -> Option<i32> {
         Some("--open") => open::run(args),
         Some("mcp") => Some(mcp::serve()),
         None => {
-            // Already open on this home: that window comes to the front, and this
-            // process (about to exit) must not stage, install or claim anything.
-            if crate::control::raise_running() {
+            // Already open (or opening) on this home: that window comes to the front, and
+            // this process (about to exit) must not stage, install or claim anything.
+            if !start::claim() {
                 return Some(0);
             }
             if home().is_some_and(|h| selfupdate::apply_staged(&h)) {
