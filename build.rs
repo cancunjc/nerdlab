@@ -33,6 +33,10 @@ fn walk(dir: &Path, base: &Path, root: &Path, out: &mut Vec<String>) {
             if rel.starts_with(PACKED) && rel.ends_with(".svg") {
                 continue;
             }
+            // Left behind by `nerdlab check`; the app writes its own.
+            if rel.ends_with("/gpui-kit.d.ts") || rel.ends_with("/jsconfig.json") {
+                continue;
+            }
             out.push(format!("    ({rel:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/{path}\"))),"));
         }
     }

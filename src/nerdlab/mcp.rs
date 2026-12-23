@@ -16,6 +16,24 @@ use uds_windows::UnixStream;
 /// The window manual (`nerdlab --skill`), handed to the client as the server's instructions.
 const MANUAL: &str = include_str!("../SKILL.md");
 
+/// Said before the manual: clients may cut long instructions short.
+const INTRO: &str = "\
+NerdLab is the person's desktop window: spaces > tabs > panes with terminals, most of them running agents. \
+These tools drive the window that is open; nothing here needs a shell.
+
+- Look first: nerdlab_ls (spaces, tabs, terminals and their ids), nerdlab_status, nerdlab_screenshot.
+- Terminals: nerdlab_read reads one; nerdlab_send types into one and presses Enter.
+- Everything else: nerdlab_do with a command from nerdlab_commands. That list also has what the mods offer: \
+the timeline of a Claude conversation, the agent map, Agent Combat (one task, several agents), recent spaces, \
+sleep, usage, automations, git and svn. They open on what has the focus: focus it first (agent.focus, space.select).
+- Closed spaces: nerdlab_recent_spaces lists them; nerdlab.restore_space with an id brings one back with its Claude conversations.
+- New spaces and tabs, Agent Combat, forks and restored spaces start programs that may spend the person's usage: only when asked. \
+Never close or kill what you didn't open.
+
+The manual of the same commands from a shell (`nerdlab do <command>` is nerdlab_do) follows.
+
+";
+
 /// Answers one JSON-RPC message per line until stdin closes.
 pub fn serve() -> i32 {
     let mut out = std::io::stdout().lock();
@@ -44,7 +62,7 @@ fn answer(line: &str) -> Option<Value> {
             "protocolVersion": params.get("protocolVersion").and_then(Value::as_str).unwrap_or("2025-06-18"),
             "capabilities": { "tools": {} },
             "serverInfo": { "name": "nerdlab", "version": super::VERSION },
-            "instructions": MANUAL,
+            "instructions": format!("{INTRO}{MANUAL}"),
         })),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tools() })),
@@ -65,7 +83,7 @@ fn tools() -> Value {
     json!([
         {
             "name": "nerdlab_commands",
-            "description": "Every command nerdlab_do takes, with its arguments and what it does.",
+            "description": "Every command nerdlab_do takes, with its arguments and what it does. The ones with `mod` come from a mod (timeline, agent map, Agent Combat, recent spaces, sleep, usage, git...): pass `with` as the arguments. `<mod>.<command>` ones need that mod in the shown layout.",
             "inputSchema": none,
         },
         {
@@ -83,6 +101,11 @@ fn tools() -> Value {
         {
             "name": "nerdlab_ls",
             "description": "The spaces, their tabs and terminals, with ids and which are shown.",
+            "inputSchema": none,
+        },
+        {
+            "name": "nerdlab_recent_spaces",
+            "description": "The closed spaces NerdLab can bring back, the last one first: id, name, folder, tabs and how many Claude Code conversations come back with it. nerdlab_do nerdlab.restore_space with its id reopens one.",
             "inputSchema": none,
         },
         {
@@ -140,6 +163,9 @@ fn call(name: &str, args: Value) -> Value {
             None => Err("command is required".into()),
         },
         "nerdlab_ls" => request(&json!({ "ls": true })),
+        "nerdlab_recent_spaces" => Ok(super::recent::closed(&super::recent::History::parse(
+            &std::fs::read_to_string(crate::mods::app_dir().join(super::recent::FILE)).unwrap_or_default(),
+        ))),
         "nerdlab_status" => request(&json!({ "status": true })),
         "nerdlab_screenshot" => return screenshot(),
         "nerdlab_open_folder" => open_folder(&args),
@@ -251,10 +277,14 @@ mod tests {
         let init = ask(r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
         assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
         assert_eq!(init["result"]["serverInfo"]["name"], "nerdlab");
+        let said = init["result"]["instructions"].as_str().unwrap();
+        for tool in tools().as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).filter(|t| *t != "nerdlab_open_folder") {
+            assert!(said[..INTRO.len()].contains(tool), "the introduction doesn't name {tool}");
+        }
         assert!(answer(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#).is_none());
         let list = ask(r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#);
         let names: Vec<_> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["nerdlab_commands", "nerdlab_do", "nerdlab_ls", "nerdlab_status", "nerdlab_screenshot", "nerdlab_read", "nerdlab_send", "nerdlab_open_folder"]);
+        assert_eq!(names, ["nerdlab_commands", "nerdlab_do", "nerdlab_ls", "nerdlab_recent_spaces", "nerdlab_status", "nerdlab_screenshot", "nerdlab_read", "nerdlab_send", "nerdlab_open_folder"]);
         assert_eq!(init["result"]["serverInfo"]["version"], crate::nerdlab::VERSION);
         assert_eq!(ask(r#"{"jsonrpc":"2.0","id":3,"method":"nope"}"#)["error"]["code"], -32601);
         assert_eq!(ask("not json")["error"]["code"], -32700);
@@ -264,7 +294,9 @@ mod tests {
     fn lists_commands_and_checks_arguments() {
         let commands = ask(r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"nerdlab_commands"}}"#);
         assert_eq!(commands["result"]["isError"], false);
-        assert!(commands["result"]["content"][0]["text"].as_str().unwrap().contains("space.new"));
+        for name in ["space.new", "nerdlab.reopen", "nerdlab.restore_space"] {
+            assert!(commands["result"]["content"][0]["text"].as_str().unwrap().contains(name), "{name}");
+        }
         let missing = ask(r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"nerdlab_do","arguments":{}}}"#);
         assert_eq!(missing["result"]["isError"], true);
         let folder = ask(r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"nerdlab_open_folder","arguments":{"folder":"no/such/folder/anywhere"}}}"#);

@@ -315,11 +315,13 @@ export default class Worktree extends View {
     if (this.busy || !this.repo || (remove && !this.repo.linked)) return;
     this.busy = true;
     this.error = "";
+    run("overlay.busy", { id: props().overlay });
     cx.notify();
     try { this.error = remove ? await this.remove(cx) : await this.create(cx); }
     catch (error) { this.error = String(error); }
     this.progress = null;
     this.busy = false;
+    run("overlay.busy", { id: props().overlay, busy: false });
     if (!this.error) this.close();
     cx.notify();
   }

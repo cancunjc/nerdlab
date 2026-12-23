@@ -57,3 +57,16 @@ test("children from another space come along; peers by address or unique name", 
   assert.equal(peerOf("b", nodes), null);
   assert.equal(modelOf({ argv: ["pwsh", "-Command", "& 'claude' '--model' 'haiku'"] }), "haiku");
 });
+
+test("a message to an agent further up never makes a circle, which would empty the map", () => {
+  const agent = (address, parent) => ({ address, parent, state: "live", program: { name: "Claude Code", agent: true }, status: "working" });
+  const says = (...peers) => ({ state: { prompts: [], subagents: [], messages: peers.map((peer) => ({ direction: "out", peer, text: "hi", at: 1 })) }, metas: [] });
+  const count = (nodes) => nodes.reduce((n, x) => n + 1 + count(x.children), 0);
+  const tree = (terminals, sessions) => build({ space: "s", terminals, agents: terminals.map((t) => ({ address: t.address, space: "s", status: "working" })), sessions: new Map(Object.entries(sessions)) });
+  // t3, started by t2, which t1 started, writes to t1.
+  const up = tree([agent("t1"), agent("t2", "t1"), agent("t3", "t2")], { t3: says("t1") });
+  assert.equal(up[0]?.address, "t1");
+  assert.equal(count(up), 3);
+  // Two teams whose members write across: every agent is still on the map once.
+  assert.equal(count(tree([agent("t1"), agent("t2", "t1"), agent("t5")], { t2: says("t5"), t5: says("t1") })), 3);
+});

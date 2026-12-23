@@ -40,6 +40,18 @@ try {
     }
     Remove-Item -LiteralPath $Staged -Force -ErrorAction SilentlyContinue
     Log 'installed'
+    # Windows keeps the old icon (taskbar, Start menu) until it's told the file changed.
+    try {
+        Add-Type -Namespace NerdLab -Name Shell -MemberDefinition @'
+[DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint flags, string path, IntPtr other);
+[DllImport("shell32.dll", EntryPoint = "SHChangeNotify")] public static extern void SHChangeNotifyAll(int e, uint flags, IntPtr a, IntPtr b);
+'@
+        foreach ($path in $Exe, (Join-Path ([Environment]::GetFolderPath('Programs')) 'NerdLab.lnk')) {
+            [NerdLab.Shell]::SHChangeNotify(0x2000, 0x1005, $path, [IntPtr]::Zero)          # SHCNE_UPDATEITEM
+        }
+        [NerdLab.Shell]::SHChangeNotifyAll(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) # SHCNE_ASSOCCHANGED
+        Start-Process -FilePath 'ie4uinit.exe' -ArgumentList '-show' -WindowStyle Hidden
+    } catch { Log "icon refresh: $($_.Exception.Message)" }
 } catch {
     Log "failed: $($_.Exception.Message)"
     @{ version = $Version; error = "$($_.Exception.Message)" } | ConvertTo-Json -Compress |

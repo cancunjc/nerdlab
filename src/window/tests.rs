@@ -3437,6 +3437,45 @@ export default class Probe extends View { render() { return div().child("probe")
     }
 
     #[test]
+    fn a_dialog_with_work_under_way_warns_before_closing() {
+        in_own_process("busy_dialog_warns_once");
+    }
+
+    #[gpui::test]
+    fn busy_dialog_warns_once(cx: &mut gpui::TestAppContext) {
+        use serde_json::json;
+        if !running_alone("busy_dialog_warns_once") {
+            return;
+        }
+        let (view, cx) = open_window(cx, "chosen", "", json!({ "id": "root", "type": "row", "children": [] }));
+        view.update_in(cx, |this, window, cx| {
+            let open = |this: &super::AppWindow, id: &str| this.overlays.iter().any(|o| o.id == id);
+            let esc = |this: &mut super::AppWindow, window: &mut Window, cx: &mut Context<super::AppWindow>| this.run_key("overlay.close", serde_json::Value::Null, window, cx);
+            for id in ["merge", "idle", "done"] {
+                this.open_overlay(id.into(), json!({ "kind": "dialog", "mod": "chosen" }), window, cx);
+                if id != "idle" {
+                    this.run("overlay.busy", json!({ "id": id }), window, cx);
+                }
+                if id == "done" {
+                    this.run("overlay.busy", json!({ "id": id, "busy": false }), window, cx);
+                }
+                esc(this, window, cx);
+                assert_eq!(open(this, id), id == "merge", "{id}");
+                if id == "merge" {
+                    assert!(this.overlays.iter().any(|o| o.kind == super::OverlayKind::Toast), "it says why");
+                    esc(this, window, cx);
+                    assert!(!open(this, id), "the second time closes it");
+                }
+            }
+            // Its own mod closes it by name, busy or not.
+            this.open_overlay("own".into(), json!({ "kind": "dialog", "mod": "chosen" }), window, cx);
+            this.run("overlay.busy", json!({ "id": "own" }), window, cx);
+            this.run("overlay.close", json!({ "id": "own" }), window, cx);
+            assert!(!open(this, "own"));
+        });
+    }
+
+    #[test]
     fn docking_keeps_the_layouts_notification_and_menu_mods() {
         in_own_process("dock_root_choices");
     }

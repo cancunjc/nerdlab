@@ -266,7 +266,7 @@ export default class Automations extends View {
     if (!checking()) cx.timer.every(5000, (cx) => { if (this.step === "list") cx.notify(); });
   }
 
-  close() { closeOverlay(props()?.overlay); }
+  close() { if (props()?.overlay) closeOverlay(props().overlay); }
 
   toggle(a, cx) {
     const enabled = !a.enabled;

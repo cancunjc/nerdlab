@@ -193,6 +193,20 @@ impl History {
     }
 }
 
+/// The closed spaces, the last one first, as an AI reads them (`nerdlab_recent_spaces`).
+pub fn closed(history: &History) -> Value {
+    let mut spaces: Vec<&Saved> = history.spaces.iter().filter(|s| !s.open).collect();
+    spaces.sort_by_key(|s| std::cmp::Reverse(s.closed_at));
+    spaces.into_iter().map(|s| {
+        let panes = s.tabs.iter().flat_map(|t| t.root.panes());
+        serde_json::json!({
+            "id": s.id, "name": s.label, "folder": s.folder, "machine": s.machine, "closed_at": s.closed_at,
+            "tabs": s.tabs.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(),
+            "conversations": panes.filter(|p| p.pane.session.is_some()).count(),
+        })
+    }).collect()
+}
+
 /// The session a `nerdlab.claude` label (or Claude's own session file) names.
 pub fn session_of(value: &Value, key: &str) -> Option<(String, Option<String>)> {
     let id = value.get(key)?.as_str()?;

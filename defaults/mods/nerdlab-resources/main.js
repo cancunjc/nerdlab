@@ -232,7 +232,7 @@ export default class Resources extends View {
     }
   }
 
-  close() { closeOverlay(props()?.overlay); }
+  close() { if (props()?.overlay) closeOverlay(props().overlay); }
 
   sleep(item) {
     setShared(SLEEP_REQUEST, { addresses: [item.address], at: Date.now() });

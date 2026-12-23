@@ -120,11 +120,13 @@ export default class Combat extends View {
   work(label, cx, action) {
     if (this.busy) return;
     this.busy = label; this.error = "";
+    run("overlay.busy", { id: props().overlay });
     cx.notify();
     cx.spawn(async (cx) => {
       try { await action(cx); }
       catch (e) { this.error = String(e?.message ?? e); }
       this.busy = null;
+      run("overlay.busy", { id: props().overlay, busy: false });
       cx.notify();
       await this.refresh(cx, true);
     });
@@ -412,7 +414,7 @@ export default class Combat extends View {
         .child(div().flex_1().font_semibold().text_size(14).child("Agent Combat"))
         .when(view === "setup" && Boolean(round), (el) => el.child(this.button(t, "combat-rounds", "Last combat", "plain", (cx) => { this.view = "round"; cx.notify(); })))
         .child(div().id("combat-close").size(22).flex().items_center().justify_center().rounded(5).text_color(t.dim).cursor_pointer()
-          .hover((s) => s.bg(t.raised)).on_click(() => this.close()).child("✕")))
+          .hover((s) => s.bg(t.raised)).on_click(() => run("overlay.close")).child("✕")))
       .when(Boolean(this.busy), (el) => el.child(this.note(this.busy, t.muted)))
       .when(Boolean(this.error), (el) => el.child(this.note(this.error, t.blocked)))
       .child(body);

@@ -5,7 +5,7 @@ import { spaces, panes, focused, agents, terminals, theme, run, window, keys, se
 let _themeNow = null;
 const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
-const MONO = "JetBrains Mono, Menlo, monospace";
+const MONO = "JetBrains Mono"; // one family: a CSS list is no font's name
 
 const terminalLabel = (term, key) => {
   const labels = term?.labels;
@@ -316,7 +316,6 @@ export default class WorkspaceStatus extends View {
       try { setBadge(wants); } catch { this.badge = undefined; }
     }
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/nerds-status/${icon}.svg`).size(13)).child(text.toUpperCase());
-    const pill = (color, text) => h_flex().gap(6).items_center().child(div().size(6).bg(color)).child(text.toUpperCase());
     const acctStore = shared("nerdlab.claude.accounts");
     const acctName = acctStore?.list?.find((x) => x.id === acctStore.active)?.name ?? "System default";
     const autos = Array.isArray(shared("nerdlab.automations")) ? shared("nerdlab.automations") : [];
@@ -337,14 +336,6 @@ export default class WorkspaceStatus extends View {
       .child(div().font_bold().text_size(11).text_color(["kawaii", "hq"].includes(shared("nerds.style")?.scene) ? th().accent : "#b4befe").child("NERDS"))
       .child(label(space?.machine ? "server" : "monitor", space?.machine ?? "This computer"))
       .when(Boolean(currentBranch), el => el.child(label("branch", currentBranch)))
-      .child(div().text_color(t.dim).child(`${list.length} ON THE TEAM`))
-      .when(n("working") > 0, el => el.child(pill(t.working ?? th().ansi4, `${n("working")} typing`)))
-      .when(n("blocked") > 0, el => el.child(div().id("needs-you-pill").cursor_pointer().px(4).hover(s => s.bg(t.hover))
-        .tooltip("Open the needs-you list")
-        .on_click(() => openOverlay({ mod: "nerds-agents", kind: "popup", frame: "none", width: 340, height: Math.min(440, Math.max(150, 52 + n("blocked") * 56)), props: { needsYou: true } }))
-        .child(pill(t.blocked ?? "#e8744f", `${n("blocked")} ${n("blocked") === 1 ? "needs" : "need"} you`))))
-      .when(n("done") > 0, el => el.child(pill(t.done ?? "#8ec07c", `${n("done")} shipped`)))
-      .when(list.length - n("working") - n("blocked") - n("done") > 0, el => el.child(pill(t.dim ?? "#9a8f86", `${list.length - n("working") - n("blocked") - n("done")} on break`)))
       .child(div().flex_1())
       .when(requests > 0, el => el.child(chip(h_flex().id("btn-requests"), t)
         .tooltip(`${requests} agent${requests === 1 ? "" : "s"} waiting for an answer`)

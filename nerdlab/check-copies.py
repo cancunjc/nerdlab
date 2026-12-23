@@ -5,11 +5,16 @@ mods and must stay identical (line endings aside). This script fails (exit 1)
 when a group in SAME has drifted apart: edit one copy, then copy it over the
 others.
 
+It also looks for two mistakes nothing else reports: a drawing that doesn't
+parse (never shown, and tried again on every frame) and `process.env` in a mod
+(mods have none, so the line throws).
+
 Run from anywhere: python -I nerdlab/check-copies.py
 """
 
 import importlib.util
 import sys
+import xml.parsers.expat
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,6 +55,15 @@ def main():
         shipped = (ROOT / "defaults" / "layouts" / f"{name}.json").read_bytes().replace(b"\r\n", b"\n")
         if shipped != gen.build().encode("utf-8"):
             problems.append(f"defaults/layouts/{name}.json is out of date: run python -I nerdlab/layout/{name}.py")
+    for path in sorted((ROOT / "defaults").rglob("*.svg")):
+        try:
+            xml.parsers.expat.ParserCreate().Parse(path.read_bytes(), True)
+        except xml.parsers.expat.ExpatError as e:
+            problems.append(f"{path.relative_to(ROOT)} doesn't parse: {e}")
+    for path in sorted((ROOT / "defaults").rglob("*.js")):
+        # opencode-status.js runs in OpenCode, not here.
+        if path.name != "opencode-status.js" and b"process.env" in path.read_bytes():
+            problems.append(f"{path.relative_to(ROOT)} uses process.env, which mods don't have")
     for p in problems:
         print(f"copies: {p}")
     if not problems:

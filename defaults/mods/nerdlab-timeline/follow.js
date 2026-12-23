@@ -26,14 +26,16 @@ export async function transcriptPath(session) {
 }
 
 // A file being followed: what was parsed so far and where to read from.
-export const follower = (path) => ({ path, offset: 0, state: newState(), missing: false, busy: false });
+export const follower = (path) => ({ path, offset: 0, state: newState(), missing: false, busy: 0 });
 
 // Reads what was added since last time, a chunk at a time (`step` runs between
 // chunks, so a long conversation fills in without freezing the window).
-// Returns whether anything changed.
+// Returns whether anything changed. `busy`: when the reading under way last moved. A window closed
+// half-way never finishes its own, so after a few seconds the next one takes over.
 export async function catchUp(f, step = () => {}) {
-  if (f.busy) return false;
-  f.busy = true;
+  if (Date.now() - f.busy < 5000) return false;
+  const mine = () => (f.busy = Date.now());
+  mine();
   let changed = false;
   try {
     for (;;) {
@@ -41,12 +43,13 @@ export async function catchUp(f, step = () => {}) {
       f.missing = !chunk;
       if (!chunk) break;
       if (chunk.next < f.offset) { f.offset = 0; f.state = newState(); changed = true; continue; }
+      mine();
       const moved = chunk.next > f.offset;
       f.offset = chunk.next;
       if (feed(f.state, chunk.text)) changed = true;
       if (!moved || f.offset >= chunk.size) break;
       step();
     }
-  } finally { f.busy = false; }
+  } finally { f.busy = 0; }
   return changed;
 }

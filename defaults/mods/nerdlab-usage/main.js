@@ -141,6 +141,7 @@ async function readCodex(cx) {
       if (answer?.id === id) return answer.result;
     } catch { /* being replaced: read again */ }
   }
+  bus.codexServer = null; // it isn't answering (its end isn't heard if the copy that started it closed): the next reading starts another
   return readCodexOnce();
 }
 
@@ -185,40 +186,45 @@ function codexPanes() {
 }
 
 // One reading for every copy at a time: Claude's (a small file) always, Codex's and
-// Antigravity's when due or asked.
-function poll(cx, force = false) {
-  return bus.inflight ??= (async () => {
-    try {
-      if (!bus.loaded) {
-        bus.loaded = true;
-        bus.samples = L.load(localStorage.getItem(SAMPLES));
-        try { bus.alerts = JSON.parse(localStorage.getItem(ALERTS) ?? "{}") ?? {}; } catch { bus.alerts = {}; }
-      }
-      bus.reading = await L.read();
-      const now = Date.now();
-      if (force || codexDue(now)) {
-        bus.codexAt = Date.now();
-        try { bus.codex = await readCodex(cx); bus.error = null; } catch (e) { bus.error = String(e?.message ?? e); }
-      }
-      if (force || agyDue(now)) {
-        bus.agyAt = Date.now();
-        try { bus.agy = await readAgy(); } catch { bus.agy = null; }
-      }
-      bus.providers = [P.claude(bus.reading), P.codex(bus.codex, now), P.agy(bus.agy, now)].filter(Boolean);
-      bus.samples = L.remember(bus.samples, P.sampleValues(bus.providers), now);
-      localStorage.setItem(SAMPLES, JSON.stringify(bus.samples));
-      const { toasts, state } = P.alerts(bus.providers, bus.alerts ?? {}, now);
-      if (JSON.stringify(state) !== JSON.stringify(bus.alerts)) localStorage.setItem(ALERTS, JSON.stringify(state));
-      bus.alerts = state;
-      for (const n of toasts) notify({ ...n, action: { name: "nerdlab-usage.open" } });
-      const context = bus.codex?.present ? P.codexContext(bus.codex.sessions, codexPanes()) : {};
-      if (JSON.stringify(context) !== JSON.stringify(shared(CONTEXT) ?? {})) setShared(CONTEXT, context);
-      bus.updatedAt = now;
-    } finally {
-      bus.version = (bus.version ?? 0) + 1;
-      bus.inflight = null;
+// Antigravity's when due or asked. Each copy waits in its own task: a reading whose
+// copy closed (the panel, half-way) never ends, and is then done.
+const reading = () => Boolean(bus.task && !bus.task.is_done());
+async function poll(cx, force = false) {
+  if (!reading()) {
+    bus.task = cx.spawn((cx) => read(cx, force));
+  }
+  while (reading()) await cx.sleep(100);
+}
+async function read(cx, force) {
+  try {
+    if (!bus.loaded) {
+      bus.loaded = true;
+      bus.samples = L.load(localStorage.getItem(SAMPLES));
+      try { bus.alerts = JSON.parse(localStorage.getItem(ALERTS) ?? "{}") ?? {}; } catch { bus.alerts = {}; }
     }
-  })();
+    bus.reading = await L.read();
+    const now = Date.now();
+    if (force || codexDue(now)) {
+      bus.codexAt = Date.now();
+      try { bus.codex = await readCodex(cx); bus.error = null; } catch (e) { bus.error = String(e?.message ?? e); }
+    }
+    if (force || agyDue(now)) {
+      bus.agyAt = Date.now();
+      try { bus.agy = await readAgy(); } catch { bus.agy = null; }
+    }
+    bus.providers = [P.claude(bus.reading), P.codex(bus.codex, now), P.agy(bus.agy, now)].filter(Boolean);
+    bus.samples = L.remember(bus.samples, P.sampleValues(bus.providers), now);
+    localStorage.setItem(SAMPLES, JSON.stringify(bus.samples));
+    const { toasts, state } = P.alerts(bus.providers, bus.alerts ?? {}, now);
+    if (JSON.stringify(state) !== JSON.stringify(bus.alerts)) localStorage.setItem(ALERTS, JSON.stringify(state));
+    bus.alerts = state;
+    for (const n of toasts) notify({ ...n, action: { name: "nerdlab-usage.open" } });
+    const context = bus.codex?.present ? P.codexContext(bus.codex.sessions, codexPanes()) : {};
+    if (JSON.stringify(context) !== JSON.stringify(shared(CONTEXT) ?? {})) setShared(CONTEXT, context);
+    bus.updatedAt = now;
+  } catch { /* the next tick tries again */ } finally {
+    bus.version = (bus.version ?? 0) + 1;
+  }
 }
 
 export default class Usage extends View {
@@ -427,7 +433,7 @@ export default class Usage extends View {
       .child(panel({
         t, bare: props()?.bare === true, mono: settings().font_family ?? "JetBrains Mono",
         providers: bus.providers ?? [], samples: bus.samples ?? [], updatedAt: bus.updatedAt,
-        every: panelShown() ? SHOWN_EVERY : HIDDEN_EVERY, busy: Boolean(bus.inflight), error: bus.error,
+        every: panelShown() ? SHOWN_EVERY : HIDDEN_EVERY, busy: reading(), error: bus.error,
         codexPresent: bus.codex?.present === true, onRefresh: (cx) => this.readLimits(cx, true),
         agyOn: agyOn(), onToggleAgy: (cx) => {
           setShared(PRIVACY, { ...(shared(PRIVACY) ?? {}), antigravity: !agyOn() });

@@ -90,6 +90,7 @@ pub const COMMANDS: &[Command] = &[
     cmd("layout.reset", &[opt("name")], "Reset a shipped layout and its clicks (the old file is kept aside)."),
     cmd("mod.open", &[req("name")], "Toggle a mod as the overlay its mod.json describes; calling again closes it."),
     cmd("overlay.close", &[opt("id")], "Close an overlay (default: the top dialog or popup)."),
+    cmd("overlay.busy", &[req("id"), opt("busy")], "Say an overlay has work under way that closing it would stop half-way (busy false: no longer). Esc or a click beside it then warns once before closing."),
     // The app.
     cmd("app.help", &[], "Toggle the keys dialog."),
     cmd("app.welcome", &[], "Show the welcome again."),
@@ -157,17 +158,14 @@ pub fn missing(c: &Command, args: &Value) -> Option<&'static str> {
     })
 }
 
-/// The list as data, for `nerdlab commands` and mods.
+/// The list as data, for `nerdlab commands` and the MCP server: the app's, NerdLab's
+/// own, and what the mods in this home offer (`with`: the arguments to pass).
 pub fn listing() -> Value {
-    Value::Array(
-        COMMANDS
-            .iter()
-            .map(|c| {
-                let args: Vec<Value> = c.args.iter().map(|a| json!({ "name": a.name, "required": a.required })).collect();
-                json!({ "name": c.name, "args": args, "about": c.about })
-            })
-            .collect(),
-    )
+    let own = COMMANDS.iter().chain(crate::nerdlab::commands::COMMANDS).map(|c| {
+        let args: Vec<Value> = c.args.iter().map(|a| json!({ "name": a.name, "required": a.required })).collect();
+        json!({ "name": c.name, "args": args, "about": c.about })
+    });
+    Value::Array(own.chain(crate::nerdlab::commands::mod_actions(&crate::mods::mods_dir())).collect())
 }
 
 #[cfg(test)]
@@ -178,7 +176,7 @@ mod tests {
     #[test]
     fn the_guide_names_every_command() {
         let guide = include_str!("../defaults/AGENTS.md");
-        let missing: Vec<&str> = COMMANDS.iter().map(|c| c.name).filter(|n| !guide.contains(&format!("`{n}"))).collect();
+        let missing: Vec<&str> = COMMANDS.iter().chain(crate::nerdlab::commands::COMMANDS).map(|c| c.name).filter(|n| !guide.contains(&format!("`{n}"))).collect();
         assert!(missing.is_empty(), "defaults/AGENTS.md (## Commands) doesn't name: {missing:?}");
     }
 

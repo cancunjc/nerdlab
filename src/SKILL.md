@@ -145,6 +145,28 @@ older than 0.1.13, Herdr also ends hidden children when closing. `terminal.kill`
 always follows the sub-agent tree. Both walks stop at children with a pane or a
 `herdr.space` label. Core still applies parent-lifetime rules to every exit.
 
+## NerdLab's own tools
+
+`nerdlab commands` also lists what the mods in this home offer: entries with
+`mod` and `with` (the arguments to pass). `<mod>.<command>` ones need that mod in
+the shown layout. The dialogs open on the space, tab or agent that has the focus,
+so focus it first (`agent.focus`, `space.select`):
+
+```sh
+nerdlab do mod.open --name nerdlab-timeline   # what this Claude conversation did, by message
+nerdlab do mod.open --name nerdlab-flow       # who works with whom: agents and sub-agents
+nerdlab do mod.open --name nerdlab-combat     # one task, several agents, each in its worktree
+nerdlab do mod.open --name nerdlab-sessions   # Recent spaces
+```
+
+Closed spaces stay in `recent-spaces.json` (the app's home; the MCP tool
+`nerdlab_recent_spaces` lists them): `nerdlab do nerdlab.restore_space --id <id>`
+brings one back with its tabs, splits and Claude Code conversations.
+`nerdlab do nerdlab.reopen` reopens what was closed in the last minute.
+Agent Combat, forking and restoring start agents that spend the person's usage:
+only when asked. `motion` ("full", "calm", "still") and `energy_saver` in
+settings.json set how much the window animates.
+
 ## Customize layouts, keys, or mods
 
 First read `~/.config/nerdlab/AGENTS.md` (or `$NERDLAB_HOME/AGENTS.md` if
@@ -231,7 +253,7 @@ For mods with link rules and standalone link mods, it checks the `handleLink`
 export in `link.js` without running the module.
 It exits nonzero with the exact error. Its shared state starts empty and stays
 in memory, leaving shared.json untouched. Its `init()` still runs: import
-`checking` from `"herdr"` and guard
+`checking` from `"nerdlab"` and guard
 process side effects with `if (checking()) return;`. It is true throughout a
 check and false in a live window; `exec`, `hc` and `writeTextFile` still run
 and warn during checks. Never call a mod done without a passing check.

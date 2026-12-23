@@ -56,6 +56,7 @@ export default class Flow extends View {
         if (was?.path !== path || was.key !== key) changed = true;
         this.sessions.set(node.address, { path, state: f.state, metas, key });
       }
+      if (this.error) { this.error = null; changed = true; }
     } catch (e) { this.error = String(e?.message ?? e); changed = true; }
     this.refreshing = false;
     return changed;

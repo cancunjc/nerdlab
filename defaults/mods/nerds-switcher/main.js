@@ -8,7 +8,7 @@ import { spaces, agents, run, theme, props, closeOverlay, nextCommand } from "ne
 let _themeNow = null;
 const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
-const MONO = "JetBrains Mono, Menlo, monospace";
+const MONO = "JetBrains Mono"; // one family: a CSS list is no font's name
 
 const notch = (c, [l, r, t, b]) => [
   div().absolute().left(l + 2).right(r + 2).top(t).bottom(b).bg(c),

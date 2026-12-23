@@ -48,6 +48,8 @@ WizardImageFile=images\side-100.bmp,images\side-150.bmp,images\side-200.bmp
 WizardSmallImageFile=images\logo-100.bmp,images\logo-150.bmp,images\logo-200.bmp
 DisableWelcomePage=no
 CloseApplications=yes
+; Tells Windows to read the icons again: it keeps the old ones after an update.
+ChangesAssociations=yes
 CloseApplicationsFilter=nerdlab.exe
 ShowLanguageDialog=auto
 RestartApplications=no
@@ -102,4 +104,5 @@ Type: files; Name: "{autoprograms}\Desinstalar NerdLab.lnk"
 Type: filesandordirs; Name: "{app}\core"
 
 [Run]
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait
 Filename: "{app}\nerdlab.exe"; Description: "{cm:LaunchProgram,NerdLab}"; Flags: nowait postinstall skipifsilent

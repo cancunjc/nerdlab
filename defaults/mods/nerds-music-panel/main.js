@@ -9,7 +9,7 @@ import { theme, shared, setShared, layout, appHome, home, exec, readTextFile, wr
 let _themeNow = null;
 const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
 
-const MONO = "JetBrains Mono, Menlo, monospace";
+const MONO = "JetBrains Mono"; // one family: a CSS list is no font's name
 const BARS_KEY = "nerds.spectrum";
 const HIDDEN_KEY = "nerds.musicbox.hidden";
 const NOTIFY_KEY = "nerds.musicbox.notifyTrack";

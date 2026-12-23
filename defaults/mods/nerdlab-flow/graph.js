@@ -118,9 +118,13 @@ export function build({ space, agents, terminals, sessions }) {
     }
   }
   const roots = [];
+  const above = new Map(nodes.map((n) => [n, by.get(n.parent)]));
+  // Whether `n` is `other` or above it: hung under it, the circle would have no root.
+  const leads = (n, other) => { for (let at = other; at; at = above.get(at)) if (at === n) return true; return false; };
   for (const n of nodes) {
-    let parent = by.get(n.parent);
-    if (!parent && n.linked && !by.get(n.linked)?.linked) { parent = by.get(n.linked); n.guess = true; }
+    const linked = by.get(n.linked);
+    if (!above.get(n) && linked && !linked.linked && !leads(n, linked)) { above.set(n, linked); n.guess = true; }
+    const parent = above.get(n);
     if (parent && parent !== n) parent.children.push(n);
     else roots.push(n);
   }

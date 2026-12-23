@@ -254,8 +254,7 @@ const vitalsTip = (ctx) => [ctx.pct != null ? `Context ${ctx.pct}% used` : null,
 // Reads the Antigravity transcript for a workspace: the last conversation the CLI logged for it, then the last
 // usage line with token counts. Pure file reads through the mod's own file API, so it behaves the same on every
 // platform (the former lsof-based path needed sh and Unix).
-const homeDir = () => process.env.HOME ?? process.env.USERPROFILE ?? "";
-const agyHome = () => process.env.AGY_HOME ?? `${homeDir()}/.gemini/antigravity-cli`;
+const agyHome = () => `${home()}/.gemini/antigravity-cli`;
 const AGY_NAME = /^(antigravity|agy)(-cli)?$/;
 const hasIdentity = (value, pattern) => {
   if (!Array.isArray(value)) return pattern.test(String(value).trim().toLowerCase().replace(/[\s_]+/g, "-"));

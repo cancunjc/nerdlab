@@ -491,6 +491,16 @@ async function wake(record, cx) {
   cx?.notify?.();
 }
 
+// A button's wake: the always-there copy does it, so closing the button's pane or window can't stop
+// it half-way. A layout without that copy does it right here.
+function askWake(record, cx) {
+  if (!bus.owner) return void wake(record, cx);
+  const left = shared(WAKE); // clicked before this one and not picked up yet
+  const before = left && Date.now() - Number(left.at ?? 0) < 30000 && Array.isArray(left.ids) ? left.ids : [];
+  setShared(WAKE, { ids: [...before, record.id], at: Date.now() });
+  run("nerdlab-sleep.wakeRequested");
+}
+
 // Wake records named by another mod (the empty desk in the office) in shared(WAKE).
 async function wakeRequested(request, cx) {
   const ids = Array.isArray(request?.ids) ? request.ids.map(String) : [];
@@ -518,25 +528,32 @@ export default class Sleep extends View {
       cx.spawn(async (cx) => {
         for (;;) {
           const command = await nextCommand();
-          if (command === "sleepAgent") await startSleep("agent", cx);
-          else if (command === "sleepTab") await startSleep("tab", cx);
-          else if (command === "sleepSpace") await startSleep("space", cx);
-          else if (command === "open") openPanel();
-          else if (command === "sleepRequested") {
-            // Another mod (nerdlab-resources) names the agents in shared(REQUEST).
-            const request = shared(REQUEST);
-            setShared(REQUEST, null);
-            const addresses = Array.isArray(request?.addresses) ? request.addresses.map(String) : [];
-            if (addresses.length && Date.now() - Number(request.at ?? 0) < 30000) await sleepAddresses(addresses, "agent", cx);
-          } else if (command === "wakeRequested") {
-            const request = shared(WAKE);
-            setShared(WAKE, null);
-            if (request && Date.now() - Number(request.at ?? 0) < 30000) await wakeRequested(request, cx);
-          }
+          // One that fails must not end the loop: the next command would go unheard.
+          try {
+            if (command === "sleepAgent") await startSleep("agent", cx);
+            else if (command === "sleepTab") await startSleep("tab", cx);
+            else if (command === "sleepSpace") await startSleep("space", cx);
+            else if (command === "open") openPanel();
+            else if (command === "sleepRequested") {
+              // Another mod (nerdlab-resources) names the agents in shared(REQUEST).
+              const request = shared(REQUEST);
+              setShared(REQUEST, null);
+              const addresses = Array.isArray(request?.addresses) ? request.addresses.map(String) : [];
+              if (!addresses.length || Date.now() - Number(request.at ?? 0) >= 30000) continue;
+              if (request.confirmed) await sleepItems((await prepare(addresses)).items, cx);
+              else await sleepAddresses(addresses, "agent", cx);
+            } else if (command === "wakeRequested") {
+              const request = shared(WAKE);
+              setShared(WAKE, null);
+              if (request && Date.now() - Number(request.at ?? 0) < 30000) await wakeRequested(request, cx);
+            }
+          } catch (e) { notify({ title: "Sleep failed", body: String(e?.message ?? e), level: "error" }); }
         }
       });
       loadAuto();
       bus.owner = this;
+      bus.busy = false; // the copy before this one may have closed half-way
+      bus.waking.clear();
       let ticks = 0;
       cx.timer.every(1000, (cx) => {
         if (bus.owner !== this) return;
@@ -567,7 +584,10 @@ export default class Sleep extends View {
     if (this.role === "panel" && !checking()) loadRecords();
   }
 
-  close() { closeOverlay(props()?.overlay); }
+  close() {
+    if (bus.owner === this) bus.owner = null;
+    if (props()?.overlay) closeOverlay(props().overlay);
+  }
 
   header(t, title, subtitle) {
     return v_flex().flex_none().gap(3)
@@ -589,7 +609,7 @@ export default class Sleep extends View {
         .child(div().text_size(10).text_color(t.dim).truncate().child([`session ${r.session}`,
           r.auto ? `auto-slept after ${fmtMinutes(r.idleMinutes ?? 30)} idle${panes().some((p) => p.pane === r.placeholder) ? ", resumes when its tab is opened" : ""}` : null]
           .filter(Boolean).join(" · "))))
-      .child(button(t, `sleep-wake-${r.id}`, "Wake", true, (_e, cx) => { wake(r, cx); }))
+      .child(button(t, `sleep-wake-${r.id}`, "Wake", true, (_e, cx) => askWake(r, cx)))
       .child(button(t, `sleep-dismiss-${r.id}`, "Dismiss", false, (_e, cx) => {
         saveRecords(loadRecords().filter((x) => x.id !== r.id));
         cx.notify();
@@ -657,7 +677,7 @@ export default class Sleep extends View {
           ? `Idle for ${fmtMinutes(record.idleMinutes ?? 30)}${record.memory ? `, about ${fmtMb(record.memory)} freed` : ""}. It resumes here with ${resumeCommand(record)} when this tab is shown.`
           : `${providerName(record.provider)} session saved${record.memory ? `, about ${fmtMb(record.memory)} freed` : ""}. Wake resumes it here with ${resumeCommand(record)}.`)
         : "Its agent was resumed somewhere else. This pane closes by itself."))
-      .when(Boolean(record), (el) => el.child(button(t, "sleep-placeholder-wake", "Wake now", true, (_e, cx) => { wakeInPlace(record, cx); })));
+      .when(Boolean(record), (el) => el.child(button(t, "sleep-placeholder-wake", "Wake now", true, (_e, cx) => askWake(record, cx))));
   }
 
   renderConfirm(t, cx) {
@@ -677,13 +697,10 @@ export default class Sleep extends View {
       .child(h_flex().flex_none().justify_end().gap(8)
         .child(button(t, "sleep-cancel", "Cancel", false, () => this.close()))
         .child(button(t, "sleep-confirm-go", "Sleep", true, (_e, cx) => {
-          const addresses = (this.selected ?? []).map((a) => a.address);
-          this.pending = false;
-          cx.spawn(async (cx) => {
-            const { items } = await prepare(addresses);
-            if (items.length) await sleepItems(items, cx);
-            closeOverlay(props()?.overlay);
-          });
+          // The always-there copy does it: closing this dialog would stop it half-way.
+          setShared(REQUEST, { addresses: (this.selected ?? []).map((a) => a.address), at: Date.now(), confirmed: true });
+          run("nerdlab-sleep.sleepRequested");
+          this.close();
         })));
   }
 

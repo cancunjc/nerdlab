@@ -552,6 +552,10 @@
         std::fs::write(dir.join("gpui-kit.d.ts"), "generated").unwrap();
         std::fs::write(dir.join("jsconfig.json"), "generated").unwrap();
         assert!(as_shipped(&dir, &files));
+        // A build that shipped one of them by mistake: the app wrote over it, nobody edited the mod.
+        let mut leftover = files.clone();
+        leftover.insert("gpui-kit.d.ts".into(), fingerprint(b"an older one"));
+        assert!(as_shipped(&dir, &leftover));
         std::fs::write(dir.join(".DS_Store"), "finder").unwrap();
         std::fs::create_dir(dir.join(".vscode")).unwrap();
         std::fs::write(dir.join(".vscode/settings.json"), "{}").unwrap();

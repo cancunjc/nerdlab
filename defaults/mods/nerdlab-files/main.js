@@ -110,7 +110,7 @@ const markColor = (t, mark) => (mark === "A" ? t.ansi2 : mark === "D" || mark ==
 const NO_MARKS = { marks: [], lines: 1 };
 const MARK_AFTER = 200, HEAD_EVERY = 3000;
 // One VM runs every copy of this mod: the panel and its popups share this.
-const bus = globalThis[Symbol.for("nerdlab.files")] ??= { seq: 0, events: [], jobs: [], waiters: new Set() };
+const bus = globalThis[Symbol.for("nerdlab.files")] ??= { seq: 0, events: [], jobs: [], opens: [], worker: null };
 // Page previews: the first pages, then the rest in batches of this many, up to the most shown.
 const FIRST_PAGES = 2, PAGE_BATCH = 8, MOST_PAGES = 40;
 // Folders whose tree the panel keeps after leaving them (refresh), the latest ones.
@@ -331,10 +331,14 @@ async function missing(abs) {
   return entries.length <= 500 && !entries.some(e => e.dir && e.name.toLowerCase() === name);
 }
 
-// The HTML preview's server (web.ps1): started once per app run, asked with curl after.
-function webServer(fresh) {
+// The HTML preview's server (web.ps1): started once per app run, asked with curl after. Copies share
+// where it answers, not the start under way: that one never ends if its panel closes meanwhile.
+let starting = null;
+async function webServer(fresh) {
   if (fresh) bus.web = null;
-  return bus.web ??= script("web.ps1", ["-Start", "-Out", native(previewDir())]).catch((e) => { bus.web = null; throw e; });
+  if (bus.web) return bus.web;
+  starting ??= script("web.ps1", ["-Start", "-Out", native(previewDir())]).finally(() => { starting = null; });
+  return (bus.web = await starting);
 }
 
 // Runs one of this mod's scripts and reads the JSON it prints.
@@ -427,11 +431,15 @@ function post(event) {
   setShared(CHANGED, bus.seq);
 }
 
-// Work a popup starts runs in the panel's task: closing a popup cancels its own.
-function enqueue(job) {
-  bus.jobs.push(job);
-  for (const wake of bus.waiters) wake();
-  bus.waiters.clear();
+// Work a popup starts runs in the panel's task: closing a popup cancels its own, and a promise the
+// popup settles would make what follows the popup's too. So the panel starts it when it draws (startJobs).
+// `list`: bus.jobs run one after another; bus.opens (opening a program) wait for nothing.
+function enqueue(job, list = bus.jobs) {
+  list.push(job);
+  setShared(CHANGED, ++bus.seq);
+}
+async function attempt(job) {
+  try { await job(); } catch (e) { notify({ title: "File action failed", body: message(e), level: "error" }); }
 }
 
 async function paste(folder) {
@@ -481,7 +489,7 @@ function menuItems(p) {
   if (p.view) return viewItems();
   const tg = p.target, acts = local(p.on), folder = tg.dir ? tg.abs : parentAbs(tg.abs);
   const ask = (kind, target) => () => openOverlay({ mod: SELF, kind: "dialog", width: 420, ...framePopup(), props: popupProps({ nerdlab: "ask", ask: kind, target }) });
-  const job = (fn) => () => enqueue(fn);
+  const job = (fn) => () => enqueue(fn), open = (fn) => () => enqueue(fn, bus.opens);
   const copies = [
     { label: "Copy path", run: (cx) => cx.write_to_clipboard(native(tg.abs)) },
     { label: "Copy relative path", run: (cx) => cx.write_to_clipboard(native(tg.rel)) },
@@ -493,11 +501,11 @@ function menuItems(p) {
   ];
   const groups = [];
   if (!tg.root && acts) groups.push([
-    { label: tg.dir ? "Open in Explorer" : "Open with default app", run: job(() => ops.open(tg.abs)) },
-    { label: "Reveal in Explorer", run: job(() => ops.reveal(tg.abs)) },
+    { label: tg.dir ? "Open in Explorer" : "Open with default app", run: open(() => ops.open(tg.abs)) },
+    { label: "Reveal in Explorer", run: open(() => ops.reveal(tg.abs)) },
   ]);
   const opens = (acts ? bus.editors ?? [] : []).map(({ id, path }) =>
-    ({ label: `Open in ${EDITORS.find(([e]) => e === id)?.[1] ?? id}`, run: job(() => ops.openIn(path, tg.abs)) }));
+    ({ label: `Open in ${EDITORS.find(([e]) => e === id)?.[1] ?? id}`, run: open(() => ops.openIn(path, tg.abs)) }));
   if (tg.dir) opens.push({ label: "Open in new tab", run: () => run("tab.new", { name: baseName(tg.abs), folder: tg.abs }) });
   if (opens.length) groups.push(opens);
   if (!tg.root && !tg.dir) groups.push([{ label: "Ask agent about this file…", run: () => askAgentAbout(tg.abs) }]);
@@ -531,22 +539,12 @@ export default class ProFiles extends Files {
     this.searchScroll = ScrollHandle.new();
     this.seen = bus.seq;
     super.init(p, cx);
-    cx.spawn(async () => {
-      for (;;) {
-        while (bus.jobs.length) {
-          const job = bus.jobs.shift();
-          try { await job(); } catch (e) { notify({ title: "File action failed", body: message(e), level: "error" }); }
-        }
-        await new Promise(resolve => bus.waiters.add(resolve));
-      }
-    });
     if (!checking() && local(null)) {
       bus.pages = new Map(); // native absolute path → { width, text, modified, pages }: previews drawn whole
       bus.webPage = null; // { abs, text, file }: the HTML copy Edge has open
       ps(`Remove-Item -Path ${q(native(previewDir()) + "\\*")} -Force -Recurse -ErrorAction SilentlyContinue`).catch(() => {});
     }
-    if (!checking() && local(null) && bus.editors === undefined) {
-      bus.editors = null;
+    if (!checking() && local(null) && !bus.editors) {
       findEditors().then(list => { bus.editors = list; }, () => { bus.editors = []; });
     }
   }
@@ -853,8 +851,16 @@ export default class ProFiles extends Files {
     cx.notify();
   }
 
+  // Starts what enqueue() left, from this panel's own draw. A worker whose panel closed counts as done.
+  startJobs(cx) {
+    for (const job of bus.opens.splice(0)) cx.spawn(() => attempt(job));
+    if (!bus.jobs.length || (bus.worker && !bus.worker.is_done())) return;
+    bus.worker = cx.spawn(async () => { while (bus.jobs.length) await attempt(bus.jobs.shift()); });
+  }
+
   // Applies what our popups (or another copy) did.
   catchUp(cx) {
+    this.startJobs(cx);
     for (const ev of bus.events) {
       if (ev.seq <= this.seen) continue;
       this.seen = ev.seq;

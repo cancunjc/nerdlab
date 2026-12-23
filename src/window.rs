@@ -430,6 +430,8 @@ struct Overlay {
     fit: bool,
     /// A click beside it doesn't close it (the first-run welcome).
     modal: bool,
+    /// NERDLAB: its mod has work under way (`overlay.busy`) that closing it would stop half-way.
+    busy: bool,
     /// `frame: "none"`: no border, corners, shadow or background; the mod draws its own.
     bare: bool,
     /// A window: where its top left is (None: centered) and its name (`key`).
@@ -3394,7 +3396,7 @@ impl AppWindow {
             "pane.split" | "pane.close" | "pane.zoom" | "pane.focus" | "pane.go" | "pane.resize" | "pane.swap" => self.pane_command(name, a, person, window, cx),
             "terminal.open" | "terminal.keep" | "terminal.park" | "terminal.right_click" | "terminal.pin" | "terminal.kill" | "terminal.peek" | "terminal.show" | "terminal.send_key" | "terminal.search" | "terminal.copy" | "terminal.paste" | "terminal.paste_image" | "terminal.select_all" | "terminal.select" | "terminal.adjust_selection" | "terminal.clear_selection" | "terminal.scroll" => self.terminal_command(name, a, person, window, cx),
             "agent.focus" | "agent.next" | "agent.prev" | "agent.select" => self.agent_command(name, a, person, window, cx),
-            "layout.switch" | "layout.clone" | "mod.clone" | "layout.set" | "layout.toggle" | "layout.show" | "layout.hide" | "layout.resize" | "layout.reset" | "layout.select" | "mod.open" | "overlay.close" => self.layout_command(name, a, person, window, cx),
+            "layout.switch" | "layout.clone" | "mod.clone" | "layout.set" | "layout.toggle" | "layout.show" | "layout.hide" | "layout.resize" | "layout.reset" | "layout.select" | "mod.open" | "overlay.close" | "overlay.busy" => self.layout_command(name, a, person, window, cx),
             "app.welcome" | "app.whats_new" | "app.palette" | "app.settings" | "app.help" | "app.reset" | "app.theme" | "app.zoom_in" | "app.zoom_out" | "app.zoom_reset" | "app.quit" | "app.restart" | "window.close" | "window.minimize" | "window.maximize" | "app.hide" | "app.hide_others" | "app.show_all" => self.app_command(name, a, person, window, cx),
             other => {
                 tracing::warn!("command {other:?} is listed but not handled");
@@ -3668,6 +3670,7 @@ impl AppWindow {
             top,
             fit,
             modal: spec.get("modal").and_then(Value::as_bool).unwrap_or(false),
+            busy: false,
             bare: spec.get("frame").and_then(Value::as_str) == Some("none"),
             place,
             key: key.clone(),
@@ -3716,6 +3719,15 @@ impl AppWindow {
     fn publish_shown_copies(&self) {
         let (_, shown) = self.visible();
         mods::set_shown_copies(shown.iter().filter_map(|(s, i)| self.copies.get(s).filter(|c| c.inst == *i)).map(|c| c.id).collect());
+    }
+
+    /// NERDLAB: Esc, or a click beside it. With work under way (`overlay.busy`) the first try only says so.
+    fn dismiss_overlay(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.overlays.iter_mut().find(|o| o.id == id).is_some_and(|o| std::mem::take(&mut o.busy)) {
+            let spec = json!({"kind":"toast", "notification":{"title":"Still working","body":"Do it again to stop it half-way.","level":"warning"}});
+            return self.open_overlay(mods::new_overlay_id(), spec, window, cx);
+        }
+        self.close_overlay(id, window, cx);
     }
 
     /// Closes an overlay; a kept window stays closed on the next start too.
@@ -4820,7 +4832,7 @@ impl AppWindow {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .when(!o.modal, |d| d.on_mouse_down(MouseButton::Left, cx.listener(move |this, _, w, cx| this.close_overlay(&id, w, cx))))
+                        .when(!o.modal, |d| d.on_mouse_down(MouseButton::Left, cx.listener(move |this, _, w, cx| this.dismiss_overlay(&id, w, cx))))
                         .child(body)
                         .into_any_element(),
                 ),

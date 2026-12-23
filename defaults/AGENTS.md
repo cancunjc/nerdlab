@@ -855,7 +855,8 @@ shortcuts must then be added by hand.
 
 The one way to change anything; keys, mods (`run(name, args)`), menus and
 you use the same list. `nerdlab commands` prints every one with its arguments
-(which are required) and what it does. Unknown argument names are errors and list
+(which are required) and what it does, then what the mods offer (`with`: the
+arguments to pass). Unknown argument names are errors and list
 valid names; they never fall back to the current target. For example, closing a
 space uses `nerdlab do space.close --id <id> --confirmed true`, not `--space`.
 Target IDs (`id`, `pane`, `space`, `terminal`) must be strings. Other non-null
@@ -976,7 +977,9 @@ The main ones:
   (personal tree edits; on shipped layouts only click/look fields change),
   `layout.reset {name?}` (reset a shipped layout and its clicks),
   `layout.clone {name, as?}` (duplicate, then switch; default `<name>-copy`).
-- App: `mod.clone {name, as?}` (duplicate; default `<name>-copy`), `mod.open {name}` (again: closes it), `overlay.close {id?}`, `app.help` (again: closes it), `app.palette` (again: closes it), `app.settings {section?}`
+- Closed things: `nerdlab.reopen` (what was closed in the last minute),
+  `nerdlab.restore_space {id}` (a space from Recent spaces; ids in `recent-spaces.json`).
+- App: `mod.clone {name, as?}` (duplicate; default `<name>-copy`), `mod.open {name}` (again: closes it), `overlay.close {id?}`, `overlay.busy {id, busy?}` (closing it would stop work half-way: Esc or a click beside it warns once first), `app.help` (again: closes it), `app.palette` (again: closes it), `app.settings {section?}`
   (sections: `look`, `machines`, `alerts`, `updates`, and `keyboard` on macOS; Machines lists, updates, renames and removes ssh machines; settings edit the same files you do).
   `app.welcome`, `app.whats_new`, `app.reset`,
   `app.theme {name}`, `app.zoom_in`, `app.zoom_out`, `app.zoom_reset`,
@@ -1247,7 +1250,7 @@ The first time a mod has link rules on a personal layout, Herdr adds it to
 that layout. Edit `link_handlers` to reorder or remove it.
 
 Export `handleLink(click)` from `link.js` (it can be async). It receives
-`{link, source}` and can import the usual functions from `"herdr"`. The source
+`{link, source}` and can import the usual functions from `"nerdlab"`. The source
 names the clicked terminal and its machine, cwd, pane, tab and space.
 `link.raw` keeps the original text or the OSC 8 destination. `link.path` is
 null for remote, unresolved or non-UTF-8 paths. Plain paths can carry a
@@ -1278,7 +1281,7 @@ For mods with link rules and standalone link mods, it verifies that `link.js`
 exports `handleLink` without running the module or its imports. It exits
 nonzero with the exact error. Run it after every change.
 
-`init()` runs for real during a check. Import `checking` from `"herdr"` and
+`init()` runs for real during a check. Import `checking` from `"nerdlab"` and
 use `if (checking()) return;` before starting helpers or writing files.
 `checking()` is true throughout a check and false in a live window.
 `exec`, `hc` and `writeTextFile` still run during checks and warn when called.

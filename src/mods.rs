@@ -425,9 +425,12 @@ fn as_shipped(dir: &Path, files: &Files) -> bool {
     }
     let mut found = Vec::new();
     walk(dir, dir, &mut found);
-    // gpui-shell writes these editor helpers when it loads a mod.
-    found.retain(|f| !matches!(f.as_str(), "gpui-kit.d.ts" | "jsconfig.json") || files.contains_key(f));
-    found.len() == files.len() && found.iter().all(|f| files.contains_key(f)) && untouched(dir, files)
+    // gpui-shell writes these editor helpers when it loads a mod: never an edit,
+    // not even over a copy an older build shipped by mistake.
+    let ours = |f: &str| !matches!(f, "gpui-kit.d.ts" | "jsconfig.json");
+    found.retain(|f| ours(f));
+    let files: Files = files.iter().filter(|(f, _)| ours(f)).map(|(f, h)| (f.clone(), h.clone())).collect();
+    found.len() == files.len() && found.iter().all(|f| files.contains_key(f)) && untouched(dir, &files)
 }
 
 /// File path (inside the mod) to content fingerprint.

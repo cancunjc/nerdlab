@@ -80,6 +80,7 @@ export default class Merge extends View {
   go(cx) {
     if (this.busy || !this.info) return;
     this.busy = true; this.error = "";
+    run("overlay.busy", { id: props().overlay });
     cx.notify();
     cx.spawn(async (cx) => {
       try {
@@ -87,6 +88,7 @@ export default class Merge extends View {
         this.close();
       } catch (e) { this.error = String(e?.message ?? e); }
       this.busy = false;
+      run("overlay.busy", { id: props().overlay, busy: false });
       cx.notify();
     });
   }

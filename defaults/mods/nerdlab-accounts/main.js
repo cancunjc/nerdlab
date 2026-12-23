@@ -56,7 +56,7 @@ export default class Accounts extends View {
     cx.notify();
   }
 
-  close() { closeOverlay(props()?.overlay); }
+  close() { if (props()?.overlay) closeOverlay(props().overlay); }
 
   async attempt(cx, work) {
     if (this.busy) return;

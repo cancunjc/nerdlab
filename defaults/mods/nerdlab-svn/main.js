@@ -15,7 +15,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, TextareaState, Textarea, Scrollbar } from "gpui-base";
-import { readTextFile, theme, settings, props, shared, layout, nextCommand, checking } from "nerdlab";
+import { readTextFile, theme, settings, props, shared, layout, nextCommand, checking, appHome } from "nerdlab";
 import { writeFile, unlink } from "fs/promises";
 import { svn, LONG, parseStatus, parseLog, parseList, parseInfo, when, join } from "./svn.js";
 
@@ -189,8 +189,9 @@ export default class SvnPanel extends View {
       if (on) out = await svn(["commit", "-m", text, "--", ...files.map((f) => f.path)], { ...opts, timeout: LONG });
       else {
         // The message goes by file in UTF-8: a command line would pass through the code page.
-        const tmp = `${process.env.TEMP ?? process.env.TMP ?? root}/nerdlab-svn-${Date.now()}.txt`;
-        await writeFile(tmp, text, "utf8");
+        // In the app's home, the one folder a mod may write to.
+        const tmp = `${appHome()}/nerdlab-svn-${Date.now()}.txt`;
+        await writeFile(tmp, text);
         try { out = await svn(["commit", "-F", tmp, "--encoding", "utf-8", "--", ...files.map((f) => f.path)], { ...opts, timeout: LONG }); }
         finally { await unlink(tmp).catch(() => {}); }
       }

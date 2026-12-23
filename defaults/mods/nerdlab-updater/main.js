@@ -65,7 +65,7 @@ const modFile = (name) => `${appHome()}/mods/${SELF}/${name}`;
 const busy = () => agents().some((a) => a.status === "working" || a.status === "blocked");
 // Shared by the copies in this VM: the restart window, whether the helper is
 // already being started, and a version the person put off with "Later".
-const bus = globalThis[Symbol.for("nerdlab.updater")] ??= { popup: null, applying: false, later: null };
+const bus = globalThis[Symbol.for("nerdlab.updater")] ??= { popup: null, applying: false, later: null, check: null };
 
 function setState(cx, patch) {
   setShared(STATE, { ...(shared(STATE) ?? {}), ...patch });
@@ -170,10 +170,17 @@ async function downloadRelease(latest) {
 }
 
 // Looks for a newer release; if there is one, downloads and checks it (once).
+// Whether one is under way is asked of its task, not of the shared flags: a dialog
+// closed half-way leaves those on, and nothing would look for updates again.
 async function checkForUpdate(cx) {
+  if (!bus.check || bus.check.is_done()) {
+    bus.check = cx.spawn((cx) => lookForUpdate(cx));
+  }
+  while (!bus.check.is_done()) await cx.sleep(200);
+}
+
+async function lookForUpdate(cx) {
   const info = await localInfo();
-  const st = shared(STATE) ?? {};
-  if (st.checking || st.downloading) return;
   setState(cx, { checking: true, current: info.version, error: null });
   try {
     const latest = await fetchLatest(info);

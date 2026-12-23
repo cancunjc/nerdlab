@@ -159,7 +159,15 @@ impl AppWindow {
             "overlay.close" => {
                 let id = Self::owned(a, "id").or_else(|| self.overlays.iter().rev().find(|o| o.kind.modal_keys()).map(|o| o.id.clone()));
                 if let Some(id) = id {
-                    self.close_overlay(&id, window, cx);
+                    // NERDLAB: naming it is a decision; the top one (Esc) may have work under way.
+                    if Self::arg(a, "id").is_some() { self.close_overlay(&id, window, cx) } else { self.dismiss_overlay(&id, window, cx) }
+                }
+                return;
+            }
+            // NERDLAB: closing it would stop its mod's work half-way.
+            "overlay.busy" => {
+                if let Some(o) = self.overlays.iter_mut().find(|o| Some(o.id.as_str()) == Self::arg(a, "id")) {
+                    o.busy = a.get("busy").and_then(Value::as_bool).unwrap_or(true);
                 }
                 return;
             }
