@@ -90,7 +90,8 @@ pub struct Model {
     pub pane_folders: BTreeMap<String, String>,
     pub agents: HashMap<String, Agent>,
     seq: u64,
-    /// Where each terminal works now: its repo (worktrees included) and branch.
+    /// Where each terminal (by address) and mod pane with a folder (by pane id)
+    /// works now: its repo (worktrees included) and branch.
     pub folder_info: HashMap<String, FolderInfo>,
 }
 
@@ -268,13 +269,18 @@ impl Model {
     /// Adds a space at the end and selects it.
     /// What a space is called: its name, else its first terminal's checkout
     /// (a worktree's own folder; outside git its folder), as Herdr names workspaces.
+    /// NERDLAB: a mod pane with a folder (a sleeping agent) counts like a terminal.
     pub fn space_name(&self, p: &Space, home: &str) -> String {
         if !p.name.is_empty() {
             return p.name.clone();
         }
-        let first = p.tabs.iter().flat_map(|c| c.root.terminals()).next();
+        let first = p.tabs.iter().flat_map(|c| c.root.panes()).find(|n| n.terminal().is_some() || n.mod_folder().is_some());
         let folder = first
-            .and_then(|n| n.terminal().and_then(|a| self.folder_info.get(a)).map(|f| f.top.clone()).or_else(|| self.pane_folders.get(&n.id).cloned()))
+            .and_then(|n| {
+                self.folder_info.get(n.terminal().unwrap_or(&n.id)).map(|f| f.top.clone())
+                    .or_else(|| self.pane_folders.get(&n.id).cloned())
+                    .or_else(|| n.mod_folder().map(str::to_owned))
+            })
             .unwrap_or_else(|| p.folder.clone());
         folder_name(&folder, home)
     }
@@ -736,6 +742,23 @@ mod tests {
         assert_eq!(names.iter().map(String::as_str).collect::<Vec<_>>(), ["1", "review", "3"]);
         m.space_mut("p1").unwrap().name = "api".into();
         assert_eq!(m.space_name(m.space("p1").unwrap(), "/home/me"), "api");
+    }
+
+    /// NERDLAB: a sleeping agent alone in its space leaves only its placeholder.
+    #[test]
+    fn a_space_keeps_its_name_while_its_only_agent_sleeps() {
+        let mut m = Model::default();
+        // Made from another space, so its own folder is that one's.
+        m.add_space("p1", "", "/src/above", Tab::new("c1", "", "x1", "t1"));
+        m.folder_info.insert("t1".into(), FolderInfo { top: "/src/api".into(), branch: None });
+        let name = |m: &Model| m.space_name(m.space("p1").unwrap(), "/home/me");
+        assert_eq!(name(&m), "api");
+        let asleep = Node::block("x2", Content::Mod { name: "nerdlab-sleep".into(), props: json!({ "folder": "/src/api/web" }) });
+        assert!(m.split_with("x1", crate::layout::Axis::Row, asleep));
+        m.remove_pane("x1");
+        assert_eq!(name(&m), "web");
+        m.folder_info.insert("x2".into(), FolderInfo { top: "/src/api".into(), branch: None });
+        assert_eq!(name(&m), "api");
     }
 
     #[test]

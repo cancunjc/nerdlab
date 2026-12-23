@@ -729,6 +729,15 @@ impl Node {
         }
     }
 
+    /// NERDLAB: the folder a mod pane says it stands in (`props.folder`), as a
+    /// sleeping agent's placeholder does.
+    pub fn mod_folder(&self) -> Option<&str> {
+        match self.content() {
+            Some(Content::Mod { props, .. }) => props.get("folder")?.as_str().filter(|f| !f.is_empty()),
+            _ => None,
+        }
+    }
+
     /// A pane in a tab: a terminal, or a mod beside them (a viewer, a board).
     pub fn is_pane(&self) -> bool {
         matches!(self.content(), Some(Content::Terminal { .. } | Content::Mod { .. }))

@@ -2165,7 +2165,7 @@ impl AppWindow {
                     let zoomed = ctx.zoomed.as_deref() == Some(p.id.as_str());
                     // A mod pane: what it shows, no terminal.
                     if let Some(Content::Mod { name, .. }) = p.content() {
-                        panes.push(json!({ "pane": p.id, "terminal": null, "mod": name, "tab": ctx.id, "title": name, "name": p.title, "focused": focused, "zoomed": zoomed, "movable": self.pane_movable(&p.id) }));
+                        panes.push(json!({ "pane": p.id, "terminal": null, "mod": name, "tab": ctx.id, "title": name, "name": p.title, "cwd": p.mod_folder(), "focused": focused, "zoomed": zoomed, "movable": self.pane_movable(&p.id) }));
                         continue;
                     }
                     let Some(addr) = p.terminal() else { continue };
@@ -2756,6 +2756,12 @@ impl AppWindow {
             }
         }
         self.folders_checked.retain(|a, _| self.live.contains_key(a));
+        // NERDLAB: mod panes with a folder (a sleeping agent's) name their space too; asked once.
+        for pane in self.model.tabs().flat_map(|c| c.root.panes()) {
+            let Some(folder) = pane.mod_folder().filter(|f| self.cwds.get(&pane.id).map(String::as_str) != Some(*f)) else { continue };
+            self.cwds.insert(pane.id.clone(), folder.to_owned());
+            todo.entry((pane.id.split_once('/').map(|(m, _)| m.to_owned()), folder.to_owned())).or_insert_with(Vec::new).push(pane.id.clone());
+        }
         // Refresh unnamed spaces when a terminal moves.
         if moved {
             self.save();
@@ -2847,7 +2853,8 @@ impl AppWindow {
     /// pane is now (Herdr's "follow"), else the folder the space was made in.
     fn folder_for(&self, space: &str) -> String {
         let p = self.model.space(space);
-        let here = p.and_then(|p| p.active_tab()).and_then(|c| c.focused_pane()).and_then(|f| self.model.address_of(&f)).and_then(|a| self.cwds.get(&a).cloned());
+        // NERDLAB: a mod pane's folder is under its own id (track_folders).
+        let here = p.and_then(|p| p.active_tab()).and_then(|c| c.focused_pane()).and_then(|f| self.cwds.get(&self.model.address_of(&f).unwrap_or(f)).cloned());
         here.or_else(|| p.map(|p| p.folder.clone())).unwrap_or_else(home)
     }
 

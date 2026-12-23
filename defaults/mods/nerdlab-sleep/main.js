@@ -242,7 +242,9 @@ async function sleepInPlace(item, { auto = false, minutes = 0 }, cx) {
   const memory = await memoryOf(item.term?.foreground?.pid ?? item.term?.pid);
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const before = new Set(panes().filter((p) => p.mod === SELF).map((p) => p.pane));
-  run("pane.split", { direction: "right", pane: a.pane, mod: SELF, props: { role: "placeholder", id } });
+  run("pane.split", { direction: "right", pane: a.pane, mod: SELF,
+    // `folder`: the space keeps its name, folder and branch with no terminal left in it.
+    props: { role: "placeholder", id, folder: item.folder ?? undefined } });
   // Mods see the new pane once the app publishes it: wait for it (up to 2 s).
   let placeholder = null;
   for (let i = 0; i < 20 && !placeholder; i++) {
