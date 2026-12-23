@@ -1256,7 +1256,7 @@ declare module "gpui-kit" {
     frames<Self extends Element>(this: Self, list: string[], ms: number): Self;
     /**
      * Swings a property between `from` and `to` and back every `period` ms,
-     * forever (a pulse). Runs natively at about 12 fps, only while drawn.
+     * forever (a pulse). Runs natively at about 8 fps, only while drawn.
      * `"rotate"` turns an `image` or `svg` (degrees, clockwise) and `"scale"`,
      * `"scaleX"`, `"scaleY"` scale it (factors, 1 = as is) about `pivot`.
      */
@@ -1270,7 +1270,7 @@ declare module "gpui-kit" {
     sequence<Self extends Element>(this: Self, property: import("gpui-shell").LoopProperty, policy: import("gpui-shell").SequencePolicy): Self;
     /**
      * Turns an `svg` once every `ms`, forever (a spinner: draw an arc).
-     * Runs natively at about 12 fps, only while drawn. `ms` at least 100.
+     * Runs natively at about 8 fps, only while drawn. `ms` at least 100.
      */
     spin<Self extends Element>(this: Self, ms: number): Self;
 

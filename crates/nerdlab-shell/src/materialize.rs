@@ -3436,14 +3436,14 @@ impl Loop {
     }
 }
 
-/// NERDLAB: animations are drawn at 12 fps, all on the same ticks of the shared
+/// NERDLAB: animations are drawn at 8 fps, all on the same ticks of the shared
 /// clock: any view that changes draws the whole window again, so views waking
 /// each at its own moment cost a window frame each.
-const TICK_MS: f64 = 1000.0 / 12.0;
+const TICK_MS: f64 = 1000.0 / 8.0;
 /// The longest a loop that isn't visibly changing sleeps, in ticks.
 const QUIET_TICKS: u32 = 12;
-/// Slowed down, animations keep one tick in this many (3 fps).
-const SLOW_TICKS: i64 = 4;
+/// Slowed down, animations keep one tick in this many (under 3 fps).
+const SLOW_TICKS: i64 = 3;
 
 /// NERDLAB: how fast animations run. The app sets it (its energy saver).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -3511,12 +3511,14 @@ async fn run_tick(tick: i64, cx: &mut gpui::AsyncApp) {
 }
 
 /// The tick a repeating timer of `delay` waits for, if it's as fast as the
-/// animations (1000 / 12 ms): the nearest to when it's due, as a callback runs
-/// a little after its tick.
+/// animations (1000 / 8 ms, or the 1000 / 12 they ran at before, which mods
+/// may still ask for): the nearest to when it's due, as a callback runs a
+/// little after its tick.
 fn timer_tick(delay: Duration, now: f64) -> Option<i64> {
     let ms = delay.as_secs_f64() * 1000.0;
     let next = (now / TICK_MS).floor() as i64 + 1;
-    ((ms - TICK_MS).abs() <= 0.5).then(|| (((now + ms) / TICK_MS).round() as i64).max(next))
+    let animation = [TICK_MS, 1000.0 / 12.0].iter().any(|rate| (ms - rate).abs() <= 0.5);
+    animation.then(|| (((now + ms) / TICK_MS).round() as i64).max(next))
 }
 
 /// Waits out `delay` for a repeating timer. One as fast as the animations
@@ -4934,23 +4936,23 @@ mod loop_tests {
         let near = |a: f64, b: f64| assert!((a - b).abs() < 0.01, "{a} is not {b}");
         near(tick_after(0.0), tick(1.0));
         near(tick_after(tick(3.0) + 1.0), tick(4.0));
-        // A flip-book: nothing until its next step at 450 ms (tick 6).
-        near(keys("step", &[(0.0, 1.0), (0.45, 2.0)]).next_change(1.0), tick(6.0));
+        // A flip-book: nothing until its next step at 450 ms (tick 4).
+        near(keys("step", &[(0.0, 1.0), (0.45, 2.0)]).next_change(1.0), tick(4.0));
         let swing = |property: &str, from, to, period| Loop {
             property: LoopProperty::parse(property, &[]).unwrap(), shape: LoopShape::Swing { from, to }, period, easing: "linear".into(),
         };
         near(swing("top", 0.0, 10.0, 1000.0).next_change(1.0), tick(1.0));
-        // 0.9 px per second: half a pixel takes 6 ticks and a bit.
-        near(swing("left", 0.0, 9.0, 20_000.0).next_change(1.0), tick(7.0));
+        // 0.9 px per second: half a pixel takes 4 ticks and a bit.
+        near(swing("left", 0.0, 9.0, 20_000.0).next_change(1.0), tick(5.0));
         // Beyond fully clear nothing shows; it only sleeps so long.
         near(swing("opacity", -60.0, -1.0, 1000.0).next_change(1.0), tick(f64::from(QUIET_TICKS)));
     }
 
     #[test]
-    fn a_slow_pace_keeps_one_tick_in_four() {
-        assert_eq!([paced(1), paced(4), paced(5)], [1, 4, 5]);
+    fn a_slow_pace_keeps_one_tick_in_three() {
+        assert_eq!([paced(1), paced(3), paced(4)], [1, 3, 4]);
         assert_eq!(set_pace(Pace::Slow), Pace::Full);
-        assert_eq!([paced(1), paced(4), paced(5)], [4, 4, 8]);
+        assert_eq!([paced(1), paced(3), paced(4)], [3, 3, 6]);
         set_pace(Pace::Full);
     }
 
@@ -4959,10 +4961,14 @@ mod loop_tests {
         let tick = Duration::from_secs_f64(TICK_MS / 1000.0);
         assert_eq!(timer_tick(Duration::from_millis(250), 0.0), None);
         assert_eq!(timer_tick(Duration::from_millis(40), 0.0), None);
+        // Between the two animation rates it's an ordinary timer.
+        assert_eq!(timer_tick(Duration::from_millis(100), 0.0), None);
         // Asked a little after a tick, as a callback does: the next one, none skipped.
         assert_eq!(timer_tick(tick, 5.0 * TICK_MS + 4.0), Some(6));
         assert_eq!(timer_tick(tick, 5.0 * TICK_MS + 30.0), Some(6));
-        assert_eq!(timer_tick(tick, 5.0 * TICK_MS + 60.0), Some(7));
+        assert_eq!(timer_tick(tick, 5.0 * TICK_MS + 70.0), Some(7));
+        // A mod still asking for the old 12 a second stays on the ticks.
+        assert_eq!(timer_tick(Duration::from_secs_f64(1.0 / 12.0), 5.0 * TICK_MS + 4.0), Some(6));
     }
 
     #[test]

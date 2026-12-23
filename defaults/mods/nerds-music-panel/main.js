@@ -13,7 +13,7 @@ const MONO = "JetBrains Mono"; // one family: a CSS list is no font's name
 const BARS_KEY = "nerds.spectrum";
 const HIDDEN_KEY = "nerds.musicbox.hidden";
 const NOTIFY_KEY = "nerds.musicbox.notifyTrack";
-const FRAME_MS = 1000 / 12; // the app's animation rate: this timer runs on the same ticks
+const FRAME_MS = 1000 / 8; // the app's animation rate: this timer runs on the same ticks
 const STATUS_MS = 250;
 const BAR_COLORS = { get 0() { return th().ansi4; }, get 1() { return th().ansi3; }, get 2() { return th().ansi1; } };
 // Wide: Spotify with art/controls or just bars. Rail: compact cover + play/pause or just bars.

@@ -48,7 +48,7 @@ async function ensureMusicHotkey(cx) {
 // MUSICBOX: spectrum bars of what Windows is playing. spectrum.py listens to the default output (WASAPI loopback) and
 // writes the bars to a file while its deadline keeps moving: turning the bars off or closing the app ends it.
 const SPECTRUM_KEY = "nerds.spectrum";
-const SPECTRUM_FRAME_MS = 1000 / 12; // the app's animation rate
+const SPECTRUM_FRAME_MS = 1000 / 8; // the app's animation rate
 const SPECTRUM_BAR_H = 14;
 const SPOTIFY_STATUS_MS = 250;
 const SPOTIFY_FRESH_MS = 6000;

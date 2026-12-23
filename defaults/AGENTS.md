@@ -1373,7 +1373,7 @@ Rules:
   `easing: "step"` jumps key to key, a flip-book), and
   `.transition(...)` for changes: they run without your script and stop
   when not shown. Loops, sequences and transitions of 1 s or more (scenery:
-  a walk, a drifting cloud) step 12 times a second; shorter transitions use
+  a walk, a drifting cloud) step 8 times a second; shorter transitions use
   every display frame. For a change that happens once (a new pose, a little
   jump), give `.sequence` `since: Date.now()` of the moment it happened:
   it plays one time from then, on every display frame, and stays on its
