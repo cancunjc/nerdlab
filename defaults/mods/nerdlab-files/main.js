@@ -274,12 +274,25 @@ const ops = {
     return { list: out.pages.map((name) => `mods/${SELF}/.preview/${name}`), ratios: out.ratios, total: out.total,
       pdf: out.pdf, modified: out.modified, stamp };
   },
+  // An HTML file too long for the editor (mods read up to 1 MiB of text): PowerShell makes the
+  // copy Edge shows, as pageCopy does. { file, key: changes with the file, start: its first text }.
+  async longPage(abs) {
+    const file = native(`${previewDir()}/${Date.now()}.html`);
+    const out = await ps(`$src = Get-Item -LiteralPath ${q(trimmed(abs))}; if ($src.Length -gt 26214400) { throw 'over 25 MB' }; `
+      + `$text = [IO.File]::ReadAllText($src.FullName, [Text.UTF8Encoding]::new($false, $true)); `
+      + `$m = [regex]::Match($text, '(?i)<head(\\s[^>]*)?>'); if (-not $m.Success) { $m = [regex]::Match($text, '(?i)^\\s*<!doctype[^>]*>') }; `
+      + `New-Item -ItemType Directory -Force -Path ${q(native(previewDir()))} | Out-Null; `
+      + `[IO.File]::WriteAllText(${q(file)}, $text.Insert($m.Index + $m.Length, ${q(`<base href="${folderUrl(abs)}">`)}), [Text.UTF8Encoding]::new($true)); `
+      + `ConvertTo-Json -Compress -InputObject @{ key = "$($src.LastWriteTimeUtc.Ticks) $($src.Length)"; start = $text.Substring(0, [Math]::Min($text.Length, 400000)) }`);
+    return { file, ...JSON.parse(out.trim()) };
+  },
   // An HTML page (the editor's text) as a browser `width` × `height` shows it, in strips.
   // The same text keeps its copy, so Edge (which stays open) only lays it out again.
   // `from`, `max` and `stamp` as for pages: the strips in sight first, then the rest.
-  async web(abs, text, width, height, { from = 0, max = MOST_PAGES, stamp = String(Date.now()) } = {}) {
+  // `copy`: the page's copy when it's already made (longPage).
+  async web(abs, text, width, height, { from = 0, max = MOST_PAGES, stamp = String(Date.now()), copy = null } = {}) {
     const dir = native(previewDir());
-    let file = bus.webPage?.abs === abs && bus.webPage.text === text ? bus.webPage.file : null;
+    let file = copy ?? (bus.webPage?.abs === abs && bus.webPage.text === text ? bus.webPage.file : null);
     if (!file) {
       file = `${dir}\\${stamp}.html`;
       await webServer(false); // it makes the folder
@@ -1251,7 +1264,7 @@ export default class ProFiles extends Files {
     const outside = Boolean(path) && absolute(path);
     this.fileAbs = outside ? native(path) : path && this.root ? this.abs(path) : null;
     this.picture = null; this.conflict = null; this.mode = "code"; this.original = null; this.editable = false;
-    this.diff = NO_MARKS; this.head = null;
+    this.diff = NO_MARKS; this.head = null; this.long = null;
     this.pages = null; this.pagesFor = null; this.pagesError = null; this.pageJob = null; this.table = null; this.tableFor = null;
     if (!path || !cx) return;
     const context = this.context, abs = this.fileAbs, on = outside ? null : this.on;
@@ -1286,12 +1299,18 @@ export default class ProFiles extends Files {
     cx.spawn(async cx => {
       try {
         const draft = this.drafts.get(abs);
-        const text = draft ? draft.original : await readTextFile(outside ? abs : under(this.root, path), { on });
+        const page = HTML.test(path) && local(on);
+        let text = draft ? draft.original : await readTextFile(outside ? abs : under(this.root, path), { on })
+          .catch(e => { if (page) return undefined; throw e; });
+        // An HTML page longer than the editor takes still shows whole in the preview.
+        const long = page && (text === undefined || text?.length > 400000)
+          ? await ops.longPage(abs).catch(e => { if (text === undefined) throw e; return null; }) : null;
+        text = long ? long.start : text;
         if (this.fileAbs !== abs || !this.current(context)) return;
         if (text === null) { this.fileError = "This file is no longer available"; return; }
         if (text.includes("\0")) { this.fileError = "Binary file · no text preview"; return; }
-        const t = theme(), big = text.length > 400000;
-        this.original = text;
+        const t = theme(), big = Boolean(long) || text.length > 400000;
+        this.original = text; this.long = long;
         this.editable = !big && local(on);
         this.wrapped = pref("wrap");
         this.code = EditorState.new({ language: LANG[ext] ?? ext, readonly: !this.editable, soft_wrap: this.wrapped,
@@ -1409,7 +1428,8 @@ export default class ProFiles extends Files {
   // least this wide, show again when the file hasn't changed. HTML: the page at the
   // preview's width (responsive), again only when the text or the width changed.
   renderPages(cx, kind) {
-    const abs = this.fileAbs, context = this.context, html = kind === "html", text = html ? this.code.value() : null;
+    const abs = this.fileAbs, context = this.context, html = kind === "html", long = html ? this.long : null;
+    const text = html ? long?.key ?? this.code.value() : null, copy = long?.file;
     const width = html ? Math.max(240, Math.round(this.pagesWidth ?? this.panelWidth ?? 800)) : Math.max(480, Math.round(this.panelWidth ?? 1280));
     const busy = this.pageJob;
     if ((busy?.running && busy.text === text && busy.width === width) || (html && this.pages?.width === width && this.pagesFor === text)) return;
@@ -1422,7 +1442,7 @@ export default class ProFiles extends Files {
       try {
         const height = Math.max(300, Math.round((this.panelHeight ?? 900) - 42));
         const first = html
-          ? await ops.web(abs, text, width, height, { max: FIRST_PAGES })
+          ? await ops.web(abs, text, width, height, { max: FIRST_PAGES, copy })
           : await ops.pages(kind, abs, width, { max: FIRST_PAGES, since: fits ? kept.modified : null });
         if (!live()) return;
         if (first.same) { this.pages = kept.pages; return; }
@@ -1430,7 +1450,7 @@ export default class ProFiles extends Files {
         // HTML's rest in one go: its server answers at once; a PDF's in batches.
         const batch = html ? MOST_PAGES : PAGE_BATCH;
         for (let from = first.list.length; from < Math.min(first.total, MOST_PAGES); from += batch) {
-          const rest = { from, max: Math.min(batch, MOST_PAGES - from), stamp: first.stamp };
+          const rest = { from, max: Math.min(batch, MOST_PAGES - from), stamp: first.stamp, copy };
           const more = html ? await ops.web(abs, text, width, height, rest) : await ops.pages(kind, abs, width, { ...rest, pdf: first.pdf });
           if (!live()) return;
           this.pages = { ...this.pages, list: [...this.pages.list, ...more.list], ratios: [...this.pages.ratios, ...more.ratios] };
