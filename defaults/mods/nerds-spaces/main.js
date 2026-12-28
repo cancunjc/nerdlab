@@ -5,10 +5,18 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { spaces, machines, panes, agents, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home } from "nerdlab";
+import { spaces, machines, panes, agents, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, pickFolder } from "nerdlab";
 // NERDLAB: theme() once per turn (a call costs ~0.1 ms); a new turn reads it again, so a theme change shows at the next render.
 let _themeNow = null;
 const th = () => _themeNow ?? (Promise.resolve().then(() => { _themeNow = null; }), (_themeNow = theme()));
+
+// NERDLAB: a new space here asks for its folder first (the system's picker; cancel makes none). Another machine's
+// folders are not in that picker, so a space there still opens at once.
+async function newSpace(machine) {
+  if (machine) return run("space.new", { machine });
+  const folder = await pickFolder({ prompt: "Open space here" });
+  if (folder) run("space.new", { folder, machine: "" });
+}
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -496,12 +504,12 @@ export default class Spaces extends View {
               .child(repair?.busy ? "Connecting…" : "Connect"))))
           .when(hovered && connected, el => el.child(div().id(`machine-add-${lineKey}`).flex_none().px(4).hover(s => s.bg(t.hover).text_color(t.foreground))
             .tooltip(`New station on ${m ?? "this computer"}`)
-            .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child(svg("mods/nerds-spaces/plus.svg").size(10))))
+            .on_click((_e, cx) => { cx.stop_propagation(); newSpace(m); }).child(svg("mods/nerds-spaces/plus.svg").size(10))))
           .child(div().flex_none().child(`${mine.length} ${mine.length === 1 ? "station" : "stations"}`))
           .child(svg(`mods/nerds-spaces/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
       const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center()
         .text_size(12).text_color(t.dim)
-        .when(collapsed || connected, el => el.hover(s => s.bg(t.hover).text_color(t.foreground)).on_click(() => run("space.new", { machine: m ?? "" })))
+        .when(collapsed || connected, el => el.hover(s => s.bg(t.hover).text_color(t.foreground)).on_click(() => newSpace(m)))
         .when(collapsed, el => el.w(RAIL_CELL).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
           .child(h_flex().size(18).border_1().border_color(t.dim).items_center().justify_center()
             .child(svg("mods/nerds-spaces/plus.svg").size(10))))
@@ -767,7 +775,7 @@ export default class Spaces extends View {
             .child(tool("space-automations", "mods/workspace-chrome/clock.svg", "Automations: scheduled prompts", () => run("mod.open", { name: "nerdlab-automations" })))
             .child(tool("space-accounts", "mods/nerdlab-accounts/user.svg", `Claude accounts: ${acctName}`, () => run("mod.open", { name: "nerdlab-accounts" })))
             .child(tool("space-sessions", "mods/nerdlab-sessions/history.svg", "Recent spaces", () => run("mod.open", { name: "nerdlab-sessions" }))))
-          .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => run("space.new")).child(plus(t.muted)))))
+          .child(div().id("space-new").size(24).flex_none().flex().items_center().justify_center().cursor_pointer().hover(s => s.bg(t.hover)).on_click(() => newSpace()).child(plus(t.muted)))))
       .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always")
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.dragLine = null; this.overLine = null; cx.notify(); })
         .children(this.grouped(t, collapsed)));

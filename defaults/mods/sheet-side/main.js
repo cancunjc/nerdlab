@@ -3,7 +3,7 @@ import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, shared, spaces, theme, window } from "nerdlab";
 import { AgentList, groupedBySpace } from "./agents.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
-import { SpaceList } from "./spaces.js";
+import { SpaceList, newSpace } from "./spaces.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";
 
 export default class SheetSide extends View {
@@ -147,7 +147,7 @@ export default class SheetSide extends View {
               () => run("mod.open", { name: "nerdlab-automations" })))
             .child(this.button(t, "sheet-sessions", "mods/nerdlab-sessions/history.svg", "Recent spaces",
               () => run("mod.open", { name: "nerdlab-sessions" }))))
-          .child(this.button(t, "sheet-new-space", "plus", "New space", () => run("space.new")))))
+          .child(this.button(t, "sheet-new-space", "plus", "New space", () => newSpace()))))
       .child(v_flex().id("sheet-spaces").flex_1().min_h(0).px(narrow ? 0 : 8)
         .overflow_y_scrollbar().mode("hover").track_scroll(this.scroll)
         .on_size_change((_size, cx) => {
