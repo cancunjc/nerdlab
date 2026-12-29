@@ -1,0 +1,3 @@
+# no-transform: Cloudflare would otherwise inject its analytics script; privacy.html promises none.
+/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

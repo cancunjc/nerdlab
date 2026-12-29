@@ -1,0 +1,8 @@
+// https://nerdlab.app: the files in public/, served by Cloudflare. Publish with: npx wrangler deploy
+{
+  "name": "nerdlab-site",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "routes": [{ "pattern": "nerdlab.app", "custom_domain": true }],
+  "workers_dev": false
+}
